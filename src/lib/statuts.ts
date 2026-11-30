@@ -89,7 +89,10 @@ export const DOSSIER_TRANSITIONS: Record<string, string[]> = {
 /** Rôles habilités par transition (clé `${DE}_${VERS}`). */
 export const DOSSIER_ROLE_TRANSITIONS: Record<string, string[]> = {
   RECU_EN_ANALYSE: ['ADMINISTRATEUR', 'ACCUEIL'],
-  RECU_REJETE: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE'],
+  // Rejet initial (RECU → REJETE) : réservé à ADMINISTRATEUR et ACCUEIL —
+  // le rejet d'un dossier jamais traité est une décision d'accueil, le
+  // service TECHNIQUE rejette depuis EN_ANALYSE (registre 9.4).
+  RECU_REJETE: ['ADMINISTRATEUR', 'ACCUEIL'],
   EN_ANALYSE_VALIDE: ['ADMINISTRATEUR', 'TECHNIQUE'],
   EN_ANALYSE_REJETE: ['ADMINISTRATEUR', 'TECHNIQUE'],
   VALIDE_EN_COMPTABILITE: ['ADMINISTRATEUR', 'TECHNIQUE'],

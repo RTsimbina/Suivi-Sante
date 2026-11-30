@@ -32,6 +32,52 @@ async function getLocalSDK() {
   }
 }
 
+// ─── Encadrement technique du service externe (P2 cahier des charges) ────────
+//   - TIMEOUT : chaque appel sortant est borné (AbortSignal.timeout) — le bot
+//     répond en échec propre au lieu de bloquer une fonction serverless.
+//   - QUOTA : compteur DISTRIBUÉ (Redis → Postgres → mémoire) plafonnant le
+//     nombre d'appels par jour — une boucle erronée ne peut pas saturer la
+//     facture du fournisseur.
+//   - LIMITATION DE DÉBIT : fenêtre distribuée par minute (anti-rafales).
+//   - JOURNALISATION : chaque appel consigne fournisseur, modèle, statut et
+//     durée — JAMAIS le contenu des messages (confidentialité).
+import { checkRateLimit, intFromEnv } from '@/lib/rate-limit';
+
+/** Délai maximal d'un appel LLM (ms). */
+const TIMEOUT_DEFAUT = 30_000;
+/** Appels autorisés par jour (toutes instances confondues). */
+const QUOTA_JOURNALIER_DEFAUT = 200;
+/** Appels autorisés par minute (toutes instances confondues). */
+const DEBIT_MINUTE_DEFAUT = 10;
+
+/** Journalise un appel (fournisseur, modèle, statut, durée — sans contenu). */
+function journaliserAppel(provider: string, model: string, statut: 'ok' | 'echec', dureeMs: number): void {
+  console.info(`[LLM] appel: provider=${provider} model=${model} statut=${statut} dureeMs=${dureeMs}`);
+}
+
+/**
+ * Quota quotidien + limitation de débit distribués. Retourne un motif de
+ * refus si l'un des deux compteurs est franchi, sinon null.
+ */
+async function verifierEncadrement(): Promise<string | null> {
+  const jour = new Date().toISOString().slice(0, 10);
+  const quota = await checkRateLimit({
+    key: `llm:quota:global:${jour}`,
+    limit: intFromEnv('LLM_QUOTA_JOURNALIER', QUOTA_JOURNALIER_DEFAUT),
+    windowSeconds: 86_400,
+  });
+  if (!quota.allowed) return `quota journalier atteint (${quota.count}/${quota.limit})`;
+
+  const debit = await checkRateLimit({
+    key: 'llm:debit:global',
+    limit: intFromEnv('LLM_DEBIT_MINUTE', DEBIT_MINUTE_DEFAUT),
+    windowSeconds: 60,
+  });
+  if (!debit.allowed) return `limitation de débit (${debit.count}/${debit.limit} par minute)`;
+
+  return null;
+}
+
 // ─── Configuration ────────────────────────────────────────────────────────────
 function getConfig() {
   return {
@@ -80,13 +126,25 @@ export async function callLLM(
     return null;
   }
 
+  // Encadrement (quota + débit) AVANT tout appel sortant — échec propre.
+  const motifRefus = await verifierEncadrement();
+  if (motifRefus) {
+    console.warn(`[LLM] Appel refusé : ${motifRefus}`);
+    return null;
+  }
+  const debut = Date.now();
+
   // 1. Eden AI
   if (provider === 'edenai') {
-    return callEdenAI(baseUrl, apiKey, model || 'openai/gpt-4o-mini', systemPrompt, userMessage);
+    const texte = await callEdenAI(baseUrl, apiKey, model || 'openai/gpt-4o-mini', systemPrompt, userMessage);
+    journaliserAppel('edenai', model || 'openai/gpt-4o-mini', texte ? 'ok' : 'echec', Date.now() - debut);
+    return texte;
   }
 
   // 2. OpenAI-compatible (défaut)
-  return callOpenAICompatible(baseUrl, apiKey, model || 'gpt-4o-mini', systemPrompt, userMessage);
+  const texte = await callOpenAICompatible(baseUrl, apiKey, model || 'gpt-4o-mini', systemPrompt, userMessage);
+  journaliserAppel('openai', model || 'gpt-4o-mini', texte ? 'ok' : 'echec', Date.now() - debut);
+  return texte;
 }
 
 // ─── OpenAI-compatible fetch ─────────────────────────────────────────────────
@@ -108,6 +166,7 @@ async function callOpenAICompatible(
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${apiKey}`,
       },
+      signal: AbortSignal.timeout(intFromEnv('LLM_TIMEOUT_MS', TIMEOUT_DEFAUT)),
       body: JSON.stringify({
         model,
         messages: [
@@ -152,6 +211,7 @@ async function callEdenAI(
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${apiKey}`,
       },
+      signal: AbortSignal.timeout(intFromEnv('LLM_TIMEOUT_MS', TIMEOUT_DEFAUT)),
       body: JSON.stringify({
         response_as_dict: true,
         attributes_as_list: false,

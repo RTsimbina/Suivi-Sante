@@ -3,7 +3,10 @@ import { getClientIp, checkRateLimit, resetRateLimit, intFromEnv } from '@/lib/r
 import { verifierJetonSetup, cleRateLimitSetup } from '@/lib/setup-token';
 import { executerInstallation } from '@/lib/seed/installation';
 
-// Ce endpoint initialise la base de données PostgreSQL (données de démo).
+// Ce endpoint initialise la base de données PostgreSQL (référentiels et
+// données de démonstration SANS compte — P0 : aucun mot de passe connu ne
+// peut naître d'un appel ; les comptes sont créés individualisés, les
+// dossiers de démonstration par les outils gardiennés SEED_DEMO / PURGE).
 // ARC-01 : le DDL runtime (CREATE_TABLES_SQL, FOREIGN_KEYS_SQL, ALTER TABLE)
 // a été SUPPRIMÉ — le schéma a une source unique, les migrations Prisma
 // (`prisma migrate deploy`). La route ne fait plus que :
@@ -25,7 +28,7 @@ import { executerInstallation } from '@/lib/seed/installation';
 // Appel légitime :
 //   prisma migrate deploy   # schéma — AVANT tout appel
 //   curl -X POST https://<hôte>/api/setup \
-//        -H "Authorization: Bearer $SETUP_TOKEN"   # données de démo
+//        -H "Authorization: Bearer $SETUP_TOKEN"   # référentiels — aucun compte
 export async function POST(request: Request) {
   // 1) Anti brute-force / anti-réexécution abusive : fenêtre distribuée par
   //    IP (Redis → Postgres → mémoire selon backend disponible). Chaque

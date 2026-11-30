@@ -99,21 +99,41 @@ describe('ARC-01 — executerInstallation', () => {
     expect(modele('societe').create).not.toHaveBeenCalled();
   });
 
-  it('base vierge → seed complet (utilisateurs + sociétés) SANS DDL', async () => {
+  it('base vierge → référentiels de démonstration créés, AUCUN compte utilisateur (P0)', async () => {
     const findMany = modele('utilisateur').findMany;
-    findMany.mockResolvedValueOnce([]) // 1re lecture : aucun email @smartflow.mg
-      .mockResolvedValue([
-        { id: 'u-accueil', role: 'ACCUEIL' },
-        { id: 'u-sante', role: 'SANTE' },
-      ]);
-    modele('utilisateur').count.mockResolvedValue(0);
+    findMany.mockResolvedValue([]); // aucun email @smartflow.mg à migrer
+    modele('utilisateur').count.mockResolvedValue(0); // base vierge
 
     const res = await executerInstallation();
 
     expect(res.success).toBe(true);
-    expect(res.message).toContain('avec succès');
-    expect(modele('utilisateur').upsert).toHaveBeenCalledTimes(5);
+    expect(res.message).toContain('création individualisée');
+    // P0 : aucun compte créé, donc aucun mot de passe connu possible
+    expect(modele('utilisateur').upsert).not.toHaveBeenCalled();
+    expect(modele('utilisateur').create).not.toHaveBeenCalled();
+    // référentiels créés sans compte
     expect(modele('societe').create).toHaveBeenCalledTimes(15);
+    // les données exigeant un créateur (clé étrangère Utilisateur) sont ignorées
+    expect(modele('dossier').create).not.toHaveBeenCalled();
+    expect(modele('commentaire').create).not.toHaveBeenCalled();
     expect(executeRawUnsafe).not.toHaveBeenCalled();
+  });
+
+  it('base vierge → aucun compte démo dans le flux (aucun upsert utilisateur, quel que soit l\u2019état)', async () => {
+    // Même si des utilisateurs existaient déjà, le seed d'installation ne
+    // touche JAMAIS à la table Utilisateur en écriture (mots de passe intacts).
+    modele('utilisateur').findMany.mockResolvedValue([
+      { id: 'u-accueil', email: 'accueil@suivisante.mg', role: 'ACCUEIL' },
+      { id: 'u-sante', email: 'sante@suivisante.mg', role: 'SANTE' },
+    ]);
+    modele('utilisateur').count.mockResolvedValue(2);
+
+    const res = await executerInstallation();
+
+    expect(res.success).toBe(true);
+    expect(res.message).toContain('déjà initialisée');
+    // P0 : aucun compte créé ni modifié par le seed (migration email mise à part)
+    expect(modele('utilisateur').upsert).not.toHaveBeenCalled();
+    expect(modele('utilisateur').create).not.toHaveBeenCalled();
   });
 });

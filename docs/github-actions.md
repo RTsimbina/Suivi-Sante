@@ -13,18 +13,37 @@
 
 ## Vue d'ensemble
 
+Inventaire complet des 16 workflows du dépôt (P3 cahier des charges :
+« documentation d'exploitation alignée »). Les sections §1 à §5 détaillent
+les workflows d'exploitation applicative ; les workflows de base de données
+sont documentés dans leurs en-têtes et dans
+[ROTATION-SECRETS.md](./ROTATION-SECRETS.md).
+
 | Workflow | Fichier | Déclenchement | Rôle |
 |---|---|---|---|
 | CI | `.github/workflows/ci.yml` | push / PR sur `main` | Vitest + TypeScript + build à chaque changement |
-| Mail Queue Processor | `.github/workflows/mail-process.yml` | cron quotidien 17:00 UTC + manuel | Traite la file d'attente des e-mails (filet de secours au cron Vercel) |
-| Healthcheck | `.github/workflows/healthcheck.yml` | cron toutes les 30 min + manuel | Sondage `/api/health`, ouvre/ferme automatiquement des issues `[Incident]` |
-| Mail Test Send | `.github/workflows/mail-test-send.yml` | manuel uniquement | Envoie un e-mail de test avec paramétrage interactif (destinataire, template) |
+| Mail Queue Processor | `.github/workflows/mail-process.yml` | cron quotidien 17:00 UTC + manuel | Traite la file d'attente des e-mails (filet de secours au cron Vercel) — §1 |
+| Healthcheck | `.github/workflows/healthcheck.yml` | cron toutes les 30 min + manuel | Sondage `/api/health`, ouvre/ferme automatiquement des issues `[Incident]` — §2 |
+| Mail Test Send | `.github/workflows/mail-test-send.yml` | manuel uniquement | Envoie un e-mail de test avec paramétrage interactif (destinataire, template) — §3 |
 | Vercel Firewall | `.github/workflows/vercel-firewall.yml` | manuel uniquement | Bascule push-button du « Attack Challenge Mode » (Firewall Vercel) via l'API officielle — §5 |
+| Migration base de données | `.github/workflows/migrate.yml` | manuel | `prisma migrate deploy` sur la connexion directe ; modes de récupération : adoption d'une base existante, résolution P3018, libération du verrou P1002 ; sauvegarde pg_dump vérifiée avant application |
+| Jeu de données de test | `.github/workflows/seed.yml` | manuel (confirmation PURGE) | Réinitialisation déterministe de la base avec le seed de test (destructif, gardienné) |
+| Rotation secrets Neon | `.github/workflows/rotation-neon.yml` | manuel (confirmation) | Rotation du mot de passe `neondb_owner` + synchronisation GitHub/Vercel + redéploiement |
+| Sync DATABASE_URL | `.github/workflows/sync-database-url.yml` | manuel (confirmation SYNC) | Alignement du secret GitHub `DATABASE_URL` sur l'URI Vercel active |
+| Réparation secret DB | `.github/workflows/repare-secret-db.yml` | manuel (confirmation OUI) | Reconstruit le secret GitHub `DATABASE_URL` depuis l'API Neon (reveal-password) avec `SELECT 1` de vérification |
+| Diagnostic Neon | `.github/workflows/diag-neon.yml` | manuel | Lecture seule : opérations, branches, endpoints du projet Neon |
+| Diagnostic authentification DB | `.github/workflows/diag-auth.yml` | manuel | Lecture seule : ops Neon récentes, état du rôle, tests SQL direct/poolé (aucun secret affiché) |
+| Comptes de démonstration | `.github/workflows/seed-demo.yml` | manuel | Seed idempotent non destructif du catalogue des comptes de démonstration (31 comptes, réinit. des mots de passe sauf comptes verrouillés) |
+| Test connexion démo | `.github/workflows/test-connexion-demo.yml` | manuel | Flux NextAuth réel par compte (CSRF → credentials → session), rapport dans le résumé du run |
+| Diagnostic connexion démo | `.github/workflows/diag-connexion-demo.yml` | manuel | Lecture seule : compare les comptes du catalogue à la base (existants, actifs, mots de passe NON testés) |
+| Environnement démonstration | `.github/workflows/activer-env-demo.yml` | manuel | Pose `NEXT_PUBLIC_ENV_DEMO` sur Vercel (production/preview) puis redéploie — conditionne l'affichage du bloc démo sur /login |
 
-Les trois workflows d'exploitation partagent le même garde-fou : si les secrets
-ne sont pas encore configurés, ils ne plantent pas inutilement (warning + skip)
-— sauf Mail Test Send, action volontairement manuelle, qui échoue dur pour
-forcer l'opérateur à corriger la configuration.
+Les workflows d'exploitation applicative partagent le même garde-fou : si les
+secrets ne sont pas encore configurés, ils ne plantent pas inutilement
+(warning + skip) — sauf Mail Test Send, action volontairement manuelle, qui
+échoue dur pour forcer l'opérateur à corriger la configuration. Les workflows
+de confirmation (PURGE, SYNC, OUI) refusent de s'exécuter sans leur input de
+confirmation explicite.
 
 ## Secrets GitHub requis
 

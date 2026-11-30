@@ -92,6 +92,14 @@ describe('Statuts — Dossier', () => {
     expect(roleAutoriseTransitionDossier('RECU', 'EN_ANALYSE', undefined)).toBe(true);
   });
 
+  it('rejet initial (RECU → REJETE) réservé à ADMINISTRATEUR et ACCUEIL (registre 9.4)', () => {
+    expect(roleAutoriseTransitionDossier('RECU', 'REJETE', 'ADMINISTRATEUR')).toBe(true);
+    expect(roleAutoriseTransitionDossier('RECU', 'REJETE', 'ACCUEIL')).toBe(true);
+    // Le service technique rejette depuis EN_ANALYSE, jamais un dossier jamais traité
+    expect(roleAutoriseTransitionDossier('RECU', 'REJETE', 'TECHNIQUE')).toBe(false);
+    expect(roleAutoriseTransitionDossier('EN_ANALYSE', 'REJETE', 'TECHNIQUE')).toBe(true);
+  });
+
   it('libellés et badges avec fallback sûr pour valeur inconnue', () => {
     expect(dossierStatutLabel('RECU')).toBe('Reçu');
     expect(dossierStatutLabel('INCONNU')).toBe('INCONNU');

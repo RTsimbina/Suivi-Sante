@@ -12,9 +12,17 @@
  *     les appels de fonds — correction de désynchronisation antérieure à P2,
  *     à ne pas confondre avec une modification structurelle) ;
  *   - la migration des emails @smartflow.mg → @suivisante.mg ;
- *   - le seed de démonstration (utilisateurs, sociétés, barèmes,
- *     prestataires, assurés, gestionnaires, contrats, appels de fonds,
- *     dossiers, commentaires, courriels).
+ *   - le seed de démonstration des référentiels et données SANS compte
+ *     (sociétés, barèmes, prestataires, assurés, gestionnaires, contrats,
+ *     appels de fonds, courriels).
+ *
+ * P0 « Retirer les comptes de démonstration de l'endpoint setup » : ce
+ * module ne crée JAMAIS de compte utilisateur — aucun mot de passe connu ne
+ * peut naître d'un appel de l'endpoint. Les dossiers et commentaires de
+ * démonstration, qui exigent un créateur (clé étrangère Utilisateur), sont
+ * créés uniquement par les outils d'exploitation gardiennés
+ * (prisma/seed-demo.ts avec SEED_DEMO=OUI, scripts/reset_seed.mjs avec
+ * confirmation PURGE) après création individualisée des comptes.
  *
  * Idempotent : si des utilisateurs existent déjà, le seed est sauté (les
  * mots de passe ne sont JAMAIS réinitialisés) et la réponse indique une
@@ -22,27 +30,19 @@
  */
 
 import { db } from '@/lib/db';
-import { hash } from 'bcryptjs';
 import {
   BAREMES_DATA,
-  COMMENTAIRES_DEMO,
   GESTIONNAIRES_DATA,
-  MOYENS_PAIEMENT,
-  MOTIFS_REJET,
   NOMS_MALAGASY,
-  OBSERVATIONS,
   PRENOMS_MALAGASY,
   PRESTATAIRES_DATA,
   PRESTATAIRES_EXTRA_DATA,
   SOCIETES_DATA,
-  TYPES_DOSSIER,
   generateNSS,
-  generateNumeroDossier,
   randomDate,
   randomFloat,
   randomInt,
   randomItem,
-  weightedRandomStatut,
 } from './donnees-demo';
 
 export interface ReponseInstallation {
@@ -105,26 +105,10 @@ export async function executerInstallation(): Promise<ReponseInstallation> {
       };
     }
 
-    // 1. Utilisateurs démo
-    const passwordHash = await hash('SuiviSante@2026', 10);
-    const utilisateursData = [
-      { email: 'admin@suivisante.mg', nom: 'Administrateur Système', password: passwordHash, role: 'ADMINISTRATEUR' },
-      { email: 'accueil@suivisante.mg', nom: 'Ravao Andrianjaka', password: passwordHash, role: 'ACCUEIL' },
-      { email: 'technique@suivisante.mg', nom: 'Jean-Pierre Rakoto', password: passwordHash, role: 'TECHNIQUE' },
-      { email: 'compta@suivisante.mg', nom: 'Marie Rasoa', password: passwordHash, role: 'COMPTABILITE' },
-      { email: 'utilisateur@suivisante.mg', nom: 'Andry Faly', password: passwordHash, role: 'SANTE' },
-    ];
+    // P0 : AUCUN compte utilisateur n'est créé ici — voir l'en-tête du
+    // module (création individualisée exigée ; aucun mot de passe connu).
 
-    for (const u of utilisateursData) {
-      await db.utilisateur.upsert({
-        where: { email: u.email },
-        update: {},
-        create: u,
-      });
-    }
-    log.push(`${utilisateursData.length} utilisateurs démo créés`);
-
-    // 2. Sociétés
+    // 1. Sociétés
     const societes: Record<string, string> = {};
     for (const nom of SOCIETES_DATA) {
       const s = await db.societe.create({ data: { nom } });
@@ -132,7 +116,7 @@ export async function executerInstallation(): Promise<ReponseInstallation> {
     }
     log.push(`${SOCIETES_DATA.length} sociétés créées`);
 
-    // 3. Barèmes
+    // 2. Barèmes
     let baremeCount = 0;
     for (const societeId of Object.values(societes)) {
       for (const b of BAREMES_DATA) {
@@ -153,7 +137,7 @@ export async function executerInstallation(): Promise<ReponseInstallation> {
     }
     log.push(`${baremeCount} barèmes créés`);
 
-    // 4. Prestataires
+    // 3. Prestataires
     const prestatairesMap: Record<string, string> = {};
     for (const p of PRESTATAIRES_DATA) {
       const created = await db.prestataire.create({ data: p });
@@ -165,7 +149,7 @@ export async function executerInstallation(): Promise<ReponseInstallation> {
     }
     log.push(`${PRESTATAIRES_DATA.length + PRESTATAIRES_EXTRA_DATA.length} prestataires créés`);
 
-    // 5. Assurés
+    // 4. Assurés
     const assuresBySociete: Record<string, string[]> = {};
     let assureCount = 0;
     for (const [nomSociete, societeId] of Object.entries(societes)) {
@@ -195,7 +179,7 @@ export async function executerInstallation(): Promise<ReponseInstallation> {
     }
     log.push(`${assureCount} assurés créés`);
 
-    // 6. Gestionnaires
+    // 5. Gestionnaires
     const gestionnaires: Record<string, { id: string; service: string }> = {};
     for (const g of GESTIONNAIRES_DATA) {
       const created = await db.gestionnaire.create({ data: g });
@@ -203,7 +187,7 @@ export async function executerInstallation(): Promise<ReponseInstallation> {
     }
     log.push(`${GESTIONNAIRES_DATA.length} gestionnaires créés`);
 
-    // 7. Contrats
+    // 6. Contrats
     const contrats: string[] = [];
     for (const [nom, societeId] of Object.entries(societes)) {
       const budget = randomFloat(50_000_000, 500_000_000);
@@ -222,7 +206,7 @@ export async function executerInstallation(): Promise<ReponseInstallation> {
     }
     log.push(`${contrats.length} contrats créés`);
 
-    // 8. Appels de fonds
+    // 7. Appels de fonds
     let appelCount = 0;
     for (const contratId of contrats.slice(0, 8)) {
       const nbAppels = randomInt(1, 4);
@@ -244,118 +228,16 @@ export async function executerInstallation(): Promise<ReponseInstallation> {
     }
     log.push(`${appelCount} appels de fonds créés`);
 
-    // 9. Dossiers (250)
-    const accueilIds = Object.values(gestionnaires).filter(g => g.service === 'ACCUEIL').map(g => g.id);
-    const techniqueIds = Object.values(gestionnaires).filter(g => g.service === 'TECHNIQUE').map(g => g.id);
-    const comptaIds = Object.values(gestionnaires).filter(g => g.service === 'COMPTABILITE').map(g => g.id);
-    const utilisateursList = await db.utilisateur.findMany();
-    const accueilUser = utilisateursList.find(u => u.role === 'ACCUEIL')!;
-    const utilisateurDemo = utilisateursList.find(u => u.role === 'SANTE')!;
-    const prestataireIds = Object.values(prestatairesMap);
-    const societeIds = Object.values(societes);
+    // P0 : les dossiers et commentaires de démonstration EXIGEANT un créateur
+    // (clé étrangère Utilisateur) et le setup ne créant aucun compte, ils ne
+    // relèvent pas de l'installation : ils sont fournis par les outils
+    // d'exploitation gardiennés après création individualisée des comptes
+    // (prisma/seed-demo.ts — SEED_DEMO=OUI ; scripts/reset_seed.mjs — PURGE).
+    log.push(
+      'Dossiers et commentaires de démonstration ignorés — création individualisée des comptes exigée',
+    );
 
-    let dossierCount = 0;
-    for (let i = 1; i <= 250; i++) {
-      const statut = weightedRandomStatut();
-      const dateReception = randomDate(new Date('2026-01-02'), new Date('2026-06-24'));
-      const montantReclame = randomFloat(15_000, 8_500_000);
-      const estRejete = statut === 'REJETE';
-      const estPaye = statut === 'PAYE';
-      const estEnAnalyse = statut === 'EN_ANALYSE' || statut === 'VALIDE' || statut === 'EN_COMPTABILITE' || statut === 'EN_PAIEMENT' || estPaye;
-      const dateTraitementTechnique = estEnAnalyse ? randomDate(dateReception, new Date('2026-06-24')) : null;
-      const montantValide = estRejete ? null : randomFloat(montantReclame * 0.6, montantReclame * 1.0);
-      const motifRejet = estRejete ? randomItem(MOTIFS_REJET) : null;
-      const dateReceptionDecompte = ['EN_COMPTABILITE', 'EN_PAIEMENT', 'PAYE'].includes(statut)
-        ? randomDate(dateTraitementTechnique || dateReception, new Date('2026-06-24')) : null;
-      const datePaiement = estPaye ? randomDate(dateReceptionDecompte || dateTraitementTechnique || dateReception, new Date('2026-06-25')) : null;
-      const montantPaye = estPaye ? randomFloat((montantValide || montantReclame) * 0.85, (montantValide || montantReclame)) : null;
-
-      const dossierSocieteId = randomItem(societeIds);
-      const assuresOfSociete = assuresBySociete[dossierSocieteId] || [];
-      const assureId = assuresOfSociete.length > 0 ? randomItem(assuresOfSociete) : null;
-      const prestataireId = randomItem(prestataireIds);
-      const prestataire = PRESTATAIRES_DATA.find(p => prestatairesMap[p.nom] === prestataireId);
-
-      const historique: { date: string; statut: string; commentaire: string }[] = [];
-      historique.push({ date: dateReception.toISOString(), statut: 'RECU', commentaire: "Dossier reçu à l'accueil" });
-      if (dateTraitementTechnique) {
-        historique.push({ date: dateTraitementTechnique.toISOString(), statut: 'EN_ANALYSE', commentaire: 'Transmis au service technique' });
-        if (estRejete) {
-          historique.push({ date: new Date(dateTraitementTechnique.getTime() + 86400000 * randomInt(2, 15)).toISOString(), statut: 'REJETE', commentaire: `Rejeté: ${motifRejet}` });
-        }
-        if (['VALIDE', 'EN_COMPTABILITE', 'EN_PAIEMENT', 'PAYE'].includes(statut)) {
-          historique.push({ date: new Date(dateTraitementTechnique.getTime() + 86400000 * randomInt(1, 10)).toISOString(), statut: 'VALIDE', commentaire: 'Validé par le service technique' });
-        }
-      }
-      if (dateReceptionDecompte) {
-        historique.push({ date: dateReceptionDecompte.toISOString(), statut: statut === 'EN_COMPTABILITE' ? 'EN_COMPTABILITE' : 'EN_PAIEMENT', commentaire: 'Décompte reçu en comptabilité' });
-      }
-      if (datePaiement) {
-        historique.push({ date: datePaiement.toISOString(), statut: 'PAYE', commentaire: 'Paiement effectué' });
-      }
-
-      const createur = (i % 10 === 0) ? utilisateurDemo.id : accueilUser.id;
-
-      await db.dossier.create({
-        data: {
-          numeroDossier: generateNumeroDossier(i),
-          dateReception,
-          societeId: dossierSocieteId,
-          beneficiaire: `${randomItem(NOMS_MALAGASY)} ${randomItem(PRENOMS_MALAGASY)}`,
-          typeDossier: randomItem(TYPES_DOSSIER),
-          gestionnaireAccueilId: randomItem(accueilIds),
-          createurId: createur,
-          assureId,
-          nSS: assureId ? null : generateNSS(),
-          prestataireId,
-          prestataireLegacy: prestataire?.nom || randomItem(PRESTATAIRES_DATA).nom,
-          dateSoins: randomDate(new Date('2025-11-01'), dateReception),
-          moyenPaiement: randomItem(MOYENS_PAIEMENT),
-          observations: randomItem(OBSERVATIONS) || null,
-          dateTraitementTechnique,
-          montantReclame,
-          montantValide,
-          ticketModerateur: montantValide ? randomFloat(500, montantValide * 0.15) : null,
-          partPatient: montantValide ? randomFloat(0, montantValide * 0.2) : null,
-          partEntreprise: montantValide ? randomFloat(montantValide * 0.6, montantValide * 0.95) : null,
-          gestionnaireTechniqueId: estEnAnalyse ? randomItem(techniqueIds) : null,
-          motifRejet,
-          dateReceptionDecompte,
-          datePaiement,
-          referencePaiement: estPaye ? `REF-${randomInt(100000, 999999)}` : null,
-          montantPaye,
-          gestionnaireComptaId: dateReceptionDecompte ? randomItem(comptaIds) : null,
-          statut,
-          source: randomItem(['EXCEL', 'ISA', 'SAGE', 'MANUEL']),
-          historique: JSON.stringify(historique),
-        },
-      });
-      dossierCount++;
-    }
-    log.push(`${dossierCount} dossiers créés`);
-
-    // 10. Commentaires
-    const someDossiers = await db.dossier.findMany({ take: 30 });
-    const users = await db.utilisateur.findMany();
-    let commentCount = 0;
-    for (const d of someDossiers) {
-      const nbComments = randomInt(1, 3);
-      for (let j = 0; j < nbComments; j++) {
-        await db.commentaire.create({
-          data: {
-            dossierId: d.id,
-            auteurId: randomItem(users).id,
-            contenu: randomItem(COMMENTAIRES_DEMO),
-            prive: Math.random() > 0.6,
-            createdAt: randomDate(d.dateReception, new Date('2026-06-25')),
-          },
-        });
-        commentCount++;
-      }
-    }
-    log.push(`${commentCount} commentaires créés`);
-
-    // 11. Courriels
+    // 8. Courriels
     const courrielsData = [
       { type: 'FACTURE_PRESTATAIRE', expediteur: 'Clinique Sainte Marie', objet: 'Facture #INV-2026-0456 - Hospitalisation Mme Rasoa', societeId: societes['TELMA Madagascar'], beneficiaire: 'Rasoa Rasoanaivo', montant: 1_250_000, prestataire: 'Clinique Sainte Marie', statut: 'RECU' },
       { type: 'DOSSIER_REMBOURSEMENT', expediteur: 'Jean-Pierre Rakoto', objet: 'Demande de remboursement consultation', societeId: societes['JIRAMA'], beneficiaire: 'Andry Randriamanalina', montant: 85_000, prestataire: 'Centre Médical Albert', statut: 'TRAITE' },
@@ -376,7 +258,7 @@ export async function executerInstallation(): Promise<ReponseInstallation> {
 
     return {
       success: true,
-      message: 'Base de données initialisée avec succès',
+      message: 'Référentiels et données de démonstration créés — aucun compte par défaut (création individualisée exigée)',
       details: log,
     };
   } catch (error: unknown) {
