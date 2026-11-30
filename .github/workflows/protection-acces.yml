@@ -1,0 +1,146 @@
+# ─── Protection des déploiements Vercel (Vercel Authentication) ──────────────
+#
+# Contexte (incident du 30/11) : la plateforme était injoignable pour les
+# visiteurs — le projet avait ssoProtection.deploymentType =
+# « all_except_custom_domains » : TOUTES les URLs *.vercel.app (production
+# comprise) servaient la page d'authentification Vercel (« Login – Vercel »)
+# au lieu de l'application. Seuls les domaines personnalisés restaient
+# publics — et le domaine personnalisé déclaré (suivisante.free.nf) avait un
+# DNS non vérifié (404). Résultat : aucun accès possible.
+#
+# Ce workflow bascule le mode de protection :
+#   - standard_preview (RECOMMANDÉ — mode Standard de Vercel) : déploiements
+#     de production et leurs domaines PUBLICS ; préviews et URLs de
+#     déploiement protégées par Vercel Authentication ;
+#     → c'était l'état fonctionnel historique de la plateforme ;
+#   - all_except_custom_domains : tout verrouillé sauf domaines personnalisés
+#     (l'état bloquant constaté) ;
+#   - prod_deployment_url_and_preview : production publics mais URLs de
+#     déploiement protégées ;
+#   - statut : lecture seule.
+#
+# Endpoints : PATCH https://api.vercel.com/v9/projects/{id} (body
+# { "ssoProtection": { "deploymentType": "…" } }), GET projet pour vérifier.
+#
+# Secrets requis : VERCEL_TOKEN (+ VERCEL_TEAM_ID si team).
+# Lancer : GitHub → Actions → « Protection des accès Vercel ».
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: Protection des accès Vercel (Vercel Authentication)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Mode de protection à appliquer"
+        type: choice
+        required: true
+        default: standard_preview
+        options:
+          - standard_preview
+          - prod_deployment_url_and_preview
+          - all_except_custom_domains
+          - statut
+      nom_projet:
+        description: "Nom du projet Vercel (résolution fiable par nom)"
+        type: string
+        required: false
+        default: smart-flow-ia
+      url_app:
+        description: "URL publique pour la sonde finale (sans / final)"
+        type: string
+        required: false
+        default: https://smart-flow-ia-rtsimbinas-projects.vercel.app
+
+permissions: {}
+
+concurrency:
+  group: protection-acces
+  cancel-in-progress: false
+
+jobs:
+  bascule:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+      NOM_PROJET: ${{ inputs.nom_projet }}
+      MODE: ${{ inputs.mode }}
+      URL_APP: ${{ inputs.url_app }}
+    steps:
+      - name: Paramètre teamId (si Team)
+        run: |
+          if [ -n "${VERCEL_TEAM_ID:-}" ]; then
+            echo "TEAM_Q=&teamId=${VERCEL_TEAM_ID}" >> "$GITHUB_ENV"
+          else
+            echo "TEAM_Q=" >> "$GITHUB_ENV"
+          fi
+
+      - name: Résoudre le projet et afficher le mode actuel
+        run: |
+          set -euo pipefail
+          HTTP=$(curl -sS -o /tmp/projet.json -w '%{http_code}' \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "https://api.vercel.com/v9/projects/${NOM_PROJET}${TEAM_Q}")
+          echo "GET /v9/projects/${NOM_PROJET} → HTTP ${HTTP}"
+          [ "${HTTP}" = "200" ] || { head -c 300 /tmp/projet.json; echo; exit 1; }
+          PID=$(jq -r '.id' /tmp/projet.json)
+          echo "PROJECT_ID=${PID}" >> "$GITHUB_ENV"
+          echo "Mode ACTUEL de protection : $(jq -r '.ssoProtection.deploymentType // "aucun (public)"' /tmp/projet.json)"
+
+      - name: Appliquer le mode (PATCH)
+        if: inputs.mode != 'statut'
+        run: |
+          set -euo pipefail
+          case "${MODE}" in
+            standard_preview)                    TYPE="preview" ;;
+            prod_deployment_url_and_preview)     TYPE="prod_deployment_url_and_preview" ;;
+            all_except_custom_domains)           TYPE="all_except_custom_domains" ;;
+            *) echo "::error::Mode inconnu : ${MODE}"; exit 1 ;;
+          esac
+          HTTP=$(curl -sS -o /tmp/patch.json -w '%{http_code}' -X PATCH \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" -H "Content-Type: application/json" \
+            "https://api.vercel.com/v9/projects/${PROJECT_ID}${TEAM_Q}" \
+            -d "{\"ssoProtection\":{\"deploymentType\":\"${TYPE}\"}}")
+          echo "PATCH /v9/projects/{id} (ssoProtection=${TYPE}) → HTTP ${HTTP}"
+          if [ "${HTTP}" != "200" ]; then
+            head -c 400 /tmp/patch.json; echo
+            exit 1
+          fi
+
+      - name: Vérifier le nouveau mode + sonde /login
+        run: |
+          set -uo pipefail
+          sleep 3
+          curl -sS -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "https://api.vercel.com/v9/projects/${PROJECT_ID}${TEAM_Q}" -o /tmp/p2.json
+          echo "Mode APRÈS : $(jq -r '.ssoProtection.deploymentType // "aucun (public)"' /tmp/p2.json)"
+          echo ""
+          CODE=$(curl -sS --max-time 20 -o /tmp/login.html -w '%{http_code}' "${URL_APP}/login") || CODE="000"
+          echo "GET ${URL_APP}/login → HTTP ${CODE}"
+          if grep -q "Login – Vercel" /tmp/login.html || grep -q "Protected by Vercel Authentication" /tmp/login.html; then
+            echo "::warning::La page /login sert encore l'authentification Vercel (la propagation peut prendre quelques secondes — relancer « statut » pour re-sonder)."
+          elif [ "${CODE}" = "200" ]; then
+            N=$(grep -oE "[a-z0-9.-]+@suivisante\.mg" /tmp/login.html | sort -u | wc -l)
+            echo "✅ L'application répond sur /login (HTTP 200)."
+            echo "   Comptes de démonstration dans le HTML : ${N}"
+            if [ "${N}" -eq 0 ]; then
+              echo "::warning::Bloc démo absent du HTML — NEXT_PUBLIC_ENV_DEMO n'est pas inlinée dans CE build ; relancer « Activer environnement de démonstration » pour redéployer."
+            fi
+          else
+            echo "::warning::HTTP ${CODE} inattendu sur /login."
+          fi
+
+      - name: Résumé
+        if: always()
+        run: |
+          {
+            echo "### Protection des accès Vercel — ${{ inputs.mode }}"
+            echo ""
+            echo "| Élément | Valeur |"
+            echo "|---|---|"
+            echo "| Projet | \`${NOM_PROJET}\` (résolu par nom) |"
+            echo "| Mode demandé | \`${MODE}\` |"
+            echo "| Sonde | \`${URL_APP}/login\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
