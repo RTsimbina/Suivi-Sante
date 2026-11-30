@@ -111,9 +111,13 @@ jobs:
             -H "Authorization: Bearer ${VERCEL_TOKEN}" \
             "https://api.vercel.com/v9/projects/${PROJECT_ID}/env${TEAM_Q}")
           echo "GET /v9/projects/{id}/env → HTTP ${HTTP3}"
+          echo "Nombre de variables : $(jq -r '.envs | length' /tmp/envs.json 2>/dev/null || echo 'jq en échec')"
+          echo "JSON brut (clés/cibles uniquement — jamais de valeur sans ?decrypt=true) :"
+          head -c 2000 /tmp/envs.json | sed 's/./&·/g'
+          echo ""
           jq -r '.envs[] | .key + " | cibles=" + ((.target // ["?"])|join(",")) + " | maj=" + ((.updatedAt // .createdAt // "?")|tostring)' /tmp/envs.json | while read -r L; do
             echo "  - $(echo "$L" | sed 's/./&·/g')"
-          done
+          done || echo "  (jq sans sortie — liste vide ou format inattendu)"
           echo ""
           echo "── Champs de protection du projet ──"
           curl -sS -H "Authorization: Bearer ${VERCEL_TOKEN}" \
