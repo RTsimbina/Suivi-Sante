@@ -194,44 +194,64 @@ jobs:
             echo "Désactivation acceptée par l'API Vercel."
           fi
 
-      - name: Bots managés — désactivation (PATCH firewall/config)
+      - name: Bots managés — désactivation (PUT config complète)
         if: inputs.action == 'desactiver-bots'
         run: |
           set +e
-          CODE=$(curl -sS -o /tmp/bots.json -w '%{http_code}' -X PATCH \
+          # 1. Lire la config active actuelle
+          CODE=$(curl -sS -o /tmp/cur.json -w '%{http_code}' \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "https://api.vercel.com/v1/security/firewall/config?projectId=${PROJECT_ID_RESOLU}${TEAM_Q}")
+          echo "GET config actuelle → HTTP ${CODE}"
+          [ "${CODE}" != "200" ] && { head -c 300 /tmp/cur.json; echo; exit 1; }
+          # 2. Modifier bot_protection dans la config active
+          NEW=$(jq -c '.active | .managedRules.bot_protection.active = false' /tmp/cur.json)
+          echo "Config modifiée (bot_protection.active=false) : $(echo "$NEW" | jq -c '.managedRules.bot_protection')"
+          # 3. PUT de la config complète
+          CODE=$(curl -sS -o /tmp/bots.json -w '%{http_code}' -X PUT \
             -H "Authorization: Bearer ${VERCEL_TOKEN}" \
             -H "Content-Type: application/json" \
-            -d '{"active":{"managedRules":{"bot_protection":{"active":false}}}}' \
+            -d "${NEW}" \
             "https://api.vercel.com/v1/security/firewall/config?projectId=${PROJECT_ID_RESOLU}${TEAM_Q}")
-          RC=$?
-          set -e
-          [ $RC -ne 0 ] && CODE="000"
-          echo "PATCH /v1/security/firewall/config (bot_protection.active=false) → HTTP ${CODE}"
+          echo "PUT /v1/security/firewall/config → HTTP ${CODE}"
           if [ "${CODE}" != "200" ]; then
-            echo "::error::Échec de la désactivation des bots (HTTP ${CODE}) — réponse :"
-            head -c 500 /tmp/bots.json 2>/dev/null; echo
-            exit 1
+            echo "Réponse PUT : $(head -c 300 /tmp/bots.json 2>/dev/null)"
+            # 4. Repli : PATCH avec la config complète
+            CODE=$(curl -sS -o /tmp/bots2.json -w '%{http_code}' -X PATCH \
+              -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -d "${NEW}" \
+              "https://api.vercel.com/v1/security/firewall/config?projectId=${PROJECT_ID_RESOLU}${TEAM_Q}")
+            echo "PATCH /v1/security/firewall/config → HTTP ${CODE}"
+            if [ "${CODE}" != "200" ]; then
+              echo "Réponse PATCH : $(head -c 300 /tmp/bots2.json 2>/dev/null)"
+              exit 1
+            fi
           fi
-          echo "Bot Protection désactivée (le checkpoint 429 ne sera plus servi au trafic non-navigateur)."
+          # 5. Vérification
+          sleep 2
+          curl -sS -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "https://api.vercel.com/v1/security/firewall/config?projectId=${PROJECT_ID_RESOLU}${TEAM_Q}" \
+            | jq -c '.active.managedRules.bot_protection'
+          echo "Bot Protection désactivée si active=false ci-dessus."
 
-      - name: Bots managés — activation (PATCH firewall/config)
+      - name: Bots managés — activation (PUT config complète)
         if: inputs.action == 'activer-bots'
         run: |
           set +e
-          CODE=$(curl -sS -o /tmp/bots.json -w '%{http_code}' -X PATCH \
+          CODE=$(curl -sS -o /tmp/cur.json -w '%{http_code}' \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "https://api.vercel.com/v1/security/firewall/config?projectId=${PROJECT_ID_RESOLU}${TEAM_Q}")
+          echo "GET config actuelle → HTTP ${CODE}"
+          [ "${CODE}" != "200" ] && { head -c 300 /tmp/cur.json; echo; exit 1; }
+          NEW=$(jq -c '.active | .managedRules.bot_protection.active = true | .managedRules.bot_protection.action = "challenge"' /tmp/cur.json)
+          CODE=$(curl -sS -o /tmp/bots.json -w '%{http_code}' -X PUT \
             -H "Authorization: Bearer ${VERCEL_TOKEN}" \
             -H "Content-Type: application/json" \
-            -d '{"active":{"managedRules":{"bot_protection":{"active":true,"action":"challenge"}}}}' \
+            -d "${NEW}" \
             "https://api.vercel.com/v1/security/firewall/config?projectId=${PROJECT_ID_RESOLU}${TEAM_Q}")
-          RC=$?
-          set -e
-          [ $RC -ne 0 ] && CODE="000"
-          echo "PATCH /v1/security/firewall/config (bot_protection challenge) → HTTP ${CODE}"
-          if [ "${CODE}" != "200" ]; then
-            echo "::error::Échec de l'activation (HTTP ${CODE}) — réponse :"
-            head -c 500 /tmp/bots.json 2>/dev/null; echo
-            exit 1
-          fi
+          echo "PUT /v1/security/firewall/config → HTTP ${CODE}"
+          [ "${CODE}" = "200" ] || { echo "Réponse : $(head -c 300 /tmp/bots.json 2>/dev/null)"; exit 1; }
 
       - name: Bots managés — statut
         if: inputs.action == 'statut-bots'
