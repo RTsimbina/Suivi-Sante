@@ -50,6 +50,7 @@ on:
         default: desactiver
         options:
           - desactiver
+          - activer
           - statut
 
 permissions: {} # aucun droit GitHub nécessaire (appels API Vercel via curl)
@@ -144,6 +145,27 @@ jobs:
             exit 1
           fi
           echo "Désactivation acceptée par l'API Vercel."
+
+      - name: Activation (POST attack-mode)
+        if: inputs.action == 'activer'
+        run: |
+          set +e
+          CODE=$(curl -sS -o /tmp/post.json -w '%{http_code}' \
+            -X POST \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "{\"projectId\":\"${VERCEL_PROJECT_ID}\",\"attackModeEnabled\":true}" \
+            "https://api.vercel.com/v1/security/attack-mode${TEAM_Q}")
+          RC=$?
+          set -e
+          [ $RC -ne 0 ] && CODE="000"
+          echo "POST /v1/security/attack-mode → HTTP ${CODE}"
+          if [ "${CODE}" != "200" ] && [ "${CODE}" != "201" ]; then
+            echo "::error::Échec de l'activation (HTTP ${CODE}) — réponse de l'API :"
+            head -c 500 /tmp/post.json 2>/dev/null; echo
+            exit 1
+          fi
+          echo "Activation acceptée par l'API Vercel (les sondes non-navigateur recevront le défi 429)."
 
       - name: Statut APRÈS (GET firewall/config)
         if: inputs.action == 'desactiver'
