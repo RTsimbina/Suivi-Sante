@@ -59,6 +59,8 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
+          # Retrait de channel_binding (valeur invalide « exiger » héritée de Vercel → rejeté par libpq)
+          DATABASE_URL=$(printf '%s' "$DATABASE_URL" | sed -E -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g')
           echo "::add-mask::${DATABASE_URL}"
           node scripts/reset_seed.mjs
 

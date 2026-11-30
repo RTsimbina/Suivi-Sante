@@ -105,6 +105,8 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL_DEMO || secrets.DATABASE_URL }}
         run: |
+          # Retrait de channel_binding (valeur invalide « exiger » héritée de Vercel → rejeté par libpq)
+          DATABASE_URL=$(printf '%s' "$DATABASE_URL" | sed -E -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g')
           echo "::add-mask::${DATABASE_URL}"
           # Neon suspend le compute après quelques minutes d'inactivité ; le premier
           # accès peut dépasser le délai de connexion par défaut de Prisma (5 s) et
@@ -131,6 +133,8 @@ jobs:
           REINIT_MDP_DEMO: ${{ inputs.reinitialiser_mots_de_passe == true && 'OUI' || '' }}
           REINIT_MDP_ADMIN_DEMO: ${{ inputs.reinitialiser_admin == true && 'OUI' || '' }}
         run: |
+          # Retrait de channel_binding (valeur invalide « exiger » héritée de Vercel → rejeté par libpq)
+          DATABASE_URL=$(printf '%s' "$DATABASE_URL" | sed -E -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g')
           echo "::add-mask::${DATABASE_URL}"
           if [ -n "$REINIT_MDP_DEMO" ]; then
             echo "Option REINIT_MDP_DEMO=OUI : mots de passe du catalogue réinitialisés (hors admin, motDePasseVerrouille)."

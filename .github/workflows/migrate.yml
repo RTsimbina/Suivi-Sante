@@ -122,7 +122,9 @@ jobs:
             echo "Secret DATABASE_URL détecté — utilisation directe (masquée)."
             URI="$DATABASE_URL"
             # Connexion DIRECTE requise pour les migrations (Neon : jamais -pooler)
-            URI=$(echo "$URI" | sed 's/-pooler\././')
+            # + retrait de channel_binding : la valeur héritée de Vercel (« exiger »)
+            #   est rejetée par libpq (pg_dump) ; Prisma n'en a pas besoin.
+            URI=$(echo "$URI" | sed -E -e 's/-pooler\././' -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g')
             echo "::add-mask::$URI"
             echo "DATABASE_URL=$URI" >> "$GITHUB_ENV"
             exit 0

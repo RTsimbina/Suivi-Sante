@@ -106,7 +106,9 @@ jobs:
             echo "KO : secret DATABASE_URL absent — impossible de reconstruire l'URI."
             exit 1
           fi
-          # URI DIRECTE reconstruite (hôte/base/params conservés, -pooler retiré)
+          # URI DIRECTE reconstruite (hôte/base/params conservés, -pooler retiré).
+          # channel_binding invalide éventuel retiré avant reconstruction (30/11).
+          DATABASE_URL=$(printf '%s' "$DATABASE_URL" | sed -E -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g')
           URI=$(OLD_URI="$DATABASE_URL" ROLE="$ROLE" NEWPASS="$NEWPASS" \
             python3 scripts/neon-rotation-uri.py)
           echo "::add-mask::${URI}"

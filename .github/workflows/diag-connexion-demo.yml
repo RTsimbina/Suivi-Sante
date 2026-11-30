@@ -33,6 +33,8 @@ jobs:
         run: npx prisma generate
       - name: Diagnostic (lecture seule)
         run: |
+          # Retrait de channel_binding (valeur invalide « exiger » héritée de Vercel → rejeté par libpq)
+          DATABASE_URL=$(printf '%s' "$DATABASE_URL" | sed -E -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g')
           echo "::add-mask::${DATABASE_URL}"
           pg_isready -d "$DATABASE_URL" --timeout=60 || true
           case "$DATABASE_URL" in
