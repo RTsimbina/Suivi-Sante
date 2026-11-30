@@ -103,6 +103,25 @@ jobs:
             echo "DEPLOYEMENT_READY_URL=${DEP_URL}" >> "$GITHUB_ENV"
           fi
 
+      - name: Protection du projet et du déploiement (Vercel Authentication ?)
+        run: |
+          set -uo pipefail
+          echo "── Champs de protection du projet ──"
+          curl -sS -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "https://api.vercel.com/v9/projects/${PROJECT_ID}${TEAM_Q}" -o /tmp/p2.json
+          echo "ssoProtection : $(jq -c '.ssoProtection // "absent"' /tmp/p2.json)"
+          echo "deploymentProtection : $(jq -c '.deploymentProtection // "absent"' /tmp/p2.json)"
+          echo "protectionBypass présent : $(jq -r 'if .protectionBypass then "OUI (secret masqué)" else "non" end' /tmp/p2.json)"
+          echo "gitForkProtection : $(jq -r '.gitForkProtection // "n/a"' /tmp/p2.json)"
+          echo ""
+          echo "── Protection du dernier déploiement READY ──"
+          jq -r '.deployments[0] | "prêt : " + (.readyState // "?") + " | protection.deployment : " + ((.protection.deployment // "n/a")|tostring) + " | alias : " + ((.alias // [])|tostring)' /tmp/deploys.json
+          echo ""
+          echo "── Domaines : JSON complet (petit) ──"
+          jq -c '.domains[] | {name, verified, production, redirect: (.redirect // null), redirectStatusCode: (.redirectStatusCode // null), gitBranch: (.gitBranch // null)}' /tmp/domaines.json | while read -r L; do
+            echo "  $(echo "$L" | sed 's/./&·/g')"
+          done
+
       - name: Sonde /api/health et /login sur chaque domaine
         run: |
           set -uo pipefail
@@ -145,6 +164,18 @@ jobs:
           H2=$(curl -sS --max-time 15 -o /tmp/dep-l.txt -w '%{http_code}' "https://${DEPLOYEMENT_READY_URL}/login" || echo "000")
           echo "  /login : HTTP ${H2} ; comptes démo dans le HTML : $(grep -c 'suivisante.mg' /tmp/dep-l.txt 2>/dev/null || echo 0)"
           echo ""
-          echo "── Extrait du corps du checkpoint (si présent) pour identifier sa cause ──"
-          grep -o "Vercel Security Checkpoint\|rate limited\|attack\|challenge\|Ray ID\|region" /tmp/dep-h.txt 2>/dev/null | sort | uniq -c | head -6 || true
-          rm -f /tmp/dep-h.txt /tmp/dep-l.txt
+          echo "── Sonde du domaine canonique du projet (suffixe d'équipe) ──"
+          for CAND in "smart-flow-ia-rtsimbinas-projects.vercel.app" "suivisante.free.nf"; do
+            HC=$(curl -sS --max-time 15 -o /tmp/cand.txt -w '%{http_code}' -L "https://${CAND}/login" || echo "000")
+            if grep -q "Vercel Security Checkpoint" /tmp/cand.txt 2>/dev/null; then
+              ETAT="checkpoint (429)"
+            elif grep -q "Protected by Vercel Authentication" /tmp/cand.txt 2>/dev/null; then
+              ETAT="Vercel Authentication (302)"
+            elif [ "$HC" = "200" ]; then
+              ETAT="page OK (200) ; démo=$(grep -c 'suivisante.mg' /tmp/cand.txt 2>/dev/null || echo 0)"
+            else
+              ETAT="HTTP ${HC}"
+            fi
+            echo "  https://${CAND}/login → $(echo "$ETAT" | sed 's/./&·/g')"
+          done
+          rm -f /tmp/dep-h.txt /tmp/dep-l.txt /tmp/cand.txt
