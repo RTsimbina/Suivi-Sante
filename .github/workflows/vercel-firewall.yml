@@ -112,6 +112,15 @@ jobs:
                 RESOLU="${ID}"
                 echo "Projet « ${NOM_PROJET} » résolu par nom (id non affiché)."
               fi
+              # Les endpoints de sécurité (firewall / attack-mode) exigent le
+              # scope de l'ÉQUIPE qui possède le projet — sans teamId, le POST
+              # peut viser l'espace personnel et n'avoir AUCUN effet (200 mais
+              # sans action). accountId du projet = équipe propriétaire.
+              ACCOUNT=$(jq -r '.accountId // empty' /tmp/projet.json)
+              if [ -n "${ACCOUNT}" ]; then
+                echo "TEAM_Q=&teamId=${ACCOUNT}" >> "$GITHUB_ENV"
+                echo "teamId déduit du projet (accountId) pour les appels de sécurité."
+              fi
             else
               echo "::warning::Résolution par nom impossible (HTTP ${CODE}) — repli sur VERCEL_PROJECT_ID."
             fi
