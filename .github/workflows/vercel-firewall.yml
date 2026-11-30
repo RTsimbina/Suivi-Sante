@@ -100,6 +100,7 @@ jobs:
       - name: Résoudre l'ID du projet cible (par nom, repli VERCEL_PROJECT_ID)
         run: |
           set -euo pipefail
+          RESOLU=""
           if [ -n "${NOM_PROJET:-}" ]; then
             CODE=$(curl -sS -o /tmp/projet.json -w '%{http_code}' \
               -H "Authorization: Bearer ${VERCEL_TOKEN}" \
@@ -108,7 +109,7 @@ jobs:
             if [ "${CODE}" = "200" ]; then
               ID=$(jq -r '.id // empty' /tmp/projet.json)
               if [ -n "${ID}" ]; then
-                echo "PROJECT_ID_RESOLU=${ID}" >> "$GITHUB_ENV"
+                RESOLU="${ID}"
                 echo "Projet « ${NOM_PROJET} » résolu par nom (id non affiché)."
               fi
             else
@@ -116,14 +117,15 @@ jobs:
             fi
             rm -f /tmp/projet.json
           fi
-          if [ -z "${PROJECT_ID_RESOLU:-}" ] && [ -n "${VERCEL_PROJECT_ID:-}" ]; then
-            echo "PROJECT_ID_RESOLU=${VERCEL_PROJECT_ID}" >> "$GITHUB_ENV"
+          if [ -z "${RESOLU}" ] && [ -n "${VERCEL_PROJECT_ID:-}" ]; then
+            RESOLU="${VERCEL_PROJECT_ID}"
             echo "::warning::VERCEL_PROJECT_ID utilisé sans vérification — il peut pointer vers un ANCIEN projet."
           fi
-          if [ -z "${PROJECT_ID_RESOLU:-}" ]; then
+          if [ -z "${RESOLU}" ]; then
             echo "::error::Aucun projet résolu : nom_projet introuvable et VERCEL_PROJECT_ID absent."
             exit 1
           fi
+          echo "PROJECT_ID_RESOLU=${RESOLU}" >> "$GITHUB_ENV"
 
       - name: Statut AVANT (GET firewall/config)
         run: |
