@@ -1,0 +1,114 @@
+# ─── Diagnostic Vercel — projet, domaines réels et sondes HTTP ───────────────
+#
+# Contexte (incident du 30/11) : le checkpoint « Vercel Security Checkpoint »
+# persistait sur smart-flow-ia.vercel.app alors que le projet résolu par le
+# jeton n'avait AUCUNE règle firewall. Hypothèse : collision de sous-domaine
+# vercel.app (global) — un projet homonyme d'un autre compte peut détenir
+# smart-flow-ia.vercel.app, le projet réel étant servi sur un domaine suffixé
+# (ex. smart-flow-ia-xxxxx.vercel.app). Ce workflow établit la vérité terrain :
+#   1. liste les projets visibles par le jeton (noms, séparés par des points) ;
+#   2. résout le projet cible par nom et liste SES domaines déclarés ;
+#   3. sonde /api/health et /login sur CHAQUE domaine (code HTTP + détection
+#      du checkpoint) — les noms sont affichés avec séparateurs « · » pour
+#      rester lisibles même si un domaine coïncide avec un secret masqué.
+#
+# Secrets requis : VERCEL_TOKEN (+ VERCEL_TEAM_ID si team).
+# Lancer : GitHub → Actions → « Diagnostic Vercel » → Run workflow.
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: Diagnostic Vercel — projet, domaines et sondes
+
+on:
+  workflow_dispatch:
+    inputs:
+      nom_projet:
+        description: "Nom du projet Vercel à diagnostiquer"
+        type: string
+        required: false
+        default: smart-flow-ia
+
+permissions: {}
+
+concurrency:
+  group: diag-vercel
+  cancel-in-progress: false
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+      NOM_PROJET: ${{ inputs.nom_projet }}
+    steps:
+      - name: Paramètre teamId (si Team)
+        run: |
+          if [ -n "${VERCEL_TEAM_ID:-}" ]; then
+            echo "TEAM_Q=&teamId=${VERCEL_TEAM_ID}" >> "$GITHUB_ENV"
+          else
+            echo "TEAM_Q=" >> "$GITHUB_ENV"
+          fi
+
+      - name: Lister les projets visibles par le jeton
+        run: |
+          set -euo pipefail
+          HTTP=$(curl -sS -o /tmp/projets.json -w '%{http_code}' \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "https://api.vercel.com/v9/projects?limit=20${TEAM_Q}")
+          echo "GET /v9/projects → HTTP ${HTTP}"
+          echo "Projets visibles (noms avec séparateurs ·) :"
+          jq -r '.projects[] | .name' /tmp/projets.json | while read -r P; do
+            echo "  - $(echo "$P" | sed 's/./&·/g')"
+          done
+
+      - name: Résoudre le projet cible et lister SES domaines
+        run: |
+          set -euo pipefail
+          HTTP=$(curl -sS -o /tmp/projet.json -w '%{http_code}' \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "https://api.vercel.com/v9/projects/${NOM_PROJET}${TEAM_Q}")
+          echo "GET /v9/projects/${NOM_PROJET} → HTTP ${HTTP}"
+          if [ "${HTTP}" != "200" ]; then
+            head -c 300 /tmp/projet.json; echo
+            exit 1
+          fi
+          PID=$(jq -r '.id' /tmp/projet.json)
+          echo "PROJECT_ID=${PID}" >> "$GITHUB_ENV"
+          HTTP2=$(curl -sS -o /tmp/domaines.json -w '%{http_code}' \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "https://api.vercel.com/v9/projects/${PID}/domains?limit=20${TEAM_Q}")
+          echo "GET /v9/projects/{id}/domains → HTTP ${HTTP2}"
+          echo "Domaines déclarés du projet (séparateurs ·) :"
+          jq -r '.domains[] | .name' /tmp/domaines.json | while read -r D; do
+            echo "  - $(echo "$D" | sed 's/./&·/g')"
+          done
+          # Domaines sans séparateur, un par ligne, pour la boucle de sondes
+          jq -r '.domains[] | .name' /tmp/domaines.json > /tmp/liste-domaines.txt
+
+      - name: Sonde /api/health et /login sur chaque domaine
+        run: |
+          set -uo pipefail
+          echo "── Sondes ─────────────────────────────────────────────"
+          while read -r D; do
+            [ -z "$D" ] && continue
+            H1=$(curl -sS --max-time 15 -o /tmp/sonde-h.txt -w '%{http_code}' "https://${D}/api/health" || echo "000")
+            if grep -q "Vercel Security Checkpoint" /tmp/sonde-h.txt 2>/dev/null; then
+              ETAT1="checkpoint (429)"
+            elif [ "$H1" = "200" ]; then
+              ETAT1="app OK (200)"
+            else
+              ETAT1="autre (${H1})"
+            fi
+            H2=$(curl -sSL --max-time 15 -o /tmp/sonde-l.txt -w '%{http_code}' "https://${D}/login" || echo "000")
+            if grep -q "Vercel Security Checkpoint" /tmp/sonde-l.txt 2>/dev/null; then
+              ETAT2="checkpoint"
+            elif [ "$H2" = "200" ]; then
+              ETAT2="page OK (200)"
+            else
+              ETAT2="autre (${H2})"
+            fi
+            DEMO=$(grep -c "suivisante.mg" /tmp/sonde-l.txt 2>/dev/null || echo "0")
+            echo "  domaine=$(echo "$D" | sed 's/./&·/g') → /api/health : ${ETAT1} ; /login : ${ETAT2} ; comptes démo dans le HTML : ${DEMO}"
+          done < /tmp/liste-domaines.txt
+          rm -f /tmp/sonde-h.txt /tmp/sonde-l.txt /tmp/liste-domaines.txt
