@@ -1,0 +1,170 @@
+# ─── Alignement de DATABASE_URL Vercel sur le secret GitHub (GitHub → Vercel) ─
+#
+# Contexte (incident du 30/11) : l'URI DATABASE_URL posée sur Vercel (variable
+# « sensitive », créée le même jour) pointait vers une base INJOIGNABLE
+# (/api/health → 503 « db: erreur ») : tous les logins échouaient en 401.
+# Le secret GitHub DATABASE_URL, lui, est l'URI validée par les workflows
+# (migrate + seed au vert le même matin — pg_isready + psql SELECT 1).
+#
+# Ce workflow :
+#   1. résout le projet Vercel par nom ;
+#   2. lit le secret GitHub DATABASE_URL (injection Actions standard, masqué) ;
+#   3. NORMALISE l'URI : retrait de channel_binding (valeur invalide héritée
+#      d'une traduction française), sslmode=require, hôte POOLED (convention
+#      Neon pour le runtime serverless : ép-…-pooler…) et connect_timeout=30 ;
+#   4. pose (upsert) DATABASE_URL sur le projet — cibles production, preview
+#      et development — en type PLAIN (lisible par le workflow
+#      « Alignement secret DATABASE_URL (Vercel → GitHub) ») ;
+#   5. redéploie la production (les variables prennent effet au déploiement) ;
+#   6. attend READY puis sonde /api/health : 200 attendu (db: ok).
+#
+# Sécurité : l'URI est masquée (::add-mask), jamais affichée.
+#
+# Secrets requis : VERCEL_TOKEN (+ VERCEL_TEAM_ID si team), DATABASE_URL
+# (le secret GitHub déjà configuré — source de vérité).
+# Lancer : GitHub → Actions → « DATABASE_URL GitHub → Vercel ».
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: DATABASE_URL GitHub → Vercel
+
+on:
+  workflow_dispatch:
+    inputs:
+      nom_projet:
+        description: "Nom du projet Vercel (résolution fiable par nom)"
+        type: string
+        required: false
+        default: smart-flow-ia
+      url_app:
+        description: "URL publique pour la sonde finale (sans / final)"
+        type: string
+        required: false
+        default: https://smart-flow-ia-rtsimbinas-projects.vercel.app
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-database-url-vercel
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      NOM_PROJET: ${{ inputs.nom_projet }}
+      URL_APP: ${{ inputs.url_app }}
+    steps:
+      - name: Garde-fou — secrets requis
+        run: |
+          if [ -z "${VERCEL_TOKEN:-}" ]; then
+            echo "::error::Secret VERCEL_TOKEN requis."
+            exit 1
+          fi
+          if [ -z "${DATABASE_URL:-}" ]; then
+            echo "::error::Secret GitHub DATABASE_URL absent — rien à synchroniser."
+            exit 1
+          fi
+          echo "Configuration présente (valeurs masquées automatiquement)."
+
+      - name: Paramètre teamId (si Team)
+        run: |
+          if [ -n "${VERCEL_TEAM_ID:-}" ]; then
+            echo "TEAM_Q=&teamId=${VERCEL_TEAM_ID}" >> "$GITHUB_ENV"
+          else
+            echo "TEAM_Q=" >> "$GITHUB_ENV"
+          fi
+
+      - name: Résoudre le projet par nom
+        run: |
+          set -euo pipefail
+          HTTP=$(curl -sS -o /tmp/projet.json -w '%{http_code}' \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "https://api.vercel.com/v9/projects/${NOM_PROJET}${TEAM_Q}")
+          echo "GET /v9/projects/${NOM_PROJET} → HTTP ${HTTP}"
+          [ "${HTTP}" = "200" ] || { head -c 300 /tmp/projet.json; echo; exit 1; }
+          PID=$(jq -r '.id' /tmp/projet.json)
+          echo "PROJECT_ID=${PID}" >> "$GITHUB_ENV"
+
+      - name: Normaliser l'URI (channel_binding, sslmode, pooler, timeout)
+        env:
+          URI_BRUTE: ${{ secrets.DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          URI=$(printf '%s' "$URI_BRUTE" \
+            | sed -E -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g' \
+                     -e 's/([?&])sslmode=[^&]*/\1sslmode=require/')
+          # Convention Neon : runtime serverless → hôte POOLED (…-pooler…)
+          case "$URI" in
+            *-pooler.*) : ;;
+            *) URI=$(printf '%s' "$URI" | sed -E 's#(@[^/?/]+)\.#\1-pooler.#') ;;
+          esac
+          case "$URI" in
+            *connect_timeout=*) ;;
+            *\?*) URI="${URI}&connect_timeout=30" ;;
+            *)    URI="${URI}?connect_timeout=30" ;;
+          esac
+          echo "::add-mask::${URI}"
+          printf '%s' "$URI" > /tmp/uri.txt
+          chmod 600 /tmp/uri.txt
+          echo "URI normalisée (masquée) : channel_binding retiré, sslmode=require, hôte pooled, connect_timeout=30."
+
+      - name: Poser DATABASE_URL sur Vercel (upsert, plain, 3 cibles)
+        run: |
+          set -euo pipefail
+          URI=$(cat /tmp/uri.txt)
+          HTTP=$(curl -sS -o /tmp/env-resp.json -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" -H "Content-Type: application/json" \
+            "https://api.vercel.com/v10/projects/${PROJECT_ID}/env?upsert=true" \
+            -d "{\"key\":\"DATABASE_URL\",\"value\":\"${URI}\",\"type\":\"plain\",\"target\":[\"production\",\"preview\",\"development\"]}")
+          echo "API Vercel /env (upsert DATABASE_URL) → HTTP ${HTTP}"
+          if [ "$HTTP" != "200" ] && [ "$HTTP" != "201" ]; then
+            head -c 400 /tmp/env-resp.json; echo
+            exit 1
+          fi
+          shred -u /tmp/uri.txt 2>/dev/null || rm -f /tmp/uri.txt
+          echo "DATABASE_URL posé (plain, production+preview+development)."
+
+      - name: Redéployer la production
+        run: |
+          set -euo pipefail
+          HTTP=$(curl -sS -o /tmp/redeploy.json -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" -H "Content-Type: application/json" \
+            "https://api.vercel.com/v13/deployments${TEAM_Q}" \
+            -d "{\"name\":\"${NOM_PROJET}\",\"target\":\"production\",\"gitSource\":{\"type\":\"github\",\"org\":\"RTsimbina\",\"repo\":\"Suivi-Sante\",\"ref\":\"main\"}}")
+          echo "POST /v13/deployments → HTTP ${HTTP}"
+          [ "$HTTP" = "200" ] || [ "$HTTP" = "201" ] || { head -c 400 /tmp/redeploy.json; echo; exit 1; }
+          echo "DEPLOYMENT_ID=$(jq -r '.id // empty' /tmp/redeploy.json)" >> "$GITHUB_ENV"
+
+      - name: Attendre le déploiement (max ~10 min)
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 40); do
+            sleep 15
+            ETAT=$(curl -sS -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+              "https://api.vercel.com/v13/deployments/${DEPLOYMENT_ID}${TEAM_Q}" \
+              | jq -r '.readyState // "INCONNU"')
+            echo "Sonde ${i} : readyState=${ETAT}"
+            case "${ETAT}" in
+              READY) echo "Déploiement prêt."; exit 0 ;;
+              ERROR|CANCELED) echo "::error::Déploiement ${ETAT}."; exit 1 ;;
+            esac
+          done
+          echo "::error::Délai dépassé sans READY."; exit 1
+
+      - name: Sonde finale /api/health (base joignable ?)
+        run: |
+          set -uo pipefail
+          sleep 5
+          for i in 1 2 3; do
+            CODE=$(curl -sS --max-time 30 -o /tmp/health.json -w '%{http_code}' "${URL_APP}/api/health") || CODE="000"
+            echo "Sonde ${i} : GET ${URL_APP}/api/health → HTTP ${CODE} — $(head -c 120 /tmp/health.json)"
+            [ "${CODE}" = "200" ] && { echo "✅ Base joignable — l'application est pleinement opérationnelle."; exit 0; }
+            sleep 15
+          done
+          echo "::error::/api/health reste en échec après 3 sondes — vérifier le statut Neon (compute suspendu ? mot de passe tourné ?) et relancer."
+          exit 1
