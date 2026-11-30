@@ -201,7 +201,7 @@ jobs:
           CODE=$(curl -sS -o /tmp/bots.json -w '%{http_code}' -X PATCH \
             -H "Authorization: Bearer ${VERCEL_TOKEN}" \
             -H "Content-Type: application/json" \
-            -d '{"managedRules":{"bot_protection":{"active":false}}}' \
+            -d '{"active":{"managedRules":{"bot_protection":{"active":false}}}}' \
             "https://api.vercel.com/v1/security/firewall/config?projectId=${PROJECT_ID_RESOLU}${TEAM_Q}")
           RC=$?
           set -e
@@ -221,7 +221,7 @@ jobs:
           CODE=$(curl -sS -o /tmp/bots.json -w '%{http_code}' -X PATCH \
             -H "Authorization: Bearer ${VERCEL_TOKEN}" \
             -H "Content-Type: application/json" \
-            -d '{"managedRules":{"bot_protection":{"active":true,"action":"challenge"}}}' \
+            -d '{"active":{"managedRules":{"bot_protection":{"active":true,"action":"challenge"}}}}' \
             "https://api.vercel.com/v1/security/firewall/config?projectId=${PROJECT_ID_RESOLU}${TEAM_Q}")
           RC=$?
           set -e
