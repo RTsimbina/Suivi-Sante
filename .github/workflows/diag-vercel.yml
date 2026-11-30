@@ -106,6 +106,15 @@ jobs:
       - name: Protection du projet et du déploiement (Vercel Authentication ?)
         run: |
           set -uo pipefail
+          echo "── Variables d'environnement du projet (clés + cibles, valeurs jamais lues) ──"
+          HTTP3=$(curl -sS -o /tmp/envs.json -w '%{http_code}' \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "https://api.vercel.com/v9/projects/${PROJECT_ID}/env${TEAM_Q}")
+          echo "GET /v9/projects/{id}/env → HTTP ${HTTP3}"
+          jq -r '.envs[] | .key + " | cibles=" + ((.target // ["?"])|join(",")) + " | maj=" + ((.updatedAt // .createdAt // "?")|tostring)' /tmp/envs.json | while read -r L; do
+            echo "  - $(echo "$L" | sed 's/./&·/g')"
+          done
+          echo ""
           echo "── Champs de protection du projet ──"
           curl -sS -H "Authorization: Bearer ${VERCEL_TOKEN}" \
             "https://api.vercel.com/v9/projects/${PROJECT_ID}${TEAM_Q}" -o /tmp/p2.json
