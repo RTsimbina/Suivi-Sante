@@ -103,6 +103,23 @@ jobs:
             echo "DEPLOYEMENT_READY_URL=${DEP_URL}" >> "$GITHUB_ENV"
           fi
 
+      - name: Config firewall brute (teamId = accountId du projet)
+        run: |
+          set -uo pipefail
+          ACCOUNT=$(curl -sS -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "https://api.vercel.com/v9/projects/${NOM_PROJET}${TEAM_Q}" | jq -r '.accountId // empty')
+          if [ -z "${ACCOUNT}" ]; then
+            echo "accountId indisponible — pas de dump firewall."
+            exit 0
+          fi
+          HTTP=$(curl -sS -o /tmp/fw.json -w '%{http_code}' \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "https://api.vercel.com/v1/security/firewall/config?projectId=${PROJECT_ID}&teamId=${ACCOUNT}")
+          echo "GET /v1/security/firewall/config (teamId projet) → HTTP ${HTTP}"
+          echo "JSON brut de la configuration firewall :"
+          cat /tmp/fw.json | head -c 3000
+          echo ""
+
       - name: Protection du projet et du déploiement (Vercel Authentication ?)
         run: |
           set -uo pipefail
