@@ -52,6 +52,9 @@ on:
           - desactiver
           - activer
           - statut
+          - desactiver-bots
+          - activer-bots
+          - statut-bots
       nom_projet:
         description: "Nom du projet Vercel — l'ID est résolu par NOM (le secret VERCEL_PROJECT_ID peut pointer vers un ancien projet)"
         type: string
@@ -185,11 +188,70 @@ jobs:
           [ $RC -ne 0 ] && CODE="000"
           echo "POST /v1/security/attack-mode → HTTP ${CODE}"
           if [ "${CODE}" != "200" ] && [ "${CODE}" != "201" ]; then
-            echo "::error::Échec de la désactivation (HTTP ${CODE}) — réponse de l'API :"
-            head -c 500 /tmp/post.json 2>/dev/null; echo
+            echo "::warning::Désactivation ACM refusée (HTTP ${CODE}) — si le checkpoint persiste, voir l'action « desactiver-bots » (Bot Protection managée)."
+            head -c 300 /tmp/post.json 2>/dev/null; echo
+          else
+            echo "Désactivation acceptée par l'API Vercel."
+          fi
+
+      - name: Bots managés — désactivation (PATCH firewall/config)
+        if: inputs.action == 'desactiver-bots'
+        run: |
+          set +e
+          CODE=$(curl -sS -o /tmp/bots.json -w '%{http_code}' -X PATCH \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d '{"managedRules":{"bot_protection":{"active":false}}}' \
+            "https://api.vercel.com/v1/security/firewall/config?projectId=${PROJECT_ID_RESOLU}${TEAM_Q}")
+          RC=$?
+          set -e
+          [ $RC -ne 0 ] && CODE="000"
+          echo "PATCH /v1/security/firewall/config (bot_protection.active=false) → HTTP ${CODE}"
+          if [ "${CODE}" != "200" ]; then
+            echo "::error::Échec de la désactivation des bots (HTTP ${CODE}) — réponse :"
+            head -c 500 /tmp/bots.json 2>/dev/null; echo
             exit 1
           fi
-          echo "Désactivation acceptée par l'API Vercel."
+          echo "Bot Protection désactivée (le checkpoint 429 ne sera plus servi au trafic non-navigateur)."
+
+      - name: Bots managés — activation (PATCH firewall/config)
+        if: inputs.action == 'activer-bots'
+        run: |
+          set +e
+          CODE=$(curl -sS -o /tmp/bots.json -w '%{http_code}' -X PATCH \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d '{"managedRules":{"bot_protection":{"active":true,"action":"challenge"}}}' \
+            "https://api.vercel.com/v1/security/firewall/config?projectId=${PROJECT_ID_RESOLU}${TEAM_Q}")
+          RC=$?
+          set -e
+          [ $RC -ne 0 ] && CODE="000"
+          echo "PATCH /v1/security/firewall/config (bot_protection challenge) → HTTP ${CODE}"
+          if [ "${CODE}" != "200" ]; then
+            echo "::error::Échec de l'activation (HTTP ${CODE}) — réponse :"
+            head -c 500 /tmp/bots.json 2>/dev/null; echo
+            exit 1
+          fi
+
+      - name: Bots managés — statut
+        if: inputs.action == 'statut-bots'
+        run: |
+          CODE=$(curl -sS -o /tmp/bots.json -w '%{http_code}' \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "https://api.vercel.com/v1/security/firewall/config?projectId=${PROJECT_ID_RESOLU}${TEAM_Q}")
+          echo "GET /v1/security/firewall/config → HTTP ${CODE}"
+          python3 - <<'PY'
+          import json
+          try:
+              cfg = json.load(open('/tmp/bots.json'))
+          except Exception as e:
+              print(f"Réponse illisible : {e}"); raise SystemExit(0)
+          act = (cfg.get('active') or {})
+          mr = (act.get('managedRules') or cfg.get('managedRules') or {})
+          bp = mr.get('bot_protection') or {}
+          print(f"bot_protection : active={bp.get('active')} action={bp.get('action')} (maj {bp.get('updatedAt')})")
+          print(f"firewallEnabled={act.get('firewallEnabled')} ; règles personnalisées : {len(act.get('rules') or [])}")
+          PY
 
       - name: Activation (POST attack-mode)
         if: inputs.action == 'activer'
