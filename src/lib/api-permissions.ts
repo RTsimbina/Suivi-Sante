@@ -66,11 +66,15 @@ export const API_PERMISSIONS: Record<
       POST: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE'], // Créer un dossier
       PUT: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE'],
       DELETE: ['ADMINISTRATEUR'],
-      PATCH: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE'], // Changer statut
+      PATCH: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'], // Changer statut
       // ACCUEIL sur PATCH (A-03) : uniquement le glisser-déposer Kanban —
       // transitions RECU → EN_ANALYSE / REJETE (DOSSIER_ROLE_TRANSITIONS).
       // La route /api/dossiers/[id] borne ce rôle au seul champ `statut` :
       // aucune modification générale de dossier n'est ouverte à ACCUEIL.
+      // SANTE sur PATCH (R3) : uniquement le champ `gestionnaireControleMedicalId`
+      // (assignation native du contrôle médical, onglet Traitement KPI) — garde
+      // applicatif symétrique dans la route /api/dossiers/[id] : statut,
+      // montants et assignations des services du circuit restent refusés.
       // PORTAIL_CLIENT et CONTACT_ENTREPRISE : lecture seule (GET)
     },
   },

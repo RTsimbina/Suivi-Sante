@@ -126,8 +126,11 @@ export default function OngletTraitement({ dossierId, statut }: { dossierId: str
     setErreur(null);
     setMessage(null);
     try {
+      // PATCH (pas PUT) : /api/dossiers/[id] n'expose que PATCH — un PUT
+      // renvoyait 405 et l'assignation du contrôle médical échouait
+      // systématiquement (« l'option assigner ne fonctionne pas »).
       const res = await fetch(`/api/dossiers/${dossierId}`, {
-        method: 'PUT',
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ gestionnaireControleMedicalId: gestionnaireId }),
       });

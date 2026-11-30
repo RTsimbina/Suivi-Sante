@@ -57,8 +57,15 @@ export default function AssignDialog({
     (g) => !selectedService || g.service === selectedService
   );
 
+  // Dossiers réellement assignables : le statut attend un gestionnaire de
+  // circuit (champPourStatut non null). Défensif — un statut hors circuit
+  // (REJETE…) n'a aucun champ gestionnaire et n'apparaît dans aucun groupe ;
+  // le compter dans le total et dans « tout sélectionner » produisait un
+  // dialog « 17 dossier(s) sans gestionnaire » sans AUCUNE ligne cochable.
+  const dossiersAssignables = nonAssignes.filter((d) => champPourStatut(d.statut) !== null);
+
   // Grouper les non-assignés par service cible
-  const nonAssignesParService = nonAssignes.reduce<Record<string, Dossier[]>>((acc, d) => {
+  const nonAssignesParService = dossiersAssignables.reduce<Record<string, Dossier[]>>((acc, d) => {
     const champ = champPourStatut(d.statut);
     if (champ) {
       if (!acc[champ]) acc[champ] = [];
@@ -67,13 +74,13 @@ export default function AssignDialog({
     return acc;
   }, {});
 
-  const totalNonAssignes = nonAssignes.length;
+  const totalNonAssignes = dossiersAssignables.length;
 
   const toggleAll = () => {
     if (selectedIds.size === totalNonAssignes) {
       setSelectedIds(new Set());
     } else {
-      setSelectedIds(new Set(nonAssignes.map((d) => d.id)));
+      setSelectedIds(new Set(dossiersAssignables.map((d) => d.id)));
     }
   };
 
@@ -93,13 +100,30 @@ export default function AssignDialog({
     const gest = gestionnaires.find((g) => g.id === selectedGestionnaire);
     if (!gest) return;
 
+    // L'API n'assigne que les dossiers dont le champ du service du
+    // gestionnaire est vide : n'envoyer que les dossiers SÉLECTIONNÉS dont le
+    // statut correspond à ce service. Sans ce filtre, une sélection mélangée
+    // (ex. dossiers Technique + gestionnaire Accueil) renvoyait
+    // « Tous les dossiers sélectionnés sont déjà assignés » sans rien faire.
+    const ids = dossiersAssignables
+      .filter((d) => champPourStatut(d.statut) === gest.service && selectedIds.has(d.id))
+      .map((d) => d.id);
+    const ignores = selectedIds.size - ids.length;
+
+    if (ids.length === 0) {
+      toast.error(
+        `Aucun dossier sélectionné du service ${SERVICE_LABELS[gest.service] || gest.service} — choisissez un gestionnaire du service des dossiers cochés.`
+      );
+      return;
+    }
+
     setAssigning(true);
     try {
       const res = await fetch('/api/dossiers/assigner-bulk', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          dossierIds: Array.from(selectedIds),
+          dossierIds: ids,
           champ: gest.service,
           gestionnaireId: gest.id,
         }),
@@ -108,6 +132,11 @@ export default function AssignDialog({
       if (!res.ok) {
         toast.error(data.erreur || "Erreur lors de l'assignation");
       } else {
+        if (ignores > 0) {
+          toast.info(
+            `${ignores} dossier(s) coché(s) d'un autre service ignoré(s) — seuls les dossiers ${SERVICE_LABELS[gest.service] || gest.service} sont assignés.`
+          );
+        }
         toast.success(data.message || `${data.updated} dossier(s) assigné(s)`);
         onAssigned();
         onOpenChange(false);

@@ -78,6 +78,35 @@ export async function PATCH(
       }
     }
 
+    // ─── R3 : SANTE borné au SEUL champ gestionnaireControleMedicalId ────────
+    // La matrice API autorise SANTE sur PATCH pour l'assignation native du
+    // contrôle médical (sélecteur « Assignation du contrôle médical » de
+    // l'onglet Traitement KPI). Sans cette porte, le même PATCH lui ouvrirait
+    // tous les autres champs — symétrique de la garde A-03 pour ACCUEIL.
+    if (userRole === 'SANTE') {
+      const autreChampPresent = [
+        statut,
+        gestionnaireAccueilId,
+        gestionnaireTechniqueId,
+        gestionnaireComptaId,
+        assureId,
+        montantValide,
+        ticketModerateur,
+        nSS,
+        prestataireId,
+        dateSoins,
+        moyenPaiement,
+        observations,
+        motifRejet,
+      ].some((champ) => champ !== undefined);
+      if (autreChampPresent) {
+        return NextResponse.json(
+          { erreur: "Le rôle 'SANTE' ne peut modifier que l'assignation du contrôle médical." },
+          { status: 403 }
+        );
+      }
+    }
+
     const existing = await db.dossier.findUnique({
       where: { id },
       include: { societe: true },

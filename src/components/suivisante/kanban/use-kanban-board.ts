@@ -12,7 +12,7 @@ import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core';
 import { toast } from 'sonner';
 import { usePeriode } from '@/lib/periode-context';
 import { statutLabel } from '../format';
-import { STATUTS_ORDER, champVersGestionnaireId } from './types';
+import { STATUTS_ORDER, champPourStatut, champVersGestionnaireId } from './types';
 import type { Dossier, Gestionnaire } from './types';
 
 export function useKanbanBoard() {
@@ -64,20 +64,25 @@ export function useKanbanBoard() {
     fetchGestionnaires();
   }, [fetchDossiers, fetchGestionnaires]);
 
-  // Compter les non-assignés par statut
+  // Compter les non-assignés par statut — uniquement pour les statuts du
+  // circuit qui attendent un gestionnaire (RECU→Accueil, EN_ANALYSE/VALIDE→
+  // Technique, EN_COMPTABILITE/EN_PAIEMENT/PAYE→Comptabilité). Les statuts
+  // hors circuit (REJETE…) n'attendent aucun gestionnaire : les compter ici
+  // affichait un badge « non assignés » et un dialog SANS dossier cochable —
+  // l'option « Assigner en masse » semblait ne pas fonctionner.
   const nonAssignesParStatut = useCallback(
     (statut: string) =>
-      dossiers.filter((d) => d.statut === statut && !champVersGestionnaireId(statut, d)).length,
+      champPourStatut(statut) !== null
+        ? dossiers.filter((d) => d.statut === statut && !champVersGestionnaireId(statut, d)).length
+        : 0,
     [dossiers]
   );
 
-  const totalNonAssignes = dossiers.filter(
-    (d) => !champVersGestionnaireId(d.statut, d)
-  ).length;
-
   const nonAssignes = dossiers.filter(
-    (d) => !champVersGestionnaireId(d.statut, d)
+    (d) => champPourStatut(d.statut) !== null && !champVersGestionnaireId(d.statut, d)
   );
+
+  const totalNonAssignes = nonAssignes.length;
 
   const dossiersByStatut = useCallback(
     (statut: string) => dossiers.filter((d) => d.statut === statut),
