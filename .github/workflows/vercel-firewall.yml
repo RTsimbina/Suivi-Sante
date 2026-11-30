@@ -52,6 +52,11 @@ on:
           - desactiver
           - activer
           - statut
+      nom_projet:
+        description: "Nom du projet Vercel — l'ID est résolu par NOM (le secret VERCEL_PROJECT_ID peut pointer vers un ancien projet)"
+        type: string
+        required: false
+        default: smart-flow-ia
 
 permissions: {} # aucun droit GitHub nécessaire (appels API Vercel via curl)
 
@@ -69,6 +74,7 @@ jobs:
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
       VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
       VERCEL_APP_URL: ${{ secrets.VERCEL_APP_URL }}
+      NOM_PROJET: ${{ inputs.nom_projet }}
 
     steps:
       - name: Garde-fou — secrets requis présents
@@ -91,18 +97,46 @@ jobs:
             echo "TEAM_Q=" >> "$GITHUB_ENV"
           fi
 
+      - name: Résoudre l'ID du projet cible (par nom, repli VERCEL_PROJECT_ID)
+        run: |
+          set -euo pipefail
+          if [ -n "${NOM_PROJET:-}" ]; then
+            CODE=$(curl -sS -o /tmp/projet.json -w '%{http_code}' \
+              -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+              "https://api.vercel.com/v9/projects/${NOM_PROJET}${TEAM_Q}")
+            echo "GET /v9/projects/${NOM_PROJET} → HTTP ${CODE}"
+            if [ "${CODE}" = "200" ]; then
+              ID=$(jq -r '.id // empty' /tmp/projet.json)
+              if [ -n "${ID}" ]; then
+                echo "PROJECT_ID_RESOLU=${ID}" >> "$GITHUB_ENV"
+                echo "Projet « ${NOM_PROJET} » résolu par nom (id non affiché)."
+              fi
+            else
+              echo "::warning::Résolution par nom impossible (HTTP ${CODE}) — repli sur VERCEL_PROJECT_ID."
+            fi
+            rm -f /tmp/projet.json
+          fi
+          if [ -z "${PROJECT_ID_RESOLU:-}" ] && [ -n "${VERCEL_PROJECT_ID:-}" ]; then
+            echo "PROJECT_ID_RESOLU=${VERCEL_PROJECT_ID}" >> "$GITHUB_ENV"
+            echo "::warning::VERCEL_PROJECT_ID utilisé sans vérification — il peut pointer vers un ANCIEN projet."
+          fi
+          if [ -z "${PROJECT_ID_RESOLU:-}" ]; then
+            echo "::error::Aucun projet résolu : nom_projet introuvable et VERCEL_PROJECT_ID absent."
+            exit 1
+          fi
+
       - name: Statut AVANT (GET firewall/config)
         run: |
           set +e
           CODE=$(curl -sS -o /tmp/config_avant.json -w '%{http_code}' \
             -H "Authorization: Bearer ${VERCEL_TOKEN}" \
-            "https://api.vercel.com/v1/security/firewall/config?projectId=${VERCEL_PROJECT_ID}${TEAM_Q}")
+            "https://api.vercel.com/v1/security/firewall/config?projectId=${PROJECT_ID_RESOLU}${TEAM_Q}")
           RC=$?
           set -e
           [ $RC -ne 0 ] && CODE="000"
           echo "GET /v1/security/firewall/config → HTTP ${CODE}"
           if [ "${CODE}" != "200" ]; then
-            echo "::error::Lecture de la configuration impossible (HTTP ${CODE}). Vérifier VERCEL_TOKEN (portée), VERCEL_PROJECT_ID et VERCEL_TEAM_ID."
+            echo "::error::Lecture de la configuration impossible (HTTP ${CODE}). Vérifier VERCEL_TOKEN (portée), nom_projet et VERCEL_TEAM_ID."
             head -c 400 /tmp/config_avant.json 2>/dev/null; echo
             exit 1
           fi
@@ -133,7 +167,7 @@ jobs:
             -X POST \
             -H "Authorization: Bearer ${VERCEL_TOKEN}" \
             -H "Content-Type: application/json" \
-            -d "{\"projectId\":\"${VERCEL_PROJECT_ID}\",\"attackModeEnabled\":false}" \
+            -d "{\"projectId\":\"${PROJECT_ID_RESOLU}\",\"attackModeEnabled\":false}" \
             "https://api.vercel.com/v1/security/attack-mode${TEAM_Q}")
           RC=$?
           set -e
@@ -154,7 +188,7 @@ jobs:
             -X POST \
             -H "Authorization: Bearer ${VERCEL_TOKEN}" \
             -H "Content-Type: application/json" \
-            -d "{\"projectId\":\"${VERCEL_PROJECT_ID}\",\"attackModeEnabled\":true}" \
+            -d "{\"projectId\":\"${PROJECT_ID_RESOLU}\",\"attackModeEnabled\":true}" \
             "https://api.vercel.com/v1/security/attack-mode${TEAM_Q}")
           RC=$?
           set -e
@@ -173,7 +207,7 @@ jobs:
           set +e
           CODE=$(curl -sS -o /tmp/config_apres.json -w '%{http_code}' \
             -H "Authorization: Bearer ${VERCEL_TOKEN}" \
-            "https://api.vercel.com/v1/security/firewall/config?projectId=${VERCEL_PROJECT_ID}${TEAM_Q}")
+            "https://api.vercel.com/v1/security/firewall/config?projectId=${PROJECT_ID_RESOLU}${TEAM_Q}")
           RC=$?
           set -e
           [ $RC -ne 0 ] && CODE="000"
@@ -229,7 +263,7 @@ jobs:
             echo ""
             echo "| Élément | Valeur |"
             echo "|---|---|"
-            echo "| Projet Vercel | \`${VERCEL_PROJECT_ID}\` |"
+            echo "| Projet Vercel | \`${NOM_PROJET} (résolu par nom)\` |"
             echo "| Team | ${VERCEL_TEAM_ID:+configurée}${VERCEL_TEAM_ID:-non (compte personnel)} |"
             echo "| Sonde finale | ${VERCEL_APP_URL:-non configurée} |"
           } >> "$GITHUB_STEP_SUMMARY"

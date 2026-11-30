@@ -2,17 +2,27 @@
 #
 # NEXT_PUBLIC_ENV_DEMO est inlinée AU BUILD par Next.js : la modifier ne prend
 # effet qu'après un REDÉPLOIEMENT. Ce workflow :
-#   1. pose (upsert) NEXT_PUBLIC_ENV_DEMO sur Vercel — cibles production,
-#      preview et development ;
-#   2. déclenche un redéploiement de production (POST /v13/deployments,
-#      même payload éprouvé que rotation-neon.yml).
+#   1. résout le projet Vercel par NOM (input nom_projet) — le secret
+#      VERCEL_PROJECT_ID peut pointer vers un ancien projet (cause du bloc
+#      démo absent de la production malgré l'upsert du 27/11, dont le run
+#      avait de plus planté avant le redéploiement : HTTP 201 refusé) ;
+#   2. pose (upsert) NEXT_PUBLIC_ENV_DEMO sur ce projet — cibles production,
+#      preview et development (HTTP 200 COMME 201 acceptés : upsert crée
+#      avec 201 la première fois, met à jour avec 200 ensuite) ;
+#   3. déclenche un redéploiement de production (POST /v13/deployments,
+#      projet ciblé par nom) puis attend le passage READY (~2-8 min) ;
+#   4. SONDE /login sur url_app : le bloc « Comptes de démonstration » doit
+#      apparaître dans le HTML SSR (e-mails du catalogue) — sinon le run
+#      échoue visiblement (::error::) au lieu de finir au vert à tort.
 #
 # Effet : le bloc « Comptes de démonstration » (identifiants du catalogue,
 # mots de passe de test, boutons de copie) s'affiche sur la page de connexion
 # quand la valeur est OUI — et disparaît pour toute autre valeur (production
 # stricte). Aucun identifiant n'est jamais exposé hors démonstration.
 #
-# Secrets requis : VERCEL_TOKEN + VERCEL_PROJECT_ID (déjà configurés).
+# Secrets requis : VERCEL_TOKEN (+ VERCEL_TEAM_ID si le projet vit dans une
+# Team). VERCEL_PROJECT_ID n'est utilisé qu'en repli si la résolution par nom
+# échoue.
 # Lancer : GitHub → Actions → « Activer environnement de démonstration ».
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -26,6 +36,16 @@ on:
         type: string
         required: false
         default: "OUI"
+      nom_projet:
+        description: "Nom du projet Vercel — résolution fiable par nom (repli : VERCEL_PROJECT_ID)"
+        type: string
+        required: false
+        default: smart-flow-ia
+      url_app:
+        description: "URL publique de l'application pour la vérification finale (sans / final)"
+        type: string
+        required: false
+        default: https://smart-flow-ia.vercel.app
 
 permissions:
   contents: read
@@ -37,47 +57,134 @@ concurrency:
 jobs:
   activer:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
       VALEUR: ${{ inputs.valeur }}
+      NOM_PROJET: ${{ inputs.nom_projet }}
+      URL_APP: ${{ inputs.url_app }}
     steps:
-      - name: Poser NEXT_PUBLIC_ENV_DEMO sur Vercel (upsert, production + preview)
+      - name: Construire le paramètre teamId (si Team)
         run: |
-          set -euo pipefail
-          if [ -z "${VERCEL_TOKEN:-}" ] || [ -z "${VERCEL_PROJECT_ID:-}" ]; then
-            echo "::error::Secrets VERCEL_TOKEN / VERCEL_PROJECT_ID requis (Settings → Secrets and variables → Actions)."
+          if [ -n "${VERCEL_TEAM_ID:-}" ]; then
+            echo "TEAM_Q=&teamId=${VERCEL_TEAM_ID}" >> "$GITHUB_ENV"
+          else
+            echo "TEAM_Q=" >> "$GITHUB_ENV"
+          fi
+
+      - name: Garde-fou — secrets requis présents
+        run: |
+          if [ -z "${VERCEL_TOKEN:-}" ]; then
+            echo "::error::Secret VERCEL_TOKEN requis (Settings → Secrets and variables → Actions)."
             exit 1
           fi
+          echo "Configuration présente (valeurs masquées automatiquement dans les logs)."
+
+      - name: Résoudre l'ID du projet cible (par nom, repli VERCEL_PROJECT_ID)
+        run: |
+          set -euo pipefail
+          if [ -n "${NOM_PROJET:-}" ]; then
+            CODE=$(curl -sS -o /tmp/projet.json -w '%{http_code}' \
+              -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+              "https://api.vercel.com/v9/projects/${NOM_PROJET}${TEAM_Q}")
+            echo "GET /v9/projects/${NOM_PROJET} → HTTP ${CODE}"
+            if [ "${CODE}" = "200" ]; then
+              ID=$(jq -r '.id // empty' /tmp/projet.json)
+              if [ -n "${ID}" ]; then
+                echo "PROJECT_ID_RESOLU=${ID}" >> "$GITHUB_ENV"
+                echo "Projet « ${NOM_PROJET} » résolu par nom (id non affiché)."
+              fi
+            else
+              echo "::warning::Résolution par nom impossible (HTTP ${CODE}) — repli sur VERCEL_PROJECT_ID."
+            fi
+            rm -f /tmp/projet.json
+          fi
+          if [ -z "${PROJECT_ID_RESOLU:-}" ] && [ -n "${VERCEL_PROJECT_ID:-}" ]; then
+            echo "PROJECT_ID_RESOLU=${VERCEL_PROJECT_ID}" >> "$GITHUB_ENV"
+            echo "::warning::VERCEL_PROJECT_ID utilisé sans vérification — il peut pointer vers un ANCIEN projet (cause historique du bloc démo absent)."
+          fi
+          if [ -z "${PROJECT_ID_RESOLU:-}" ]; then
+            echo "::error::Aucun projet résolu : nom_projet introuvable et VERCEL_PROJECT_ID absent."
+            exit 1
+          fi
+
+      - name: Poser NEXT_PUBLIC_ENV_DEMO sur Vercel (upsert, production + preview + development)
+        run: |
+          set -euo pipefail
           HTTP=$(curl -sS -o /tmp/env-resp.json -w '%{http_code}' -X POST \
             -H "Authorization: Bearer ${VERCEL_TOKEN}" -H "Content-Type: application/json" \
-            "https://api.vercel.com/v10/projects/${VERCEL_PROJECT_ID}/env?upsert=true" \
+            "https://api.vercel.com/v10/projects/${PROJECT_ID_RESOLU}/env?upsert=true" \
             -d "{\"key\":\"NEXT_PUBLIC_ENV_DEMO\",\"value\":\"${VALEUR}\",\"type\":\"plain\",\"target\":[\"production\",\"preview\",\"development\"]}")
           echo "API Vercel /env (upsert) → HTTP ${HTTP}"
           if [ "$HTTP" != "200" ] && [ "$HTTP" != "201" ]; then
             head -c 400 /tmp/env-resp.json; echo
             exit 1
           fi
-          echo "NEXT_PUBLIC_ENV_DEMO=${VALEUR} posé sur production + preview + development."
+          echo "NEXT_PUBLIC_ENV_DEMO=${VALEUR} posé sur production + preview + development (projet résolu par nom)."
 
       - name: Redéployer la production (la variable ne prend effet qu'au build)
         run: |
           set -euo pipefail
           HTTP=$(curl -sS -o /tmp/redeploy.json -w '%{http_code}' -X POST \
             -H "Authorization: Bearer ${VERCEL_TOKEN}" -H "Content-Type: application/json" \
-            "https://api.vercel.com/v13/deployments" \
-            -d '{"name":"smart-flow-ia","target":"production","gitSource":{"type":"github","org":"RTsimbina","repo":"Suivi-Sante","ref":"main"}}') || HTTP="échec-curl"
+            "https://api.vercel.com/v13/deployments${TEAM_Q}" \
+            -d "{\"name\":\"${NOM_PROJET}\",\"target\":\"production\",\"gitSource\":{\"type\":\"github\",\"org\":\"RTsimbina\",\"repo\":\"Suivi-Sante\",\"ref\":\"main\"}}") || HTTP="échec-curl"
           echo "POST /v13/deployments → HTTP ${HTTP}"
           if [ "$HTTP" = "200" ] || [ "$HTTP" = "201" ]; then
-            jq -r '"Déploiement lancé : id=\(.id) état=\(.readyState // "QUEUED") url=\(.url // "")"' /tmp/redeploy.json || true
+            DEP_ID=$(jq -r '.id // empty' /tmp/redeploy.json)
+            DEP_URL=$(jq -r '.url // empty' /tmp/redeploy.json)
+            echo "DEPLOYMENT_ID=${DEP_ID}" >> "$GITHUB_ENV"
+            echo "Déploiement lancé : url=${DEP_URL}"
           else
             head -c 400 /tmp/redeploy.json 2>/dev/null || true; echo
             echo "::error::Redéploiement non déclenché → « Redeploy » manuel sur Vercel (la variable est déjà posée)."
+            exit 1
           fi
           rm -f /tmp/redeploy.json
 
+      - name: Attendre le déploiement (max ~10 min)
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 40); do
+            sleep 15
+            ETAT=$(curl -sS -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+              "https://api.vercel.com/v13/deployments/${DEPLOYMENT_ID}${TEAM_Q}" \
+              | jq -r '.readyState // "INCONNU"')
+            echo "Sonde ${i} : readyState=${ETAT}"
+            case "${ETAT}" in
+              READY) echo "Déploiement prêt."; exit 0 ;;
+              ERROR|CANCELED) echo "::error::Déploiement ${ETAT} — consulter les logs de build sur Vercel."; exit 1 ;;
+            esac
+          done
+          echo "::error::Délai dépassé sans READY — vérifier le tableau Vercel."
+          exit 1
+
+      - name: Vérifier le bloc « Comptes de démonstration » sur /login
+        run: |
+          set -uo pipefail
+          sleep 5
+          CODE=$(curl -sSL --max-time 30 -o /tmp/login.html -w '%{http_code}' "${URL_APP}/login") || CODE="000"
+          echo "GET ${URL_APP}/login → HTTP ${CODE}"
+          if [ "${CODE}" != "200" ]; then
+            if grep -q "Vercel Security Checkpoint" /tmp/login.html 2>/dev/null; then
+              echo "::error::Un checkpoint « Vercel Security Checkpoint » répond à la place de l'app — désactiver l'Attack Challenge Mode (workflow « Vercel Firewall ») puis relancer la vérification."
+            else
+              echo "::warning::/login n'a pas répondu 200 (HTTP ${CODE}) — vérifier le déploiement et relancer."
+            fi
+            exit 1
+          fi
+          if grep -q "suivisante.mg" /tmp/login.html; then
+            N=$(grep -oE "[a-z0-9.-]+@suivisante\.mg" /tmp/login.html | sort -u | wc -l)
+            echo "✅ Bloc « Comptes de démonstration » visible sur /login (${N} e-mails distincts du catalogue)."
+          else
+            echo "::error::Bloc démo ABSENT de /login — NEXT_PUBLIC_ENV_DEMO n'a pas été inlinée au build. Vérifier le projet résolu et relancer."
+            exit 1
+          fi
+
       - name: Synthèse
+        if: always()
         run: |
           echo "Après READY du déploiement (~2-4 min), recharger /login :"
           if [ "${VALEUR}" = "OUI" ]; then
