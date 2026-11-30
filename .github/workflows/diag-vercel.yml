@@ -75,16 +75,34 @@ jobs:
           fi
           PID=$(jq -r '.id' /tmp/projet.json)
           echo "PROJECT_ID=${PID}" >> "$GITHUB_ENV"
+          echo "Dernière déploiement réussi du projet : $(jq -r '.latestDeployments[0].readyState // "?" + " (" + (.latestDeployments[0].createdAt // "") + ")"' /tmp/projet.json 2>/dev/null || echo 'n/a')"
           HTTP2=$(curl -sS -o /tmp/domaines.json -w '%{http_code}' \
             -H "Authorization: Bearer ${VERCEL_TOKEN}" \
             "https://api.vercel.com/v9/projects/${PID}/domains?limit=20${TEAM_Q}")
           echo "GET /v9/projects/{id}/domains → HTTP ${HTTP2}"
           echo "Domaines déclarés du projet (séparateurs ·) :"
-          jq -r '.domains[] | .name' /tmp/domaines.json | while read -r D; do
+          jq -r '.domains[] | .name + " | vérifié=" + ((.verified // false)|tostring) + " | redirection=" + (.redirect // "aucune") + " | misEnProd=" + ((.production // false)|tostring)' /tmp/domaines.json | while read -r D; do
             echo "  - $(echo "$D" | sed 's/./&·/g')"
           done
           # Domaines sans séparateur, un par ligne, pour la boucle de sondes
           jq -r '.domains[] | .name' /tmp/domaines.json > /tmp/liste-domaines.txt
+
+      - name: Liste des 10 derniers déploiements (états + dates)
+        run: |
+          set -euo pipefail
+          HTTP=$(curl -sS -o /tmp/deploys.json -w '%{http_code}' \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "https://api.vercel.com/v6/deployments?projectId=${PROJECT_ID}&limit=10&target=production${TEAM_Q}")
+          echo "GET /v6/deployments (production) → HTTP ${HTTP}"
+          echo "10 derniers déploiements de production :"
+          jq -r '.deployments[] | .createdAt[:16] + " | " + .readyState + " | " + (.url // "?")' /tmp/deploys.json | while read -r L; do
+            echo "  - $(echo "$L" | sed 's/./&·/g')"
+          done
+          # Extrait un domaine de déploiement récent pour la sonde si aucun domaine projet ne répond
+          DEP_URL=$(jq -r '[.deployments[] | select(.readyState=="READY")] | first | .url // empty' /tmp/deploys.json)
+          if [ -n "${DEP_URL}" ]; then
+            echo "DEPLOYEMENT_READY_URL=${DEP_URL}" >> "$GITHUB_ENV"
+          fi
 
       - name: Sonde /api/health et /login sur chaque domaine
         run: |
@@ -112,3 +130,21 @@ jobs:
             echo "  domaine=$(echo "$D" | sed 's/./&·/g') → /api/health : ${ETAT1} ; /login : ${ETAT2} ; comptes démo dans le HTML : ${DEMO}"
           done < /tmp/liste-domaines.txt
           rm -f /tmp/sonde-h.txt /tmp/sonde-l.txt /tmp/liste-domaines.txt
+
+      - name: Sonde directe du dernier déploiement READY (contourne les domaines)
+        if: env.DEPLOYEMENT_READY_URL != ''
+        run: |
+          set -uo pipefail
+          echo "Déploiement READY le plus récent : $(echo "$DEPLOYEMENT_READY_URL" | sed 's/./&·/g')"
+          H=$(curl -sS --max-time 15 -o /tmp/dep-h.txt -w '%{http_code}' "https://${DEPLOYEMENT_READY_URL}/api/health" || echo "000")
+          if grep -q "Vercel Security Checkpoint" /tmp/dep-h.txt 2>/dev/null; then
+            echo "  /api/health : checkpoint (429)"
+          else
+            echo "  /api/health : HTTP ${H} — corps : $(head -c 150 /tmp/dep-h.txt)"
+          fi
+          H2=$(curl -sS --max-time 15 -o /tmp/dep-l.txt -w '%{http_code}' "https://${DEPLOYEMENT_READY_URL}/login" || echo "000")
+          echo "  /login : HTTP ${H2} ; comptes démo dans le HTML : $(grep -c 'suivisante.mg' /tmp/dep-l.txt 2>/dev/null || echo 0)"
+          echo ""
+          echo "── Extrait du corps du checkpoint (si présent) pour identifier sa cause ──"
+          grep -o "Vercel Security Checkpoint\|rate limited\|attack\|challenge\|Ray ID\|region" /tmp/dep-h.txt 2>/dev/null | sort | uniq -c | head -6 || true
+          rm -f /tmp/dep-h.txt /tmp/dep-l.txt
