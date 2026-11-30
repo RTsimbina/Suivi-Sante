@@ -55,7 +55,7 @@ jobs:
       statut: ${{ steps.resume.outputs.statut }}
     steps:
       - name: Checkout du dépôt (helper scripts/neon-rotation-uri.py)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Découvrir la branche de production et le rôle propriétaire
         run: |

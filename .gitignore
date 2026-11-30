@@ -67,3 +67,6 @@ server.log
 /skills/
 uploads/
 tool-results/
+
+# Clone imbriqué accidentel (source du sous-module fantome — ne jamais committer)
+suivi-sante/
