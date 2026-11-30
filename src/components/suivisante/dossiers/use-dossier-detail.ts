@@ -6,7 +6,7 @@
  * changement de statut (PATCH) et insertion locale d'un commentaire ajouté.
  */
 import { useState, useEffect, useCallback } from 'react';
-import { useToast } from '@/hooks/use-toast';
+import { toast } from 'sonner';
 import { statutLabel } from '../format';
 import type { CommentaireWithAuteur, DossierDetail } from './types';
 
@@ -16,7 +16,7 @@ interface UseDossierDetailOptions {
 }
 
 export function useDossierDetail({ dossierId, onClose }: UseDossierDetailOptions) {
-  const { toast } = useToast();
+  
   const [dossier, setDossier] = useState<DossierDetail | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -28,11 +28,11 @@ export function useDossierDetail({ dossierId, onClose }: UseDossierDetailOptions
         const data = await res.json();
         setDossier(data);
       } else {
-        toast({ title: 'Erreur', description: 'Dossier introuvable', variant: 'destructive' });
+        toast.error('Erreur', { description: 'Dossier introuvable' });
         onClose();
       }
     } catch {
-      toast({ title: 'Erreur', description: 'Erreur de chargement', variant: 'destructive' });
+      toast.error('Erreur', { description: 'Erreur de chargement' });
     } finally {
       setLoading(false);
     }
@@ -57,10 +57,10 @@ export function useDossierDetail({ dossierId, onClose }: UseDossierDetailOptions
       });
       if (res.ok) {
         rafraichir();
-        toast({ title: 'Statut mis à jour', description: statutLabel(nouveauStatut) });
+        toast.success('Statut mis à jour', { description: statutLabel(nouveauStatut) });
       }
     } catch {
-      toast({ title: 'Erreur', description: 'Impossible de changer le statut', variant: 'destructive' });
+      toast.error('Erreur', { description: 'Impossible de changer le statut' });
     }
   }, [dossierId, rafraichir, toast]);
 

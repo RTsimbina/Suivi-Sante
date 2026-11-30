@@ -7,6 +7,7 @@ import { appelFondsCreateSchema } from "@/lib/validation";
 import { plageDepuisParams, filtreDateChamp } from "@/lib/periodes";
 import { versDecimal, superieurA, formaterAr } from "@/lib/money";
 import { Decimal } from "@/lib/money";
+import { sommeAppelsConsommes, synchroniserBudgetContrat } from "@/lib/budget-contrats";
 
 export async function GET(request: NextRequest) {
   try {
@@ -88,10 +89,11 @@ export async function POST(request: NextRequest) {
       }
 
       // ─── BIZ-6 : budget disponible (comparaison Decimal exacte) ─────────
-      // Ancien comportement : l'incrément était fait sans AUCUN contrôle —
-      // le solde affiché pouvait dépasser 100 % sans erreur.
-      const budgetUtilise = versDecimal(contrat.budgetUtilise) ?? new Decimal(0);
+      // P2 « source de vérité unique » : le plafond est contrôlé sur la
+      // consommation RECALCULÉE depuis AppelDeFonds (agrégat SQL, appels non
+      // annulés) — jamais sur le champ cache ni sur un incrément local.
       const budgetAnnuel = versDecimal(contrat.budgetAnnuel) ?? new Decimal(0);
+      const budgetUtilise = await sommeAppelsConsommes(tx, contratId);
       const budgetApres = budgetUtilise.plus(versDecimal(montant) ?? new Decimal(0));
       if (superieurA(budgetApres, budgetAnnuel)) {
         const solde = budgetAnnuel.minus(budgetUtilise);
@@ -114,11 +116,9 @@ export async function POST(request: NextRequest) {
         include: { contrat: { include: { societe: true } } },
       });
 
-      // Synchroniser le budgetUtilise du contrat (champ cache) — même transaction
-      await tx.contrat.update({
-        where: { id: contratId },
-        data: { budgetUtilise: { increment: montant } },
-      });
+      // Synchroniser le budgetUtilise du contrat (champ cache) DEPUIS LA
+      // VÉRITÉ (agrégat recalculé, incluant l'appel créé) — même transaction.
+      await synchroniserBudgetContrat(tx, contratId);
 
       return nouvelAppel;
     });

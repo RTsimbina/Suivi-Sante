@@ -89,13 +89,13 @@ export async function POST(request: NextRequest) {
 
     const reponse = await traiterMessageBot({
       canal: 'WHATSAPP',
-      expeditieurId: from,
-      expeditieurNom: contactName,
+      expediteurId: from,
+      expediteurNom: contactName,
       texte: text,
     });
 
     await sauvegarderMessage(
-      { canal: 'WHATSAPP', expeditieurId: from, expeditieurNom: contactName, texte: text },
+      { canal: 'WHATSAPP', expediteurId: from, expediteurNom: contactName, texte: text },
       reponse,
     );
 

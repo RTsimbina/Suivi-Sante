@@ -77,7 +77,7 @@ export default function BotsHistorique({
                   <div className="flex items-start gap-3">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
-                        <span className="font-medium text-sm">{msg.expeditieurNom}</span>
+                        <span className="font-medium text-sm">{msg.expediteurNom}</span>
                         <Badge variant="outline" className={`text-[10px] ${CANAL_COLORS[msg.canal] || ''}`}>
                           {msg.canal}
                         </Badge>

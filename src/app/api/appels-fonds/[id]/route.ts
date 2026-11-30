@@ -5,7 +5,8 @@ import { parseJsonBody } from "@/lib/validation/parse";
 import { APPEL_FONDS_STATUT_VALEURS, transitionAppelFondsAutorisee } from '@/lib/statuts';
 import { logAuditOperation, getUserInfoFromRequest } from '@/lib/audit-log';
 import { appelFondsUpdateSchema } from "@/lib/validation";
-import { egaux, moins, versDecimal, superieurA, formaterAr, Decimal } from "@/lib/money";
+import { egaux, versDecimal, superieurA, formaterAr, Decimal } from "@/lib/money";
+import { sommeAppelsConsommes, synchroniserBudgetContrat, appelConsommant } from "@/lib/budget-contrats";
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   // Erreurs sentinelles (levées dans la transaction, converties en réponses)
@@ -64,69 +65,48 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       if (datePaiement !== undefined && datePaiement !== null) updateData.datePaiement = datePaiement;
       if (reference) updateData.reference = reference;
 
-      // ─── BIZ-6 : cohérence budgétaire des transitions et du montant ──────
-      // Ancien comportement : le passage au statut ANNULE ne décrémentait PAS
-      // budgetUtilise — un appel annulé continuait de consommer le budget et
-      // le solde affiché restait faux (voire négatif). Symétriquement, la
-      // réactivation d'un appel annulé (ANNULE → EN_ATTENTE, matrice
-      // statuts.ts) ne ré-incrémentait pas le budget.
+      // ─── BIZ-6 : cohérence budgétaire (source de vérité unique, P2) ──────
+      // Plus aucun incrément/diff local : le plafond est contrôlé sur la
+      // consommation future RECALCULÉE depuis AppelDeFonds (somme des appels
+      // non annulés hors celui-ci + sa contribution finale), puis le champ
+      // cache est réécrit depuis la vérité. Annulation, réactivation et
+      // ajustement de montant passent tous par le même chemin — les anciennes
+      // branches décrément/incrément/diff (sources de doubles applications
+      // en concurrence) sont supprimées.
       const statutFinal = (updateData.statut ?? existing.statut) as string;
-      const etaitAnnule = existing.statut === 'ANNULE';
       const seraAnnule = statutFinal === 'ANNULE';
       const montantChange = montant !== undefined && !egaux(existing.montant, montant);
-      const budgetTouche = etaitAnnule !== seraAnnule || (montantChange && !seraAnnule);
+      // Contrôle requis dès que l'appel reste ou devient CONSOMMANT et que
+      // sa consommation peut changer (transition de statut ou ajustement) :
+      // réactivation ANNULE → consommant incluse.
+      const statutChange = updateData.statut !== undefined;
+      const plafondAControler = !seraAnnule && (statutChange || montantChange);
 
-      if (budgetTouche) {
-        // Verrou sur la ligne du contrat : deux PATCH concurrents relèvent
-        // sinon le même budgetUtilise et appliquent deux fois le diff.
+      if (plafondAControler) {
+        // Verrou sur la ligne du contrat : sérialise les PATCH concurrents
+        // sur les appels du MÊME contrat.
         await tx.$queryRaw`SELECT "id" FROM "Contrat" WHERE "id" = ${existing.contratId} FOR UPDATE`;
         const contrat = await tx.contrat.findUnique({ where: { id: existing.contratId } });
-        const budgetUtilise = versDecimal(contrat?.budgetUtilise) ?? new Decimal(0);
-        const budgetAnnuel = contrat?.budgetAnnuel;
-
-        if (seraAnnule && !etaitAnnule) {
-          // Annulation : l'appel QUITTE la consommation du budget.
-          await tx.contrat.update({
-            where: { id: existing.contratId },
-            data: { budgetUtilise: { decrement: existing.montant } },
-          });
-        } else if (!seraAnnule && etaitAnnule) {
-          // Réactivation : l'appel redevient consommant (montant appliqué).
-          const montantApplique = montantChange ? (montant as number) : existing.montant;
-          if (budgetAnnuel && superieurA(
-            budgetUtilise.plus(versDecimal(montantApplique) ?? new Decimal(0)),
-            budgetAnnuel,
-          )) {
-            throw new DepassementBudget({
-              budgetAnnuel: formaterAr(budgetAnnuel),
-              budgetUtilise: formaterAr(budgetUtilise),
-              montantDemande: formaterAr(montantApplique),
-            });
-          }
-          await tx.contrat.update({
-            where: { id: existing.contratId },
-            data: { budgetUtilise: { increment: montantApplique } },
-          });
-        } else if (montantChange) {
-          // Ajustement du montant sur un appel actif : diff ancien → nouveau
-          // avec contrôle du budget en cas d'augmentation. (Comparaison
-          // EXACTE Decimal : l'ancien `existing.montant !== montant`
-          // comparait un objet Decimal à un number → toujours vrai.)
-          const diff = moins(montant as number, existing.montant) ?? 0;
-          const augmentation = superieurA(versDecimal(diff) ?? new Decimal(0), 0);
-          if (augmentation && budgetAnnuel && superieurA(
-            budgetUtilise.plus(versDecimal(diff) ?? new Decimal(0)),
-            budgetAnnuel,
-          )) {
-            throw new DepassementBudget({
-              budgetAnnuel: formaterAr(budgetAnnuel),
-              budgetUtilise: formaterAr(budgetUtilise),
-              montantDemande: formaterAr(montant),
-            });
-          }
-          await tx.contrat.update({
-            where: { id: existing.contratId },
-            data: { budgetUtilise: { increment: diff } },
+        const budgetAnnuel = versDecimal(contrat?.budgetAnnuel) ?? new Decimal(0);
+        // Consommation des AUTRES appels consommants (hors celui-ci)
+        const utiliseAutres = await sommeAppelsConsommes(tx, existing.contratId, id);
+        const consommationAvant = utiliseAutres.plus(
+          versDecimal(appelConsommant(existing.statut) ? existing.montant : 0) ?? new Decimal(0),
+        );
+        // Contribution finale de CET appel (0 si annulé)
+        const contributionFinale = seraAnnule
+          ? new Decimal(0)
+          : (montantChange
+              ? (versDecimal(montant as number) ?? new Decimal(0))
+              : (versDecimal(existing.montant) ?? new Decimal(0)));
+        const budgetApres = utiliseAutres.plus(contributionFinale);
+        // Une annulation ne fait que libérer : contrôle uniquement si l'appel
+        // reste ou devient consommant.
+        if (!seraAnnule && superieurA(budgetApres, budgetAnnuel)) {
+          throw new DepassementBudget({
+            budgetAnnuel: formaterAr(budgetAnnuel),
+            budgetUtilise: formaterAr(consommationAvant),
+            montantDemande: formaterAr(contributionFinale),
           });
         }
       }
@@ -139,11 +119,18 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
       updateDataApplique = updateData;
 
-      return tx.appelDeFonds.update({
+      const appelModifie = await tx.appelDeFonds.update({
         where: { id },
         data: updateData,
         include: { contrat: { include: { societe: true } } },
       });
+
+      // P2 : le champ cache Contrat.budgetUtilise est réécrit DEPUIS LA
+      // VÉRITÉ (agrégat incluant l'appel modifié) — même transaction : il ne
+      // peut plus diverger, quel que soit l'enchaînement d'opérations.
+      await synchroniserBudgetContrat(tx, existing.contratId);
+
+      return appelModifie;
     });
 
     // ─── Audit champ par champ (1 operationId pour l'opération) ────────────

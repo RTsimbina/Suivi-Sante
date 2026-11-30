@@ -10,8 +10,8 @@ export type CanalBot = 'WHATSAPP' | 'TELEGRAM' | 'MESSENGER';
 
 export interface MessageBotIncoming {
   canal: CanalBot;
-  expeditieurId: string;  // numéro tel / chatId / senderId
-  expeditieurNom: string;
+  expediteurId: string;  // numéro tel / chatId / senderId
+  expediteurNom: string;
   texte: string;
 }
 
@@ -21,8 +21,8 @@ export async function sauvegarderMessage(msg: MessageBotIncoming, reponse: strin
     await db.messageBot.create({
       data: {
         canal: msg.canal,
-        expeditieurId: msg.expeditieurId,
-        expeditieurNom: msg.expeditieurNom,
+        expediteurId: msg.expediteurId,
+        expediteurNom: msg.expediteurNom,
         message: msg.texte,
         reponse,
         lu: false,
@@ -56,11 +56,11 @@ function purgerSessionsExpirees(): void {
 }
 
 /** Lit la session d'un expéditeur si elle existe et n'est pas expirée (TTL 4h). */
-async function lireSession(expeditieurId: string): Promise<SessionBot | null> {
-  const s = await db.botSession.findUnique({ where: { expeditieurId } });
+async function lireSession(expediteurId: string): Promise<SessionBot | null> {
+  const s = await db.botSession.findUnique({ where: { expediteurId } });
   if (!s) return null;
   if (s.expiresAt.getTime() <= Date.now()) {
-    await db.botSession.deleteMany({ where: { expeditieurId } });
+    await db.botSession.deleteMany({ where: { expediteurId } });
     return null;
   }
   return { assureId: s.assureId, assureNom: s.assureNom, societeId: s.societeId };
@@ -69,13 +69,13 @@ async function lireSession(expeditieurId: string): Promise<SessionBot | null> {
 /** Écrit (upsert) la session d'un expéditeur avec TTL 4h. */
 async function ecrireSession(
   canal: CanalBot,
-  expeditieurId: string,
+  expediteurId: string,
   session: SessionBot,
 ): Promise<void> {
   const maintenant = new Date();
   const expiresAt = new Date(maintenant.getTime() + SESSION_TTL_MS);
   await db.botSession.upsert({
-    where: { expeditieurId },
+    where: { expediteurId },
     update: {
       canal,
       assureId: session.assureId,
@@ -85,7 +85,7 @@ async function ecrireSession(
       expiresAt,
     },
     create: {
-      expeditieurId,
+      expediteurId,
       canal,
       assureId: session.assureId,
       assureNom: session.assureNom,
@@ -117,10 +117,10 @@ function chiffresSeuls(valeur: string): string {
 }
 
 async function identifierExpediteur(msg: MessageBotIncoming): Promise<SessionBot | null> {
-  const cached = await lireSession(msg.expeditieurId);
+  const cached = await lireSession(msg.expediteurId);
   if (cached) return cached;
 
-  const cible = chiffresSeuls(msg.expeditieurId);
+  const cible = chiffresSeuls(msg.expediteurId);
   // ChatId/senderId (Telegram/Messenger) ou numéro trop court : la
   // correspondance téléphonique ne serait pas discriminante → pas d'auto-id.
   if (cible.length < TEL_MIN_CHIFFRES) return null;
@@ -137,7 +137,7 @@ async function identifierExpediteur(msg: MessageBotIncoming): Promise<SessionBot
   if (correspondants.length === 1) {
     const assure = correspondants[0];
     const session = { assureId: assure.id, assureNom: assure.prenom ? `${assure.prenom} ${assure.nom}` : assure.nom, societeId: assure.societeId };
-    await ecrireSession(msg.canal, msg.expeditieurId, session);
+    await ecrireSession(msg.canal, msg.expediteurId, session);
     return session;
   }
   if (correspondants.length > 1) {
@@ -171,10 +171,10 @@ const VERIF_ESSAIS_MAX = 5;
 const VERIF_FENETRE_MS = 15 * 60 * 1000; // 15 minutes
 
 /** Nombre de tentatives /verifier journalisées pour cet expéditeur dans la fenêtre glissante. */
-async function essaisVerifierRecents(expeditieurId: string): Promise<number> {
+async function essaisVerifierRecents(expediteurId: string): Promise<number> {
   return db.messageBot.count({
     where: {
-      expeditieurId,
+      expediteurId,
       message: { startsWith: '/verifier', mode: 'insensitive' },
       createdAt: { gte: new Date(Date.now() - VERIF_FENETRE_MS) },
     },
@@ -394,7 +394,7 @@ async function expliquerCalcul(numero: string, expediteurId: string): Promise<st
 // ─── Réponse IA restrictive (uniquement consultation de statut) ─────────────
 async function reponseIA(question: string, expediteurId: string): Promise<string> {
   try {
-    const ident = await identifierExpediteur({ canal: 'WHATSAPP', expeditieurId: expediteurId, expeditieurNom: '', texte: '' });
+    const ident = await identifierExpediteur({ canal: 'WHATSAPP', expediteurId: expediteurId, expediteurNom: '', texte: '' });
 
     const systemPrompt = `Tu es le bot Suivi Santé. Tu réponds UNIQUEMENT aux questions concernant le suivi de dossiers de remboursement ou de règlement.
 
@@ -461,16 +461,16 @@ export async function traiterMessageBot(msg: MessageBotIncoming): Promise<string
   // ─── Commande /verifier [NSS] ─────────────────────────────────────────
   if (lowerText.startsWith('/verifier ')) {
     // F3 : garde anti brute-force NSS (compteur en base, cf. essaisVerifierRecents)
-    const essais = await essaisVerifierRecents(msg.expeditieurId);
+    const essais = await essaisVerifierRecents(msg.expediteurId);
     if (essais >= VERIF_ESSAIS_MAX) {
       console.warn(
-        `[BOT] Rate limit /verifier : ${essais} essais sur la fenêtre de 15 min (${msg.canal}/${msg.expeditieurId})`
+        `[BOT] Rate limit /verifier : ${essais} essais sur la fenêtre de 15 min (${msg.canal}/${msg.expediteurId})`
       );
       // Réponse générique : aucun indice sur la validité d'un NSS éventuel.
       return 'Trop de tentatives de vérification. Veuillez patienter quelques minutes avant de réessayer.';
     }
     const nss = texte.slice('/verifier '.length).trim();
-    return await verifierNSS(nss, msg.canal, msg.expeditieurId);
+    return await verifierNSS(nss, msg.canal, msg.expediteurId);
   }
 
   // ─── Commande /mesdossiers ────────────────────────────────────────────
@@ -483,13 +483,13 @@ export async function traiterMessageBot(msg: MessageBotIncoming): Promise<string
   // ─── Commande /dossier (avec contrôle de propriété STRICT) ────────────
   if (lowerText.startsWith('/dossier ')) {
     const numero = texte.slice('/dossier '.length);
-    return await suiviDossier(numero, msg.expeditieurId);
+    return await suiviDossier(numero, msg.expediteurId);
   }
 
   // ─── Commande /calcul [numéro dossier] — explication du calcul ───────
   if (lowerText.startsWith('/calcul ')) {
     const numero = texte.slice('/calcul '.length);
-    return await expliquerCalcul(numero, msg.expeditieurId);
+    return await expliquerCalcul(numero, msg.expediteurId);
   }
 
   // ─── Commandes supprimées : informer l'utilisateur ────────────────────
@@ -506,7 +506,7 @@ export async function traiterMessageBot(msg: MessageBotIncoming): Promise<string
   )) {
     const match = texte.match(/DOS-\d{4}-\d{3,}/i) || texte.match(/\d{6,}/);
     if (match) {
-      return await suiviDossier(match[0], msg.expeditieurId);
+      return await suiviDossier(match[0], msg.expediteurId);
     }
     // Pas de numéro de dossier fourni → proposer /mesdossiers
     const ident = await identifierExpediteur(msg);
@@ -526,7 +526,7 @@ export async function traiterMessageBot(msg: MessageBotIncoming): Promise<string
   ) {
     const match = texte.match(/DOS-\d{4}-\d{3,}/i) || texte.match(/\d{6,}/);
     if (match) {
-      return await expliquerCalcul(match[0], msg.expeditieurId);
+      return await expliquerCalcul(match[0], msg.expediteurId);
     }
     // Pas de numéro → proposer la commande
     const ident = await identifierExpediteur(msg);
@@ -548,7 +548,7 @@ export async function traiterMessageBot(msg: MessageBotIncoming): Promise<string
   }
 
   // ─── Fallback IA restrictif ───────────────────────────────────────────
-  return await reponseIA(texte, msg.expeditieurId);
+  return await reponseIA(texte, msg.expediteurId);
 }
 
 // ─── Envoi de réponse WhatsApp (Meta Cloud API) ─────────────────────────────

@@ -1,16 +1,19 @@
 /**
  * Tests de la route POST /api/appels-fonds — atomicité budget + garde-fous.
  *
- * Correctifs :
- *   - audit P2 : la création de l'appel et l'incrément du budgetUtilise du
- *     contrat doivent s'exécuter dans la MÊME transaction ;
+ * P2 « Unifier le budget utilisé des contrats » (cahier des charges) :
+ *   - le plafond est contrôlé sur la consommation RECALCULÉE depuis
+ *     AppelDeFonds (agrégat SQL, appels non annulés) — plus jamais sur le
+ *     champ cache ni sur un incrément local ;
+ *   - après création, le champ cache Contrat.budgetUtilise est RÉÉCRIT
+ *     depuis la vérité, dans la MÊME transaction ;
  *   - BIZ-6 : verrou FOR UPDATE sur le contrat, statut ACTIF exigé, date
- *     d'appel dans la période contractuelle, refus du dépassement du budget
- *     annuel (avant : incrément aveugle, solde > 100 % sans erreur).
+ *     d'appel dans la période contractuelle, refus du dépassement.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { NextRequest } from 'next/server';
+import { Decimal } from '@/lib/money';
 
 // ─── Mocks de modules (hoistés) ──────────────────────────────────────────────
 
@@ -19,6 +22,7 @@ const txMocks = vi.hoisted(() => ({
   contratFindUnique: vi.fn(),
   contratUpdate: vi.fn(),
   appelCreate: vi.fn(),
+  appelAggregate: vi.fn(),
 }));
 
 const dbMocks = vi.hoisted(() => ({
@@ -50,7 +54,7 @@ const PAYLOAD_VALIDE = {
   observations: 'T3 2026',
 };
 
-/** Contrat actif, période 2026, budget 1 000 000 Ar, 1000 Ar déjà utilisés. */
+/** Contrat actif, période 2026, budget 1 000 000 Ar. */
 function contratValide() {
   return {
     id: 'clx-contrat-1',
@@ -58,12 +62,15 @@ function contratValide() {
     dateDebut: new Date('2026-01-01'),
     dateFin: new Date('2026-12-31'),
     budgetAnnuel: 1000000,
-    budgetUtilise: 1000,
+    budgetUtilise: 1000, // champ cache : ignoré par la logique de vérité
   };
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  // resetAllMocks (pas clearAllMocks) : vide aussi les files de
+  // mockResolvedValueOnce — sinon les valeurs non consommées d'un test
+  // fuient dans le suivant.
+  vi.resetAllMocks();
   txMocks.queryRaw.mockResolvedValue([]);
   // $transaction(fn) → exécute fn avec un faux client tx
   dbMocks.transaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) =>
@@ -73,17 +80,24 @@ beforeEach(() => {
         findUnique: txMocks.contratFindUnique,
         update: txMocks.contratUpdate,
       },
-      appelDeFonds: { create: txMocks.appelCreate },
+      appelDeFonds: { create: txMocks.appelCreate, aggregate: txMocks.appelAggregate },
     })
   );
+  // Agrégat par défaut : aucun appel consommant en base
+  txMocks.appelAggregate.mockResolvedValue({ _sum: { montant: null } });
 });
 
 describe('POST /api/appels-fonds', () => {
-  it('crée l’appel et incrémente le budgetUtilise dans la même transaction', async () => {
+  it('crée l’appel et RÉÉCRIT le budgetUtilise depuis la vérité (même transaction)', async () => {
     txMocks.contratFindUnique.mockResolvedValue(contratValide());
     const appelCree = { id: 'appel-1', montant: 150000, statut: 'EN_ATTENTE' };
     txMocks.appelCreate.mockResolvedValue(appelCree);
     txMocks.contratUpdate.mockResolvedValue({});
+    // 1er agrégat (contrôle plafond) : 1 000 Ar déjà consommés ;
+    // 2e agrégat (synchronisation, après création) : 151 000 Ar.
+    txMocks.appelAggregate
+      .mockResolvedValueOnce({ _sum: { montant: new Decimal(1000) } })
+      .mockResolvedValueOnce({ _sum: { montant: new Decimal(151000) } });
 
     const res = await POST(requetePost(PAYLOAD_VALIDE));
 
@@ -91,7 +105,6 @@ describe('POST /api/appels-fonds', () => {
     const body = await res.json();
     expect(body.id).toBe('appel-1');
 
-    // create appelé avec statut EN_ATTENTE
     expect(txMocks.appelCreate).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
@@ -101,12 +114,11 @@ describe('POST /api/appels-fonds', () => {
         }),
       })
     );
-    // budgetUtilise incrémenté du montant, sur le même tx
+    // Le cache est réécrit DEPUIS LA VÉRITÉ (plus aucun incrément local)
     expect(txMocks.contratUpdate).toHaveBeenCalledWith({
       where: { id: 'clx-contrat-1' },
-      data: { budgetUtilise: { increment: 150000 } },
+      data: { budgetUtilise: '151000' },
     });
-    // les deux écritures sont passées par la transaction
     expect(dbMocks.transaction).toHaveBeenCalledTimes(1);
   });
 
@@ -123,7 +135,7 @@ describe('POST /api/appels-fonds', () => {
     expect(txMocks.contratFindUnique).toHaveBeenCalledAfter(txMocks.queryRaw);
   });
 
-  it('BIZ-6 : contrat non ACTIF → 422, aucune écriture', async () => {
+  it('BIZ-6 : contrat non ACTIF → 422, aucune écriture ni agrégat', async () => {
     txMocks.contratFindUnique.mockResolvedValue({ ...contratValide(), statut: 'RESILIE' });
 
     const res = await POST(requetePost(PAYLOAD_VALIDE));
@@ -134,6 +146,7 @@ describe('POST /api/appels-fonds', () => {
     expect(body.erreur).toContain('RESILIE');
     expect(txMocks.appelCreate).not.toHaveBeenCalled();
     expect(txMocks.contratUpdate).not.toHaveBeenCalled();
+    expect(txMocks.appelAggregate).not.toHaveBeenCalled();
   });
 
   it('BIZ-6 : date d’appel hors période contractuelle → 422, aucune écriture', async () => {
@@ -147,7 +160,9 @@ describe('POST /api/appels-fonds', () => {
   });
 
   it('BIZ-6 : dépassement du budget annuel → 422 détaillé, aucune écriture', async () => {
-    txMocks.contratFindUnique.mockResolvedValue({ ...contratValide(), budgetUtilise: 900000 });
+    txMocks.contratFindUnique.mockResolvedValue(contratValide());
+    // Vérité recalculée : 900 000 Ar déjà consommés (hors annulés)
+    txMocks.appelAggregate.mockResolvedValue({ _sum: { montant: new Decimal(900000) } });
 
     const res = await POST(requetePost(PAYLOAD_VALIDE)); // 900 000 + 150 000 > 1 000 000
 
@@ -161,14 +176,36 @@ describe('POST /api/appels-fonds', () => {
   });
 
   it('BIZ-6 : montant exactement égal au solde disponible → accepté (borne incluse)', async () => {
-    txMocks.contratFindUnique.mockResolvedValue({ ...contratValide(), budgetUtilise: 850000 });
+    txMocks.contratFindUnique.mockResolvedValue(contratValide());
     txMocks.appelCreate.mockResolvedValue({ id: 'appel-2' });
     txMocks.contratUpdate.mockResolvedValue({});
+    txMocks.appelAggregate
+      .mockResolvedValueOnce({ _sum: { montant: new Decimal(850000) } }) // plafond
+      .mockResolvedValueOnce({ _sum: { montant: new Decimal(1000000) } }); // sync
 
     const res = await POST(requetePost(PAYLOAD_VALIDE)); // 850 000 + 150 000 = 1 000 000
 
     expect(res.status).toBe(201);
-    expect(txMocks.contratUpdate).toHaveBeenCalledTimes(1);
+    expect(txMocks.contratUpdate).toHaveBeenCalledWith({
+      where: { id: 'clx-contrat-1' },
+      data: { budgetUtilise: '1000000' },
+    });
+  });
+
+  it('BIZ-6 : les appels ANNULE ne comptent PAS dans la vérité (clause statut)', async () => {
+    txMocks.contratFindUnique.mockResolvedValue(contratValide());
+    txMocks.appelCreate.mockResolvedValue({ id: 'appel-3' });
+    txMocks.contratUpdate.mockResolvedValue({});
+
+    await POST(requetePost(PAYLOAD_VALIDE));
+
+    // L'agrégat de vérité exclut les annulés
+    expect(txMocks.appelAggregate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ statut: { not: 'ANNULE' } }),
+        _sum: { montant: true },
+      })
+    );
   });
 
   it('renvoie 404 si le contrat est introuvable (et ne crée rien)', async () => {
@@ -191,7 +228,7 @@ describe('POST /api/appels-fonds', () => {
     expect(txMocks.appelCreate).not.toHaveBeenCalled();
   });
 
-  it('renvoie 500 si l’incrément budget échoue (la transaction avorte la création)', async () => {
+  it('renvoie 500 si la réécriture du cache échoue (la transaction avorte la création)', async () => {
     txMocks.contratFindUnique.mockResolvedValue(contratValide());
     txMocks.appelCreate.mockResolvedValue({ id: 'appel-1' });
     txMocks.contratUpdate.mockRejectedValue(new Error('write conflict'));

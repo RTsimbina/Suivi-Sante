@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { serialiserHistorique, validerEntreeHistorique } from '@/lib/historique-dossier';
 import { db } from '@/lib/db';
 import { checkAuth } from '@/lib/authorize';
 import { parseJsonBody } from '@/lib/validation/parse';
@@ -94,8 +95,9 @@ export async function POST(request: NextRequest) {
 
     for (const d of dossiers) {
       const currentH: unknown[] = (() => { try { return JSON.parse(d.historique || '[]'); } catch { return []; } })();
-      currentH.push({ date: new Date().toISOString(), statut: 'ASSIGNATION', commentaire: historiqueComment });
-      await db.dossier.update({ where: { id: d.id }, data: { historique: JSON.stringify(currentH) } });
+      // P3 : typage Zod à l'écriture (historique-dossier.ts)
+      currentH.push(validerEntreeHistorique({ date: new Date().toISOString(), statut: 'ASSIGNATION', commentaire: historiqueComment }));
+      await db.dossier.update({ where: { id: d.id }, data: { historique: serialiserHistorique(currentH) } });
     }
 
     // ─── R3 : synchronisation de l'étape KPI du contrôle médical ─────────────

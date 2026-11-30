@@ -83,13 +83,13 @@ export async function POST(request: NextRequest) {
 
     const reponse = await traiterMessageBot({
       canal: 'MESSENGER',
-      expeditieurId: senderId,
-      expeditieurNom: `Utilisateur ${senderId}`,
+      expediteurId: senderId,
+      expediteurNom: `Utilisateur ${senderId}`,
       texte: text,
     });
 
     await sauvegarderMessage(
-      { canal: 'MESSENGER', expeditieurId: senderId, expeditieurNom: `Utilisateur ${senderId}`, texte: text },
+      { canal: 'MESSENGER', expediteurId: senderId, expediteurNom: `Utilisateur ${senderId}`, texte: text },
       reponse,
     );
 

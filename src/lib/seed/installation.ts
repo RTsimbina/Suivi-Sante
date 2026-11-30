@@ -60,22 +60,23 @@ export async function executerInstallation(): Promise<ReponseInstallation> {
   try {
     // ── Migration de DONNÉES : rattrapage budgetUtilise ──
     // Idempotente et purement data (aucun DDL) : recalcule le champ cache
-    // depuis les appels de fonds réels. Correction du désynchronisme
-    // antérieur à P2 (création d'appel sans synchronisation du budget).
+    // depuis les appels de fonds réels. P2 « source de vérité unique » :
+    // même règle que budget-contrats.ts — seuls les appels NON annulés
+    // consomment le budget (BIZ-6).
     try {
       await db.$executeRaw`
         UPDATE "Contrat" c
         SET "budgetUtilise" = COALESCE(
-          (SELECT SUM(a."montant") FROM "AppelDeFonds" a WHERE a."contratId" = c.id),
+          (SELECT SUM(a."montant") FROM "AppelDeFonds" a WHERE a."contratId" = c.id AND a."statut" != 'ANNULE'),
           0
         )
         WHERE c."budgetUtilise" IS NULL
            OR c."budgetUtilise" != COALESCE(
-             (SELECT SUM(a."montant") FROM "AppelDeFonds" a WHERE a."contratId" = c.id),
+             (SELECT SUM(a."montant") FROM "AppelDeFonds" a WHERE a."contratId" = c.id AND a."statut" != 'ANNULE'),
              0
            )
       `;
-      log.push('Migration budgetUtilise : valeurs recalculées depuis les appels de fonds');
+      log.push('Migration budgetUtilise : valeurs recalculées depuis les appels de fonds (hors annulés)');
     } catch (e: unknown) {
       console.warn(`[SETUP] Migration budgetUtilise (non bloquant): ${e instanceof Error ? e.message.slice(0, 120) : e}`);
     }

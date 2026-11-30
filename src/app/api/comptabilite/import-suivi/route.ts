@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { parserHistorique, serialiserHistorique, validerEntreeHistorique } from '@/lib/historique-dossier';
 import { db } from "@/lib/db";
 import { checkAuth } from "@/lib/authorize";
 import { readExcelRows } from "@/lib/excel";
@@ -249,27 +250,24 @@ export async function POST(request: NextRequest) {
       }
 
       // Mise à jour de l'historique du dossier (champ JSON string)
+      // P3 : forme canonique {date, statut, commentaire, auteur} — l'ancien
+      // bloc {action, utilisateur, details} violait la structure typée ;
+      // le statut du dossier au moment de l'entrée est conservé.
       const historiqueEntry = {
         date: new Date().toISOString(),
-        action: "IMPORT_SUIVI_COMPTA",
-        utilisateur: "Import Suivi Comptabilité",
-        details: changements.join("; "),
+        statut: existing.statut || 'IMPORT_SUIVI_COMPTA',
+        commentaire: `[IMPORT_SUIVI_COMPTA] ${changements.join("; ")}`,
+        auteur: 'Import Suivi Comptabilité',
       };
-      let historiqueArr: unknown[] = [];
-      try {
-        historiqueArr = JSON.parse(existing.historique || "[]");
-        if (!Array.isArray(historiqueArr)) historiqueArr = [];
-      } catch {
-        historiqueArr = [];
-      }
-      historiqueArr.push(historiqueEntry);
+      let historiqueArr: unknown[] = parserHistorique(existing.historique);
+      historiqueArr.push(validerEntreeHistorique(historiqueEntry));
 
       try {
         await db.dossier.update({
           where: { numeroDossier },
           data: {
             ...updateData,
-            historique: JSON.stringify(historiqueArr),
+            historique: serialiserHistorique(historiqueArr),
           },
         });
 

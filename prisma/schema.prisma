@@ -12,7 +12,10 @@ model Utilisateur {
   email         String    @unique
   nom           String
   password      String
-  role          String    @default("UTILISATEUR")
+  // P3 cahier des charges : plus de rôle par défaut — l'ancien défaut
+  // "UTILISATEUR" (hors référentiel) créait des comptes non conformants ;
+  // le rôle est désormais exigé explicitement (garde Zod roleUtilisateurSchema).
+  role          String
   // ─── R2 — Responsable de service ─────────────────────────────────────────
   // Portée « son service uniquement » : pour le rôle RESPONSABLE_SERVICE, le
   // service géré (ACCUEIL | TECHNIQUE | CONTROLE_MEDICAL | COMPTABILITE) borne
@@ -439,8 +442,8 @@ model Courriel {
 model MessageBot {
   id              String   @id @default(cuid())
   canal           String
-  expeditieurId   String
-  expeditieurNom  String
+  expediteurId   String
+  expediteurNom  String
   message         String
   reponse         String
   lu              Boolean  @default(false)
@@ -453,7 +456,7 @@ model MessageBot {
 /// Une ligne par expéditeur (numéro téléphone / chatId / senderId).
 /// La liaison se fait par /verifier [NSS] et expire après 4 h.
 model BotSession {
-  expeditieurId  String   @id                // téléphone / chatId / senderId
+  expediteurId  String   @id                // téléphone / chatId / senderId
   canal          String                      // WHATSAPP | TELEGRAM | MESSENGER
   assureId       String
   assureNom      String

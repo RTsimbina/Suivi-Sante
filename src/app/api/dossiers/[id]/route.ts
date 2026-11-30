@@ -9,6 +9,7 @@ import { parseJsonBody } from "@/lib/validation/parse";
 import { DOSSIER_TRANSITIONS, DOSSIER_ROLE_TRANSITIONS } from '@/lib/statuts';
 import { synchroniserEtapes, synchroniserEtapeControleMedical } from '@/lib/kpi-etapes';
 import { dossierUpdateSchema } from "@/lib/validation";
+import { parserHistorique, serialiserHistorique, validerEntreeHistorique } from '@/lib/historique-dossier';
 
 // Matrices centralisées dans src/lib/statuts.ts (DOSSIER_TRANSITIONS / DOSSIER_ROLE_TRANSITIONS)
 
@@ -264,33 +265,30 @@ export async function PATCH(
     }
 
     // ─── Historique ────────────────────────────────────────────────────────
-    const currentHistorique: unknown[] = (() => {
-      try {
-        return JSON.parse(existing.historique || "[]");
-      } catch {
-        return [];
-      }
-    })();
+    // P3 : parse tolérant centralisé (historique-dossier.ts) — les entrées
+    // vénérables atypiques sont préservées, jamais écartées du re-merge.
+    const currentHistorique: unknown[] = parserHistorique(existing.historique);
 
     const newHistorique = [...currentHistorique];
 
     if (statut) {
-      newHistorique.push({
+      // P3 : typage Zod à l'écriture — l'entrée est validée (strict)
+      newHistorique.push(validerEntreeHistorique({
         date: new Date().toISOString(),
         statut,
         statutPrecedent: existing.statut,
         commentaire: 'Changement via Kanban',
         ...(userId ? { userId } : {}),
-      });
+      }));
     }
 
     if (assignComments.length > 0) {
-      newHistorique.push({
+      newHistorique.push(validerEntreeHistorique({
         date: new Date().toISOString(),
         statut: existing.statut,
         commentaire: assignComments.join('. '),
         ...(userId ? { userId } : {}),
-      });
+      }));
     }
 
     // ─── P2-04D8 : sérialisation des remboursements simultanés ─────────────
@@ -393,7 +391,7 @@ export async function PATCH(
         data: {
           ...(statut ? { statut } : {}),
           ...updateData,
-          historique: JSON.stringify(newHistorique),
+          historique: serialiserHistorique(newHistorique),
         },
         include: {
           societe: true,

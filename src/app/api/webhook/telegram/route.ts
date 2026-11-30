@@ -55,13 +55,13 @@ export async function POST(request: NextRequest) {
 
     const reponse = await traiterMessageBot({
       canal: 'TELEGRAM',
-      expeditieurId: String(chatId),
-      expeditieurNom: senderName,
+      expediteurId: String(chatId),
+      expediteurNom: senderName,
       texte: text,
     });
 
     await sauvegarderMessage(
-      { canal: 'TELEGRAM', expeditieurId: String(chatId), expeditieurNom: senderName, texte: text },
+      { canal: 'TELEGRAM', expediteurId: String(chatId), expediteurNom: senderName, texte: text },
       reponse,
     );
 

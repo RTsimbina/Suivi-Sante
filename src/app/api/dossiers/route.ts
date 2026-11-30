@@ -10,6 +10,7 @@ import {
 import { Prisma } from "@prisma/client";
 import { verifierPlafondAnnuel, fenetreAnnuelle, type PlafondCheckResult } from "@/lib/plafond-check";
 import { synchroniserEtapes } from "@/lib/kpi-etapes";
+import { serialiserHistorique, validerEntreeHistorique } from "@/lib/historique-dossier";
 import { trouverBaremeValide } from "@/lib/baremes-validite";
 import { sommer, superieurOuEgal, enNombre } from "@/lib/money";
 import { calculerRemboursement } from "@/lib/services/calcul-remboursement";
@@ -359,7 +360,8 @@ export async function POST(request: NextRequest) {
         source,
         montantValide: finalMontantValide,
         ticketModerateur: finalTicketModerateur,
-        historique: JSON.stringify(historiqueEntries),
+        // P3 : historique typé — chaque entrée passe la garde Zod à l'écriture
+        historique: serialiserHistorique(historiqueEntries.map(validerEntreeHistorique)),
       },
       include: {
         societe: true,

@@ -7,6 +7,7 @@ import {
 } from '@/lib/data-isolation';
 import { logParametreChange, getUserInfoFromRequest } from '@/lib/audit-log';
 import { egaux, enNombre } from '@/lib/money';
+import { calculerBudgetContrat } from '@/lib/budget-contrats';
 import { parseJsonBody } from '@/lib/validation/parse';
 import { contratUpdateSchema } from '@/lib/validation';
 
@@ -40,18 +41,20 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.json({ erreur: 'Contrat introuvable.' }, { status: 404 });
     }
 
-    const budget = Number(contrat.budgetAnnuel) || 0;
-    const utilise = contrat.appelsDeFonds.reduce((s: number, a) => s + (Number(a.montant) || 0), 0);
+    // P2 « source de vérité unique » : calcul partagé (budget-contrats.ts),
+    // identique aux écritures, au courriel mensuel et à la liste. Sérialisation
+    // en nombres conservée (bascule chaîne prévue avec la refonte client).
+    const calc = calculerBudgetContrat(contrat.budgetAnnuel, contrat.appelsDeFonds);
 
     return NextResponse.json({
       id: contrat.id,
       societeId: contrat.societeId,
       societe: contrat.societe,
       reference: contrat.reference,
-      budgetAnnuel: budget,
-      budgetUtilise: utilise,
-      soldeDisponible: budget - utilise,
-      tauxUtilisation: budget > 0 ? Math.round((utilise / budget) * 100) : 0,
+      budgetAnnuel: enNombre(calc.budget) ?? 0,
+      budgetUtilise: enNombre(calc.utilise) ?? 0,
+      soldeDisponible: enNombre(calc.solde) ?? 0,
+      tauxUtilisation: calc.taux,
       dateDebut: contrat.dateDebut.toISOString(),
       dateFin: contrat.dateFin.toISOString(),
       statut: contrat.statut,

@@ -7,7 +7,7 @@
  * onAjoute fourni par le hook useDossierDetail.
  */
 import { useState } from 'react';
-import { useToast } from '@/hooks/use-toast';
+import { toast } from 'sonner';
 import type { CommentaireWithAuteur } from './types';
 
 interface UseDossierCommentairesOptions {
@@ -16,7 +16,7 @@ interface UseDossierCommentairesOptions {
 }
 
 export function useDossierCommentaires({ dossierId, onAjoute }: UseDossierCommentairesOptions) {
-  const { toast } = useToast();
+  
   const [commentaire, setCommentaire] = useState('');
   const [commentPrive, setCommentPrive] = useState(false);
   const [sendingComment, setSendingComment] = useState(false);
@@ -34,10 +34,10 @@ export function useDossierCommentaires({ dossierId, onAjoute }: UseDossierCommen
         const nouveau = await res.json();
         onAjoute(nouveau);
         setCommentaire('');
-        toast({ title: 'Commentaire ajouté' });
+        toast.success('Commentaire ajouté');
       }
     } catch {
-      toast({ title: 'Erreur', description: "Impossible d'ajouter le commentaire", variant: 'destructive' });
+      toast.error('Erreur', { description: "Impossible d'ajouter le commentaire" });
     } finally {
       setSendingComment(false);
     }

@@ -4,6 +4,7 @@ import { checkAuth } from "@/lib/authorize";
 import { DOSSIER_STATUT_VALEURS, DOSSIER_TRANSITIONS } from "@/lib/statuts";
 import { readExcelRows } from "@/lib/excel";
 import { Prisma } from "@prisma/client";
+import { serialiserHistorique, validerEntreeHistorique } from "@/lib/historique-dossier";
 import { verifierPlafondAnnuel } from "@/lib/plafond-check";
 import { synchroniserEtapes } from "@/lib/kpi-etapes";
 import { parseFormData } from "@/lib/validation/parse";
@@ -313,10 +314,13 @@ export async function POST(request: NextRequest) {
                     message: `[PLAFOND] ${alerte.message}`,
                     donnees: row,
                   });
+                  // P3 : forme canonique {date, statut, commentaire, auteur}
+                  // (l'ancien champ `action` violait la structure typée)
                   historiqueEntries.push({
                     date: new Date().toISOString(),
-                    action: 'IMPORT_PLAFOND',
-                    commentaire: `[PLAFOND] ${alerte.message}`,
+                    statut: 'RECU',
+                    commentaire: `[IMPORT_PLAFOND] ${alerte.message}`,
+                    auteur: 'Import',
                   });
                 }
               }
@@ -326,7 +330,7 @@ export async function POST(request: NextRequest) {
           }
 
           if (historiqueEntries.length > 0) {
-            createData.historique = JSON.stringify(historiqueEntries);
+            createData.historique = serialiserHistorique(historiqueEntries.map(validerEntreeHistorique));
           }
 
           const dossierImporte = await db.dossier.create({ data: createData as Prisma.DossierCreateInput });

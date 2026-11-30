@@ -406,8 +406,10 @@ export async function envoyerRapportMensuel(): Promise<{
         include: { appelsDeFonds: { select: { montant: true, reference: true, statut: true, datePaiement: true } } },
       });
       const budgetTotal = enNombre(sommer(tousContrats.map(c => c.budgetAnnuel))) ?? 0;
+      // P2 « source de vérité unique » : même règle que budget-contrats.ts —
+      // seuls les appels NON annulés consomment le budget (BIZ-6).
       const budgetUtilise = enNombre(sommer(
-        tousContrats.flatMap(c => c.appelsDeFonds.map(f => f.montant))
+        tousContrats.flatMap(c => c.appelsDeFonds.filter(f => f.statut !== 'ANNULE').map(f => f.montant))
       )) ?? 0;
       const fondsDisponibles = budgetTotal - budgetUtilise;
       const appelsFonds = tousContrats.flatMap(c => c.appelsDeFonds).map(af => ({

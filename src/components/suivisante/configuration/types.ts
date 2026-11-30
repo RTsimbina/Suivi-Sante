@@ -17,8 +17,8 @@ export interface BotStatus {
 export interface MessageBot {
   id: string;
   canal: string;
-  expeditieurId: string;
-  expeditieurNom: string;
+  expediteurId: string;
+  expediteurNom: string;
   message: string;
   reponse: string;
   lu: boolean;

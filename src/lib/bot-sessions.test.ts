@@ -45,7 +45,7 @@ vi.mock('./prestations', () => ({
 import { traiterMessageBot } from './bot-service';
 
 const SESSION_VALIDE = {
-  expeditieurId: '261340000001',
+  expediteurId: '261340000001',
   canal: 'WHATSAPP',
   assureId: 'assure-1',
   assureNom: 'Rakoto Jean',
@@ -77,15 +77,15 @@ describe('sessions bot en base (plan P3)', () => {
 
     const reponse = await traiterMessageBot({
       canal: 'WHATSAPP',
-      expeditieurId: '261340000001',
-      expeditieurNom: 'Jean',
+      expediteurId: '261340000001',
+      expediteurNom: 'Jean',
       texte: '/dossier DOS-2026-000001',
     });
 
     expect(reponse).toContain('Dossier DOS-2026-000001');
     expect(reponse).toContain('Payé');
     // Session lue en base, PAS de re-résolution assuré, PAS de réécriture
-    expect(dbMocks.botSessionFindUnique).toHaveBeenCalledWith({ where: { expeditieurId: '261340000001' } });
+    expect(dbMocks.botSessionFindUnique).toHaveBeenCalledWith({ where: { expediteurId: '261340000001' } });
     expect(dbMocks.assureFindFirst).not.toHaveBeenCalled();
     expect(dbMocks.botSessionUpsert).not.toHaveBeenCalled();
   });
@@ -99,13 +99,13 @@ describe('sessions bot en base (plan P3)', () => {
 
     const reponse = await traiterMessageBot({
       canal: 'WHATSAPP',
-      expeditieurId: '261340000001',
-      expeditieurNom: 'Jean',
+      expediteurId: '261340000001',
+      expediteurNom: 'Jean',
       texte: '/dossier DOS-2026-000001',
     });
 
     expect(reponse).toContain('/verifier');
-    expect(dbMocks.botSessionDeleteMany).toHaveBeenCalledWith({ where: { expeditieurId: '261340000001' } });
+    expect(dbMocks.botSessionDeleteMany).toHaveBeenCalledWith({ where: { expediteurId: '261340000001' } });
     expect(dbMocks.dossierFindFirst).not.toHaveBeenCalled();
   });
 
@@ -118,14 +118,14 @@ describe('sessions bot en base (plan P3)', () => {
 
     const reponse = await traiterMessageBot({
       canal: 'TELEGRAM',
-      expeditieurId: 'chat-42',
-      expeditieurNom: 'Jean',
+      expediteurId: 'chat-42',
+      expediteurNom: 'Jean',
       texte: '/mesdossiers',
     });
 
     expect(reponse).toContain('/verifier');
     // La session a bien été cherchée EN BASE d'abord (plus de Map en mémoire)
-    expect(dbMocks.botSessionFindUnique).toHaveBeenCalledWith({ where: { expeditieurId: 'chat-42' } });
+    expect(dbMocks.botSessionFindUnique).toHaveBeenCalledWith({ where: { expediteurId: 'chat-42' } });
     expect(dbMocks.botSessionUpsert).not.toHaveBeenCalled();
   });
 
@@ -141,15 +141,15 @@ describe('sessions bot en base (plan P3)', () => {
 
     const reponse = await traiterMessageBot({
       canal: 'WHATSAPP',
-      expeditieurId: '261340000002',
-      expeditieurNom: 'Marie',
+      expediteurId: '261340000002',
+      expediteurNom: 'Marie',
       texte: '/verifier 123456789',
     });
 
     expect(reponse).toContain('Identite confirmée');
     expect(dbMocks.botSessionUpsert).toHaveBeenCalledTimes(1);
     const appelUpsert = dbMocks.botSessionUpsert.mock.calls[0][0];
-    expect(appelUpsert.where).toEqual({ expeditieurId: '261340000002' });
+    expect(appelUpsert.where).toEqual({ expediteurId: '261340000002' });
     expect(appelUpsert.create.canal).toBe('WHATSAPP');
     expect(appelUpsert.create.assureId).toBe('assure-2');
     expect(appelUpsert.create.assureNom).toBe('Marie Rabe');
@@ -165,8 +165,8 @@ describe('sessions bot en base (plan P3)', () => {
 
     const reponse = await traiterMessageBot({
       canal: 'WHATSAPP',
-      expeditieurId: '261340000003',
-      expeditieurNom: 'X',
+      expediteurId: '261340000003',
+      expediteurNom: 'X',
       texte: '/verifier 000000000',
     });
 
@@ -187,8 +187,8 @@ describe('sessions bot en base (plan P3)', () => {
 
     const reponse = await traiterMessageBot({
       canal: 'WHATSAPP',
-      expeditieurId: '261341234567',
-      expeditieurNom: 'Jean',
+      expediteurId: '261341234567',
+      expediteurNom: 'Jean',
       texte: '/mesdossiers',
     });
 
@@ -216,8 +216,8 @@ describe('sessions bot en base (plan P3)', () => {
 
     const reponse = await traiterMessageBot({
       canal: 'WHATSAPP',
-      expeditieurId: '261341234567',
-      expeditieurNom: 'X',
+      expediteurId: '261341234567',
+      expediteurNom: 'X',
       texte: '/mesdossiers',
     });
 
@@ -231,8 +231,8 @@ describe('sessions bot en base (plan P3)', () => {
 
     const reponse = await traiterMessageBot({
       canal: 'TELEGRAM',
-      expeditieurId: 'chat-42',
-      expeditieurNom: 'Jean',
+      expediteurId: 'chat-42',
+      expediteurNom: 'Jean',
       texte: '/mesdossiers',
     });
 
@@ -254,8 +254,8 @@ describe('sessions bot en base (plan P3)', () => {
 
     const reponse = await traiterMessageBot({
       canal: 'WHATSAPP',
-      expeditieurId: '0341234567',
-      expeditieurNom: 'X',
+      expediteurId: '0341234567',
+      expediteurNom: 'X',
       texte: '/mesdossiers',
     });
 
@@ -270,8 +270,8 @@ describe('sessions bot en base (plan P3)', () => {
 
     const reponse = await traiterMessageBot({
       canal: 'WHATSAPP',
-      expeditieurId: '261340000099',
-      expeditieurNom: 'X',
+      expediteurId: '261340000099',
+      expediteurNom: 'X',
       texte: '/verifier 123456789',
     });
 
@@ -294,8 +294,8 @@ describe('sessions bot en base (plan P3)', () => {
 
     const reponse = await traiterMessageBot({
       canal: 'WHATSAPP',
-      expeditieurId: '261340000098',
-      expeditieurNom: 'Lala',
+      expediteurId: '261340000098',
+      expediteurNom: 'Lala',
       texte: '/verifier 555555555',
     });
 
@@ -306,14 +306,14 @@ describe('sessions bot en base (plan P3)', () => {
   it('F3 : la fenêtre de comptage est expéditeur-scopée, /verifier (casse libre), bornée à 15 minutes', async () => {
     await traiterMessageBot({
       canal: 'TELEGRAM',
-      expeditieurId: 'chat-9000',
-      expeditieurNom: 'X',
+      expediteurId: 'chat-9000',
+      expediteurNom: 'X',
       texte: '/verifier 111222333',
     });
 
     expect(dbMocks.messageBotCount).toHaveBeenCalledTimes(1);
     const appel = dbMocks.messageBotCount.mock.calls[0][0];
-    expect(appel.where.expeditieurId).toBe('chat-9000');
+    expect(appel.where.expediteurId).toBe('chat-9000');
     expect(appel.where.message).toEqual({ startsWith: '/verifier', mode: 'insensitive' });
     const gte = appel.where.createdAt.gte as Date;
     const ecartMs = Date.now() - gte.getTime();
@@ -322,7 +322,7 @@ describe('sessions bot en base (plan P3)', () => {
   });
 
   it('la re-vérification NSS éCRASE l\'ancienne session (upsert, pas de doublon possible)', async () => {
-    // La clé primaire est expeditieurId : un même expéditeur ne peut avoir
+    // La clé primaire est expediteurId : un même expéditeur ne peut avoir
     // qu'une seule session, même après changement d'assuré.
     dbMocks.assureFindFirst.mockResolvedValue({
       id: 'assure-9',
@@ -335,8 +335,8 @@ describe('sessions bot en base (plan P3)', () => {
 
     await traiterMessageBot({
       canal: 'MESSENGER',
-      expeditieurId: 'sender-77',
-      expeditieurNom: 'Nouveau',
+      expediteurId: 'sender-77',
+      expediteurNom: 'Nouveau',
       texte: '/verifier 987654321',
     });
 

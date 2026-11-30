@@ -10,6 +10,8 @@ import { parseJsonBody } from '@/lib/validation/parse';
 import { logAuditOperation, getUserInfoFromRequest } from '@/lib/audit-log';
 import { contratCreateSchema } from '@/lib/validation';
 import { plageDepuisParams, filtreDateChamp } from '@/lib/periodes';
+import { calculerBudgetContrat } from '@/lib/budget-contrats';
+import { enNombre } from '@/lib/money';
 
 // ─── GET : Liste des contrats ──────────────────────────────────────────────
 
@@ -37,20 +39,21 @@ export async function GET(request: NextRequest) {
     });
 
     const enriched = contrats.map((c) => {
-      const budget = Number(c.budgetAnnuel) || 0;
-      // Calcul dynamique depuis les appels de fonds (pas le champ budgetUtilise désynchronisé)
-      const utilise = c.appelsDeFonds.reduce((sum: number, a) => sum + (Number(a.montant) || 0), 0);
-      const solde = Math.max(0, budget - utilise);
-      const taux = budget > 0 ? Math.round((utilise / budget) * 100) : 0;
+      // P2 « source de vérité unique » : le même calcul partagé que les
+      // écritures et le courriel mensuel (budget-contrats.ts) — appels non
+      // annulés seulement, solde négatif visible en cas de dépassement.
+      const calc = calculerBudgetContrat(c.budgetAnnuel, c.appelsDeFonds);
       return {
         id: c.id,
         societeId: c.societeId,
         societe: c.societe,
         reference: c.reference,
-        budgetAnnuel: budget,
-        budgetUtilise: utilise,
-        soldeDisponible: solde,
-        tauxUtilisation: taux,
+        // Sérialisation en nombres conservée (la bascule en chaîne est prévue
+        // avec la refonte de la couche de données client, chapitre 12.2).
+        budgetAnnuel: enNombre(calc.budget) ?? 0,
+        budgetUtilise: enNombre(calc.utilise) ?? 0,
+        soldeDisponible: enNombre(calc.solde) ?? 0,
+        tauxUtilisation: calc.taux,
         dateDebut: c.dateDebut.toISOString(),
         dateFin: c.dateFin.toISOString(),
         statut: c.statut,

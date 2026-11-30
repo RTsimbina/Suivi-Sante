@@ -7,7 +7,7 @@
  * rafraîchissement du dossier via le callback onAjoute.
  */
 import { useState } from 'react';
-import { useToast } from '@/hooks/use-toast';
+import { toast } from 'sonner';
 
 interface UseDossierJustificatifsOptions {
   dossierId: string;
@@ -15,7 +15,7 @@ interface UseDossierJustificatifsOptions {
 }
 
 export function useDossierJustificatifs({ dossierId, onAjoute }: UseDossierJustificatifsOptions) {
-  const { toast } = useToast();
+  
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadType, setUploadType] = useState('FACTURE');
   const [uploading, setUploading] = useState(false);
@@ -31,16 +31,16 @@ export function useDossierJustificatifs({ dossierId, onAjoute }: UseDossierJusti
       const res = await fetch('/api/upload', { method: 'POST', body: formData });
       if (!res.ok) {
         const err = await res.json();
-        toast({ title: 'Erreur', description: err.erreur || "Échec de l'upload", variant: 'destructive' });
+        toast.error('Erreur', { description: err.erreur || "Échec de l'upload" });
         return;
       }
-      toast({ title: 'Fichier ajouté', description: `${uploadFile.name} a été téléchargé avec succès` });
+      toast.success('Fichier ajouté', { description: `${uploadFile.name} a été téléchargé avec succès` });
       setUploadFile(null);
       const fileInput = document.getElementById('upload-justificatif') as HTMLInputElement;
       if (fileInput) fileInput.value = '';
       onAjoute();
     } catch {
-      toast({ title: 'Erreur réseau', description: "Impossible de télécharger le fichier", variant: 'destructive' });
+      toast.error('Erreur réseau', { description: "Impossible de télécharger le fichier" });
     } finally {
       setUploading(false);
     }

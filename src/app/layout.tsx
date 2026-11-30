@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { headers } from "next/headers";
 import "./globals.css";
-import { Toaster } from "@/components/ui/toaster";
-import { Toaster as SonnerToaster } from "@/components/ui/sonner";
+import { Toaster } from "@/components/ui/sonner";
 import { Providers } from "@/components/providers";
 
 const geistSans = Geist({
@@ -62,11 +61,10 @@ export default async function RootLayout({
         <Providers nonce={nonce}>
           {children}
         </Providers>
-        {/* Toaster Radix — notifications du hook useToast() */}
-        <Toaster />
-        {/* Toaster sonner — notifications des vues utilisant toast() de 'sonner' ;
-            sans lui, tous ces toasts étaient silencieux (constat audit n°3) */}
-        <SonnerToaster position="top-right" richColors closeButton />
+        {/* Toaster sonner — PILE UNIQUE de notifications (P3 cahier des
+            charges « unifier le système de notifications ») : les anciens
+            hooks Radix use-toast ont été migrés vers toast() de 'sonner'. */}
+        <Toaster position="top-right" richColors closeButton />
       </body>
     </html>
   );
