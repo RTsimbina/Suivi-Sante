@@ -75,7 +75,6 @@ jobs:
           fi
           PID=$(jq -r '.id' /tmp/projet.json)
           echo "PROJECT_ID=${PID}" >> "$GITHUB_ENV"
-          echo "Dernière déploiement réussi du projet : $(jq -r '.latestDeployments[0].readyState // "?" + " (" + (.latestDeployments[0].createdAt // "") + ")"' /tmp/projet.json 2>/dev/null || echo 'n/a')"
           HTTP2=$(curl -sS -o /tmp/domaines.json -w '%{http_code}' \
             -H "Authorization: Bearer ${VERCEL_TOKEN}" \
             "https://api.vercel.com/v9/projects/${PID}/domains?limit=20${TEAM_Q}")
@@ -95,11 +94,11 @@ jobs:
             "https://api.vercel.com/v6/deployments?projectId=${PROJECT_ID}&limit=10&target=production${TEAM_Q}")
           echo "GET /v6/deployments (production) → HTTP ${HTTP}"
           echo "10 derniers déploiements de production :"
-          jq -r '.deployments[] | .createdAt[:16] + " | " + .readyState + " | " + (.url // "?")' /tmp/deploys.json | while read -r L; do
+          jq -r '.deployments[] | [((.createdAt // 0)|tostring)[0:16], (.readyState // "?"), (.url // "?")] | join(" | ")' /tmp/deploys.json | while read -r L; do
             echo "  - $(echo "$L" | sed 's/./&·/g')"
           done
           # Extrait un domaine de déploiement récent pour la sonde si aucun domaine projet ne répond
-          DEP_URL=$(jq -r '[.deployments[] | select(.readyState=="READY")] | first | .url // empty' /tmp/deploys.json)
+          DEP_URL=$(jq -r '[.deployments[] | select(.readyState=="READY")] | if length > 0 then .[0].url else empty end' /tmp/deploys.json)
           if [ -n "${DEP_URL}" ]; then
             echo "DEPLOYEMENT_READY_URL=${DEP_URL}" >> "$GITHUB_ENV"
           fi
@@ -128,6 +127,7 @@ jobs:
             fi
             DEMO=$(grep -c "suivisante.mg" /tmp/sonde-l.txt 2>/dev/null || echo "0")
             echo "  domaine=$(echo "$D" | sed 's/./&·/g') → /api/health : ${ETAT1} ; /login : ${ETAT2} ; comptes démo dans le HTML : ${DEMO}"
+            echo "    corps du 429 : $(grep -o 'Vercel Security Checkpoint\|rate limited\|attack\|challenge\|Ray ID\|DEPLOYMENT_NOT_FOUND\|NOT_FOUND' /tmp/sonde-h.txt 2>/dev/null | sort | uniq -c | tr '\n' ' ' | head -1)"
           done < /tmp/liste-domaines.txt
           rm -f /tmp/sonde-h.txt /tmp/sonde-l.txt /tmp/liste-domaines.txt
 
