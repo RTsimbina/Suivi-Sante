@@ -457,8 +457,8 @@ h1 {
   <div class="class-attrs">
     <div class="attr-row"><span class="attr-vis">+</span> <span class="attr-name">id</span> <span class="attr-type">: String</span></div>
     <div class="attr-row"><span class="attr-vis">+</span> <span class="attr-name">canal</span> <span class="attr-type">: String</span></div>
-    <div class="attr-row"><span class="attr-vis">+</span> <span class="attr-name">expeditieurId</span> <span class="attr-type">: String</span></div>
-    <div class="attr-row"><span class="attr-vis">+</span> <span class="attr-name">expeditieurNom</span> <span class="attr-type">: String</span></div>
+    <div class="attr-row"><span class="attr-vis">+</span> <span class="attr-name">expediteurId</span> <span class="attr-type">: String</span></div>
+    <div class="attr-row"><span class="attr-vis">+</span> <span class="attr-name">expediteurNom</span> <span class="attr-type">: String</span></div>
     <div class="attr-row"><span class="attr-vis">+</span> <span class="attr-name">message</span> <span class="attr-type">: String</span></div>
     <div class="attr-row"><span class="attr-vis">+</span> <span class="attr-name">reponse</span> <span class="attr-type">: String</span></div>
     <div class="attr-row"><span class="attr-vis">+</span> <span class="attr-name">lu</span> <span class="attr-type">: Boolean</span></div>

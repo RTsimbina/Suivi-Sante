@@ -735,11 +735,11 @@ async function main() {
 
   // ── 10. BOT (sessions + messages) ─────────────────────────────────────────
   const maintenant = new Date();
-  await db.botSession.create({ data: { expeditieurId: '261341234501', canal: 'WHATSAPP', assureId: assures.SANLAM_a1.id, assureNom: 'Tiana Rasoanaivo', societeId: societes.SANLAM.id, verifieA: maintenant, expiresAt: new Date(maintenant.getTime() + 4 * 3600000) } });
-  await db.botSession.create({ data: { expeditieurId: 'tg-511203', canal: 'TELEGRAM', assureId: assures.TELMA_b1.id, assureNom: 'Lova Randrianasolo', societeId: societes.TELMA.id, verifieA: maintenant, expiresAt: new Date(maintenant.getTime() + 4 * 3600000) } });
-  await db.botSession.create({ data: { expeditieurId: '261202233445', canal: 'WHATSAPP', assureId: assures.JIRAMA_c1.id, assureNom: 'Pierre Ramiandrisoa', societeId: societes.JIRAMA.id, verifieA: new Date(maintenant.getTime() - 10 * 3600000), expiresAt: new Date(maintenant.getTime() - 6 * 3600000) } }); // EXPIRÉE
-  await db.messageBot.create({ data: { canal: 'WHATSAPP', expeditieurId: '261341234501', expeditieurNom: 'Tiana Rasoanaivo', message: 'Où en est mon remboursement de pharmacie ?', reponse: 'Votre dernier dossier est en cours de traitement par le service technique.', lu: false } });
-  await db.messageBot.create({ data: { canal: 'TELEGRAM', expeditieurId: 'tg-511203', expeditieurNom: 'Lova Randrianasolo', message: 'Quel est mon plafond hospitalisation ?', reponse: 'Votre garantie hospitalisation couvre 75 % avec un plafond de 4 000 000 Ar.', lu: true } });
+  await db.botSession.create({ data: { expediteurId: '261341234501', canal: 'WHATSAPP', assureId: assures.SANLAM_a1.id, assureNom: 'Tiana Rasoanaivo', societeId: societes.SANLAM.id, verifieA: maintenant, expiresAt: new Date(maintenant.getTime() + 4 * 3600000) } });
+  await db.botSession.create({ data: { expediteurId: 'tg-511203', canal: 'TELEGRAM', assureId: assures.TELMA_b1.id, assureNom: 'Lova Randrianasolo', societeId: societes.TELMA.id, verifieA: maintenant, expiresAt: new Date(maintenant.getTime() + 4 * 3600000) } });
+  await db.botSession.create({ data: { expediteurId: '261202233445', canal: 'WHATSAPP', assureId: assures.JIRAMA_c1.id, assureNom: 'Pierre Ramiandrisoa', societeId: societes.JIRAMA.id, verifieA: new Date(maintenant.getTime() - 10 * 3600000), expiresAt: new Date(maintenant.getTime() - 6 * 3600000) } }); // EXPIRÉE
+  await db.messageBot.create({ data: { canal: 'WHATSAPP', expediteurId: '261341234501', expediteurNom: 'Tiana Rasoanaivo', message: 'Où en est mon remboursement de pharmacie ?', reponse: 'Votre dernier dossier est en cours de traitement par le service technique.', lu: false } });
+  await db.messageBot.create({ data: { canal: 'TELEGRAM', expediteurId: 'tg-511203', expediteurNom: 'Lova Randrianasolo', message: 'Quel est mon plafond hospitalisation ?', reponse: 'Votre garantie hospitalisation couvre 75 % avec un plafond de 4 000 000 Ar.', lu: true } });
   console.log('  ✅ 3 sessions bot (2 valides, 1 expirée) + 2 messages');
 
   // ── 11. JOURNAL D'AUDIT ───────────────────────────────────────────────────

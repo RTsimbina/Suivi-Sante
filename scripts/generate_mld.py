@@ -1191,13 +1191,13 @@ h1 {
     </div>
     <div class="table-row">
       <span class="col-key"></span>
-      <span class="col-name">expeditieurId</span>
+      <span class="col-name">expediteurId</span>
       <span class="col-type">VARCHAR(191)</span>
       <span class="col-const">NOT NULL</span>
     </div>
     <div class="table-row">
       <span class="col-key"></span>
-      <span class="col-name">expeditieurNom</span>
+      <span class="col-name">expediteurNom</span>
       <span class="col-type">VARCHAR(191)</span>
       <span class="col-const">NOT NULL</span>
     </div>

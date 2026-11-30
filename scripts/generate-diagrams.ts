@@ -68,8 +68,8 @@ const entities = [
     { n: 'statutImport', t: 'TEXT' }, { n: 'erreur', t: 'TEXT?' }, { n: 'donnees', t: 'JSON' },
   ]},
   { name: 'MessageBot', attrs: [
-    { n: 'id', t: 'TEXT', pk: true }, { n: 'canal', t: 'TEXT' }, { n: 'expeditieurId', t: 'TEXT' },
-    { n: 'expeditieurNom', t: 'TEXT' }, { n: 'message', t: 'TEXT' }, { n: 'reponse', t: 'TEXT' },
+    { n: 'id', t: 'TEXT', pk: true }, { n: 'canal', t: 'TEXT' }, { n: 'expediteurId', t: 'TEXT' },
+    { n: 'expediteurNom', t: 'TEXT' }, { n: 'message', t: 'TEXT' }, { n: 'reponse', t: 'TEXT' },
   ]},
   { name: 'EntrepriseContact', attrs: [
     { n: 'id', t: 'TEXT', pk: true }, { n: 'nom', t: 'TEXT' }, { n: 'prenom', t: 'TEXT?' },
@@ -182,7 +182,7 @@ const mldTables = [
   { name: 'Courriel', cols: ['id TEXT PK', 'type TEXT NOT NULL', 'expediteur TEXT NOT NULL', 'objet TEXT NOT NULL', 'societeId TEXT FK → Societe.id', 'dossierId TEXT UNIQUE FK', 'montant FLOAT', 'statut TEXT DEFAULT RECU'] },
   { name: 'ImportHistorique', cols: ['id TEXT PK', 'source TEXT NOT NULL', 'nomFichier TEXT NOT NULL', 'nbLignes INT NOT NULL', 'nbSucces INT DEFAULT 0', 'nbErreurs INT DEFAULT 0', 'rapport TEXT DEFAULT []'] },
   { name: 'ImportDossier', cols: ['id TEXT PK', 'importId TEXT FK → ImportHistorique.id', 'dossierId TEXT FK → Dossier.id', 'numeroLigne INT NOT NULL', 'statutImport TEXT DEFAULT SUCCES', 'erreur TEXT', 'donnees TEXT DEFAULT {}'] },
-  { name: 'MessageBot', cols: ['id TEXT PK', 'canal TEXT NOT NULL', 'expeditieurId TEXT NOT NULL', 'expeditieurNom TEXT NOT NULL', 'message TEXT NOT NULL', 'reponse TEXT NOT NULL', 'lu BOOLEAN DEFAULT false'] },
+  { name: 'MessageBot', cols: ['id TEXT PK', 'canal TEXT NOT NULL', 'expediteurId TEXT NOT NULL', 'expediteurNom TEXT NOT NULL', 'message TEXT NOT NULL', 'reponse TEXT NOT NULL', 'lu BOOLEAN DEFAULT false'] },
   { name: 'EntrepriseContact', cols: ['id TEXT PK', 'societeId TEXT FK → Societe.id', 'nom TEXT NOT NULL', 'prenom TEXT', 'fonction TEXT', 'telephone TEXT', 'email TEXT', 'actif BOOLEAN DEFAULT true'] },
 ];
 
