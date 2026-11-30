@@ -205,7 +205,7 @@ jobs:
           echo "GET config actuelle → HTTP ${CODE}"
           [ "${CODE}" != "200" ] && { head -c 300 /tmp/cur.json; echo; exit 1; }
           # 2. Modifier bot_protection dans la config active
-          NEW=$(jq -c '.active | .managedRules.bot_protection.active = false' /tmp/cur.json)
+          NEW=$(jq -c '.active | {firewallEnabled, managedRules: (.managedRules | .bot_protection.active = false), rules: (.rules // []), ips: (.ips // [])}' /tmp/cur.json)
           echo "Config modifiée (bot_protection.active=false) : $(echo "$NEW" | jq -c '.managedRules.bot_protection')"
           # 3. PUT de la config complète
           CODE=$(curl -sS -o /tmp/bots.json -w '%{http_code}' -X PUT \
@@ -244,7 +244,7 @@ jobs:
             "https://api.vercel.com/v1/security/firewall/config?projectId=${PROJECT_ID_RESOLU}${TEAM_Q}")
           echo "GET config actuelle → HTTP ${CODE}"
           [ "${CODE}" != "200" ] && { head -c 300 /tmp/cur.json; echo; exit 1; }
-          NEW=$(jq -c '.active | .managedRules.bot_protection.active = true | .managedRules.bot_protection.action = "challenge"' /tmp/cur.json)
+          NEW=$(jq -c '.active | {firewallEnabled, managedRules: (.managedRules | .bot_protection.active = true | .bot_protection.action = "challenge"), rules: (.rules // []), ips: (.ips // [])}' /tmp/cur.json)
           CODE=$(curl -sS -o /tmp/bots.json -w '%{http_code}' -X PUT \
             -H "Authorization: Bearer ${VERCEL_TOKEN}" \
             -H "Content-Type: application/json" \
