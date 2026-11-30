@@ -108,7 +108,7 @@ jobs:
           fi
           # URI DIRECTE reconstruite (hôte/base/params conservés, -pooler retiré).
           # channel_binding invalide éventuel retiré avant reconstruction (30/11).
-          DATABASE_URL=$(printf '%s' "$DATABASE_URL" | sed -E -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g')
+          DATABASE_URL=$(printf '%s' "$DATABASE_URL" | sed -E -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g' -e 's/([?&])sslmode=[^&]*/\1sslmode=require/')
           URI=$(OLD_URI="$DATABASE_URL" ROLE="$ROLE" NEWPASS="$NEWPASS" \
             python3 scripts/neon-rotation-uri.py)
           echo "::add-mask::${URI}"
