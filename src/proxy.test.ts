@@ -178,3 +178,69 @@ describe('proxy — A-07 purge des en-têtes d’identité forgés', () => {
     expect(res.headers.get('x-middleware-request-x-user-name')).toBeNull();
   });
 });
+
+// ─── B-02 — Aucun contournement du middleware par un « . » dans le chemin ───
+// Avant correctif : pathname.includes('.') sortait du middleware AVANT la
+// purge A-07, matchPermission et les en-têtes de sécurité : une route atteinte
+// par un segment dynamique à point (ex. /api/dossiers/<id>.) recevait les
+// en-têtes d'identité forgés du client sans réinjection du JWT — invariant
+// de sécurité rompu. L'exploitabilité était bloquée par coïncidence (404 sur
+// un id inexistant), pas par construction.
+describe('proxy — B-02 : les chemins à point suivent le pipeline complet', () => {
+  const FORGÉS = {
+    'x-user-id': 'id-forgé',
+    'x-user-role': 'ADMINISTRATEUR',
+    'x-user-nom': 'Monsieur Forgé',
+    'x-user-name': 'Ancien en-tête forgé',
+    'x-user-societeid': 'soc-faussée',
+  };
+
+  it('traite /api/dossiers/<id>./detail comme une API protégée : 401 sans session', async () => {
+    // Avant correctif : sortie anticipée → passage libre (pas de 401).
+    const res = await proxy(requete('/api/dossiers/r00820af./detail'));
+    expect(res.status).toBe(401);
+    const body = await res.json();
+    expect(body.erreur).toContain('Non authentifié');
+  });
+
+  it('applique purge + réinjection JWT sur un chemin API à point', async () => {
+    const jeton = await encode({
+      token: {
+        id: 'usr-1',
+        email: 'admin@suivisante.mg',
+        nom: 'Admin Réel',
+        role: 'ADMINISTRATEUR',
+        societeId: 'soc-reelle',
+        prestataireId: '',
+      },
+      secret: 'secret-nextauth-de-test',
+      maxAge: 60,
+    });
+    const req = new NextRequest('http://localhost/api/dossiers/r00820af./detail', {
+      headers: { cookie: `next-auth.session-token=${jeton}`, ...FORGÉS },
+    });
+    const res = await proxy(req);
+    expect(res.status).toBe(200); // matchPermission accepte le préfixe /api/dossiers
+    // L'identité transmise à la route vient du JWT signé (purge A-07 effective) :
+    expect(res.headers.get('x-middleware-request-x-user-role')).toBe('ADMINISTRATEUR');
+    expect(res.headers.get('x-middleware-request-x-user-societeid')).toBe('soc-reelle');
+    expect(res.headers.get('x-middleware-request-x-user-nom')).toBe('Admin Réel');
+    // L'ancien en-tête x-user-name (jamais réinjecté) reste purgé :
+    expect(res.headers.get('x-middleware-request-x-user-name')).toBeNull();
+  });
+
+  it('garde la sortie anticipée pour les assets statiques (manifest.webmanifest)', async () => {
+    const res = await proxy(requete('/manifest.webmanifest'));
+    expect(res.status).toBe(200);
+    // Asset statique : pas de pipeline complet → pas d'en-têtes de sécurité.
+    expect(res.headers.get('x-frame-options')).toBeNull();
+  });
+
+  it('suit le pipeline pages pour un chemin non API à point (redirect login)', async () => {
+    // Avant correctif : chemin à point → sortie anticipée (aucun redirect).
+    const res = await proxy(requete('/espace.client/prive'));
+    expect(res.status).toBe(307);
+    expect(res.headers.get('x-frame-options')).toBe('DENY');
+    expect(res.headers.get('location')).toContain('/login');
+  });
+});

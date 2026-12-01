@@ -43,13 +43,24 @@ const EN_TETES_IDENTITE = [
 export default async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // 1. Autoriser les assets statiques et fichiers Next.js internes
-  if (
-    pathname.startsWith('/_next') ||
-    pathname.startsWith('/favicon') ||
-    pathname.includes('.')
-  ) {
-    return NextResponse.next();
+  // 1. Autoriser les assets statiques et fichiers Next.js internes — sans
+  // jamais court-circuiter /api (B-02) : un segment dynamique contenant un
+  // point (ex. /api/dossiers/<id>./detail) doit suivre le pipeline complet
+  // (purge A-07, réinjection depuis le JWT, matchPermission). L'heurétique
+  // pathname.includes('.') est remplacée par une extension sur le dernier
+  // segment uniquement ; toute sortie anticipée purge aussi les en-têtes
+  // d'identité fournis par le client (invariant A-07 maintenu partout).
+  const estCheminApi = pathname === '/api' || pathname.startsWith('/api/');
+  const dernierSegment = pathname.split('/').pop() ?? '';
+  const estAssetStatique =
+    !estCheminApi &&
+    (pathname.startsWith('/_next') ||
+      pathname.startsWith('/favicon') ||
+      /\.[a-zA-Z0-9]+$/.test(dernierSegment));
+  if (estAssetStatique) {
+    const entetesPurges = new Headers(request.headers);
+    for (const enTete of EN_TETES_IDENTITE) entetesPurges.delete(enTete);
+    return NextResponse.next({ request: { headers: entetesPurges } });
   }
 
   // ─── En-têtes de sécurité (appliqués à TOUTES les réponses) ──────────────

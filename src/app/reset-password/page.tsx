@@ -190,7 +190,7 @@ function RequestForm({ router }: { router: ReturnType<typeof useRouter> }) {
     e.preventDefault();
     setError('');
     const emailTrimmed = email.trim();
-    if (!emailTrimmed || emailSchema.safeParse(emailTrimmed).success) {
+    if (!emailTrimmed || !emailSchema.safeParse(emailTrimmed).success) {
       setError('Veuillez saisir une adresse e-mail valide.');
       return;
     }
