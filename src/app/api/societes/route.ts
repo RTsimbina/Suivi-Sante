@@ -19,7 +19,7 @@ import {
 
 // GET — Lister les sociétés
 //
-// ─── RÈGLE MÉTIER (décision figée par route.test.ts) ────────────────────────
+// ─── RÈGLE MÉTIER (décision figée par route.test.ts) ────────────────────────────
 //   - PORTAIL_CLIENT : volontairement ABSENT d'API_PERMISSIONS → 403. Un
 //     assuré n'a pas besoin de la liste des sociétés : ses données (sa
 //     société, ses contrats, ses dossiers) sont servies par /api/portail-client.
@@ -72,13 +72,13 @@ export async function POST(request: NextRequest) {
     const { nom: userName, id: userId } = await getUserInfoFromRequest(request);
 
     // ─── Validation Zod centralisée (nom ≥ 2, NIF / téléphone / e-mails
-    //     validés par les primitives partagées — SPEC-2) ─────────────────────
+    //     validés par les primitives partagées — SPEC-2) ─────────────────────────
     const parsed = await parseJsonBody(request, societeCreateSchema);
     if (!parsed.success) return parsed.response;
     const { nom, adresse, telephone, email, nif, contactPrincipal, emailContactPrincipal, actif } = parsed.data;
 
     // ─── SPEC-1 : unicité du nom normalisée (auparavant : findFirst exact,
-    //     sensible à la casse — « techno » passait face à « Techno ») ────────
+    //     sensible à la casse — « techno » passait face à « Techno ») ────────────
     const existantes = await db.societe.findMany({
       select: { id: true, nom: true, nomNormalise: true, emailContactPrincipal: true },
     });
@@ -87,7 +87,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ erreur: messageConflitNom(conflitNom) }, { status: 409 });
     }
 
-    // ─── SPEC-6 : e-mail de contact principal non ambigu ────────────────────
+    // ─── SPEC-6 : e-mail de contact principal non ambigu ────────────────────────
     if (emailContactPrincipal) {
       const conflitLiaison = detecterConflitLiaisonEmail(emailContactPrincipal, existantes);
       if (conflitLiaison) {
@@ -142,7 +142,25 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// DELETE — Supprimer une société (si elle n'a pas de dossiers)
+// DELETE — Supprimer une société (si elle n'a aucune dépendance)
+//
+// ─── BUG-004 — Suppression TRANSACTIONNELLE + dépendances complètes ─────────
+// Avant : seuls les dossiers bloquaient la suppression ; les trois opérations
+// (deleteMany barèmes → deleteMany contrats → delete societe) étaient
+// exécutées HORS transaction — un échec à l'étape 2/3 (ex. appels de fonds
+// rattachés à un contrat, courriels, sessions bot, mode de calcul d'appel de
+// fonds) laissait la base INCOHÉRENTE : barèmes (et contrats) déjà supprimés,
+// société encore présente.
+// Maintenant :
+//   1. TOUTES les dépendances bloquantes sont comptées AVANT (dossiers,
+//      assurés, contrats, courriels, sessions bot, mode de calcul) — la
+//      traçabilité (dossiers, paiements, historiques) est préservée : une
+//      société référencée n'est JAMAIS supprimée en cascade ;
+//   2. les suppressions (barèmes + contrats + société) s'exécutent dans UNE
+//      transaction Prisma : tout échec → rollback COMPLET ;
+//   3. le contrat d'« archivage » reste inchangé : une société avec
+//      dépendances est désactivable (champ actif, PUT /api/technique/societes
+//      / [id]) — jamais détruite avec ses données historiques.
 export async function DELETE(request: NextRequest) {
   try {
     const authError = await checkAuth(request);
@@ -156,23 +174,55 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ erreur: "ID de société requis" }, { status: 400 });
     }
 
-    // Vérifier s'il y a des dossiers liés
-    const dossierCount = await db.dossier.count({ where: { societeId: id } });
-    if (dossierCount > 0) {
-      return NextResponse.json({ erreur: `Impossible de supprimer : ${dossierCount} dossier(s) lié(s)` },
+    // ─── 1. Dépendances bloquantes (traçabilité préservée) ──────────────────
+    // Une société référencée par l'un de ces éléments n'est PAS supprimable :
+    // ses données historiques (dossiers, paiements, contrats, appels de
+    // fonds, courriels) doivent rester consultables. La voie propre est la
+    // désactivation (Societe.actif) — déjà supportée par le schéma et l'UI.
+    const [
+      dossierCount,
+      assureCount,
+      contratCount,
+      courrielCount,
+      botSessionCount,
+      modeCalculCount,
+    ] = await Promise.all([
+      db.dossier.count({ where: { societeId: id } }),
+      db.assure.count({ where: { societeId: id } }),
+      db.contrat.count({ where: { societeId: id } }),
+      db.courriel.count({ where: { societeId: id } }),
+      db.botSession.count({ where: { societeId: id } }),
+      db.modeCalculAppelFonds.count({ where: { societeId: id } }),
+    ]);
+
+    const bloqueurs: string[] = [];
+    if (dossierCount > 0) bloqueurs.push(`${dossierCount} dossier(s)`);
+    if (assureCount > 0) bloqueurs.push(`${assureCount} assuré(s)`);
+    if (contratCount > 0) bloqueurs.push(`${contratCount} contrat(s)`);
+    if (courrielCount > 0) bloqueurs.push(`${courrielCount} courriel(s)`);
+    if (botSessionCount > 0) bloqueurs.push(`${botSessionCount} session(s) bot`);
+    if (modeCalculCount > 0) bloqueurs.push(`${modeCalculCount} configuration(s) d'appels de fonds`);
+    if (bloqueurs.length > 0) {
+      return NextResponse.json(
+        { erreur: `Impossible de supprimer : ${bloqueurs.join(', ')} rattaché(s) à cette société. Utilisez la désactivation (archivage) pour préserver l'historique.` },
         { status: 409 }
       );
     }
 
-    // Récupérer la société pour l'audit
-    const societe = await db.societe.findUnique({ where: { id } });
-
-    // Supprimer les barèmes d'abord
-    await db.bareme.deleteMany({ where: { societeId: id } });
-    // Supprimer les contrats
-    await db.contrat.deleteMany({ where: { societeId: id } });
-
-    await db.societe.delete({ where: { id } });
+    // ─── 2. Suppression ATOMIQUE (une seule transaction Prisma) ─────────────────
+    // Barèmes → contrats → société : tout échec intermédiaire (contrainte FK
+    // imprévue, perte de connexion…) entraîne le ROLLBACK complet — aucun
+    // état intermédiaire à moitié supprimé.
+    const societe = await db.$transaction(async (tx) => {
+      const cible = await tx.societe.findUnique({ where: { id } });
+      // Supprimer les barèmes d'abord
+      await tx.bareme.deleteMany({ where: { societeId: id } });
+      // Supprimer les contrats (sans dépendances — vérifié ci-dessus)
+      await tx.contrat.deleteMany({ where: { societeId: id } });
+      // Supprimer la société
+      await tx.societe.delete({ where: { id } });
+      return cible;
+    });
 
     // Audit log : suppression
     if (societe) {
