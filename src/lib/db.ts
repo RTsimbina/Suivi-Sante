@@ -7,7 +7,7 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined
 }
 
-// ─── Résolution de l'URI de base (avec chaîne de secours) ───────────────────
+// ─── Résolution de l'URI de base (avec chaîne de secours) ───────────────
 // Incident du 30/11 : la DATABASE_URL posée manuellement sur Vercel pointait
 // vers une base injoignable (/api/health → 503 « db: erreur », tous les
 // logins en 401), et la variable GitHub du même nom était vide. Les variables
@@ -29,6 +29,21 @@ function resoudreUriBase(): string | undefined {
     process.env.POSTGRES_URL ||
     undefined
   )
+}
+
+/**
+ * URI PostgreSQL réellement utilisée par le client Prisma du runtime
+ * (chaîne de résolution resoudreUriBase). Exportée pour BUG-007 : le rate
+ * limiter (src/lib/rate-limit.ts) doit choisir son backend Postgres selon LA
+ * MÊME URI que le runtime — pas seulement DATABASE_URL. Sinon, quand
+ * POSTGRES_PRISMA_URL est la seule configurée (intégration Neon), le
+ * limiteur basculait à tort en stockage mémoire (compteurs non partagés
+ * entre instances) alors qu'un Postgres partagé parfaitement opérationnel
+ * existait.
+ * Ne renvoie JAMAIS la valeur (secret) : uniquement l'existence/le schéma.
+ */
+export function uriBaseResolue(): string | undefined {
+  return resoudreUriBase()
 }
 
 export const db =
