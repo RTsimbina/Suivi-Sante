@@ -5,6 +5,8 @@ import { checkAuth } from "@/lib/authorize";
 import { readExcelRows } from "@/lib/excel";
 import { MOYEN_PAIEMENT_VALEURS, normaliserMoyenPaiement } from '@/lib/referentiels';
 import { enNombre, superieurA } from "@/lib/money";
+import { DOSSIER_TRANSITIONS } from "@/lib/statuts";
+import { verifierPlafondAnnuel } from "@/lib/plafond-check";
 import { parseFormData } from "@/lib/validation/parse";
 import { importFichierSeulSchema } from "@/lib/validation";
 
@@ -23,10 +25,28 @@ import { importFichierSeulSchema } from "@/lib/validation";
  *   MoyenPaiement / ModeReglement / TypeReglement
  *   CompteGeneral / Journal                     (pour traçabilité)
  *   StatutPaiement                             (optionnel, force le statut)
+ *
+ * BUG-003 — Garanties d'intégrité (alignées sur /api/import, BIZ-7) :
+ *   1. STATUTS via la matrice DOSSIER_TRANSITIONS : ni le statut du fichier ni
+ *      le statut « auto » (montant+date → PAYE) ne peuvent contourner le
+ *      circuit — transition illégale → avertissement PRÉCIS, statut existant
+ *      conservé (les champs de paiement restent importés) ;
+ *   2. PLAFONDS : toute ligne qui pose montantPaye passe verifierPlafondAnnuel
+ *      (ASSURE_INACTIF / PLAFOND_ACTE_ATTEINT / PLAFOND_GLOBAL_ATTEINT /
+ *      MONTANT_DEPASSE_RELIQUAT → ligne REFUSÉE avec motif exact) ;
+ *   3. TRANSACTION : toutes les écritures (dossiers + ImportHistorique +
+ *      ImportDossier) s'exécutent dans UNE transaction — un échec matériel
+ *      annule TOUT (aucun fichier à moitié importé) ; les refus métier sont
+ *      décidés AVANT écriture et restent explicites dans le rapport ;
+ *   4. AUCUNE modification silencieuse : chaque ligne est reportée
+ *      (SUCCES / ERREUR / IGNOREE) avec son motif exact.
  */
 
 const VALID_STATUTS = ["RECU", "EN_ANALYSE", "VALIDE", "EN_COMPTABILITE", "EN_PAIEMENT", "PAYE", "REJETE"];
 const VALID_MOYENS = MOYEN_PAIEMENT_VALEURS;
+
+/** Motifs de plafond BLOQUANTS (alignés sur /api/import — BIZ-7). */
+const MOTIFS_PLAFOND_BLOQUANTS = ['ASSURE_INACTIF', 'PLAFOND_ACTE_ATTEINT', 'PLAFOND_GLOBAL_ATTEINT', 'MONTANT_DEPASSE_RELIQUAT'];
 
 interface Anomalie {
   ligne: number;
@@ -41,6 +61,19 @@ interface LigneResultat {
   statut: "SUCCES" | "ERREUR" | "IGNOREE";
   erreur: string | null;
   details: string;
+}
+
+/** Une écriture validée prête pour la transaction. */
+interface EcritureValide {
+  numeroDossier: string;
+  updateData: Record<string, unknown>;
+  historique: string;
+}
+
+/** Transition autorisée par la matrice partagée (statuts.ts). */
+function transitionAutorisee(de: string | null, vers: string): boolean {
+  if (!de) return false;
+  return (DOSSIER_TRANSITIONS[de] || []).includes(vers);
 }
 
 /**
@@ -84,14 +117,23 @@ export async function POST(request: NextRequest) {
 
     const anomalies: Anomalie[] = [];
     const resultats: LigneResultat[] = [];
-    let nbSucces = 0;
-    let nbErreurs = 0;
     let nbIgnorees = 0;
     let totalMontant = 0;
 
+    // ─── PHASE 1 — Validation complète SANS écriture ─────────────────────────
+    // Chaque ligne est soit VALIDÉE (écriture préparée), soit REFUSÉE avec un
+    // motif exact (rapport). Aucune écriture partielle n'est possible.
+    const ecritures: EcritureValide[] = [];
+    let nbSucces = 0;
+    let nbErreurs = 0;
+
     // Charger tous les numéros de dossier existants pour le matching rapide
     const existingDossiers = await db.dossier.findMany({
-      select: { numeroDossier: true, statut: true, montantPaye: true, montantReclame: true, montantValide: true, historique: true },
+      select: {
+        id: true, numeroDossier: true, statut: true, montantPaye: true, montantReclame: true,
+        montantValide: true, historique: true, assureId: true, societeId: true,
+        typeDossier: true, dateSoins: true, dateReception: true,
+      },
     });
     const dossierMap = new Map(existingDossiers.map((d) => [d.numeroDossier, d]));
 
@@ -237,7 +279,7 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      // Validation du statut
+      // Validation du statut explicite du fichier
       let statutPaiement: string | undefined;
       if (statutPaiementRaw !== undefined) {
         const s = String(statutPaiementRaw).trim().toUpperCase();
@@ -251,6 +293,13 @@ export async function POST(request: NextRequest) {
             message: `Statut "${s}" non reconnu`,
           });
         }
+      }
+
+      // Détermination automatique du statut si un paiement est enregistré
+      if (montantPaye !== undefined && datePaiement && !statutPaiement) {
+        statutPaiement = "PAYE";
+      } else if (montantPaye !== undefined && !statutPaiement) {
+        statutPaiement = "EN_PAIEMENT";
       }
 
       // Construction de la mise à jour
@@ -282,17 +331,25 @@ export async function POST(request: NextRequest) {
         changements.push(`Compte SAGE: ${compteGeneral}`);
       }
 
-      // Détermination automatique du statut si un paiement est enregistré
-      if (montantPaye !== undefined && datePaiement && !statutPaiement) {
-        statutPaiement = "PAYE";
-        changements.push(`Statut auto → PAYE`);
-      } else if (montantPaye !== undefined && !statutPaiement) {
-        statutPaiement = "EN_PAIEMENT";
-        changements.push(`Statut auto → EN_PAIEMENT`);
-      }
-
-      if (statutPaiement && VALID_STATUTS.includes(statutPaiement)) {
-        updateData.statut = statutPaiement;
+      // ─── BUG-003 : transition de statut via la matrice partagée ──────────
+      // Ancien comportement : PAYE / EN_PAIEMENT étaient posés directement,
+      // y compris depuis RECU ou REJETE — contournement du circuit de
+      // traitement (matrice DOSSIER_TRANSITIONS) par un simple fichier Excel.
+      if (statutPaiement && statutPaiement !== existing.statut) {
+        if (transitionAutorisee(existing.statut, statutPaiement)) {
+          updateData.statut = statutPaiement;
+          changements.push(`Statut: ${existing.statut} → ${statutPaiement}`);
+        } else {
+          // Transition illégale : le statut existant est conservé (BIZ-7) —
+          // l'avertissement exact figure dans le rapport (pas de changement
+          // silencieux).
+          anomalies.push({
+            ligne: ligneNum,
+            type: "avertissement",
+            champ: "Statut",
+            message: `[STATUT] Transition "${existing.statut}" → "${statutPaiement}" non autorisée par la matrice. Le statut existant est conservé.`,
+          });
+        }
       }
 
       if (changements.length === 0) {
@@ -307,18 +364,36 @@ export async function POST(request: NextRequest) {
         continue;
       }
 
-      // Mise à jour de l'historique du dossier (champ JSON string)
-      // P3 : forme canonique {date, statut, commentaire, auteur} — l'ancien
-      // bloc {action, utilisateur, details} violait la structure typée ;
-      // le statut du dossier au moment de l'entrée est conservé.
-      const historiqueEntry = {
-        date: new Date().toISOString(),
-        statut: existing.statut || 'IMPORT_SAGE',
-        commentaire: `[IMPORT_SAGE] ${changements.join("; ")}`,
-        auteur: 'Import SAGE Comptabilité',
-      };
-      let historiqueArr: unknown[] = parserHistorique(existing.historique);
-      historiqueArr.push(validerEntreeHistorique(historiqueEntry));
+      // ─── BUG-003 : contrôle de PLAFOND sur la ligne (BIZ-7) ──────────────
+      // Ancien comportement : montantPaye écrit sans aucun contrôle.
+      if (montantPaye !== undefined && existing.assureId && existing.societeId) {
+        const plafond = await verifierPlafondAnnuel({
+          assureId: existing.assureId,
+          societeId: existing.societeId,
+          typeActe: existing.typeDossier,
+          montantDemande: montantPaye,
+          excludeDossierId: existing.id,
+          datePrestation: existing.dateSoins ?? existing.dateReception,
+          dateReception: existing.dateReception,
+        });
+        if (!plafond.autorise && MOTIFS_PLAFOND_BLOQUANTS.includes(plafond.raison)) {
+          nbErreurs++;
+          anomalies.push({
+            ligne: ligneNum,
+            type: "erreur",
+            champ: "PLAFOND",
+            message: `[PLAFOND] Ligne refusée : ${plafond.message} (raison: ${plafond.raison})`,
+          });
+          resultats.push({
+            numeroLigne: ligneNum,
+            numeroDossier,
+            statut: "ERREUR",
+            erreur: `Plafond dépassé (${plafond.raison})`,
+            details: JSON.stringify(row),
+          });
+          continue;
+        }
+      }
 
       // Validation: montant payé ne doit pas dépasser le montant validé
       if (montantPaye !== undefined && existing.montantValide !== null && existing.montantValide !== undefined) {
@@ -329,70 +404,81 @@ export async function POST(request: NextRequest) {
             champ: "MontantPaye",
             message: `Montant payé (${montantPaye.toLocaleString("fr-FR")} Ar) dépasse le montant validé (${enNombre(existing.montantValide)?.toLocaleString("fr-FR")} Ar) de plus de 5%`,
           });
-          // On n'empêche pas l'import mais on alerte
+          // On n'empêche pas l'import mais on alerte (tracé dans le rapport)
         }
       }
 
-      try {
-        await db.dossier.update({
-          where: { numeroDossier },
+      // Mise à jour de l'historique du dossier (champ JSON string)
+      // P3 : forme canonique {date, statut, commentaire, auteur} — l'ancien
+      // bloc {action, utilisateur, details} violait la structure typée ;
+      // le statut du dossier au moment de l'entrée est conservé.
+      const historiqueEntry = {
+        date: new Date().toISOString(),
+        statut: existing.statut || 'IMPORT_SAGE',
+        commentaire: `[IMPORT_SAGE] ${changements.join("; ")}`,
+        auteur: 'Import SAGE Comptabilité',
+      };
+      const historiqueArr: unknown[] = parserHistorique(existing.historique);
+      historiqueArr.push(validerEntreeHistorique(historiqueEntry));
+
+      ecritures.push({
+        numeroDossier,
+        updateData: { ...updateData, source: "SAGE" },
+        historique: serialiserHistorique(historiqueArr),
+      });
+      resultats.push({
+        numeroLigne: ligneNum,
+        numeroDossier,
+        statut: "SUCCES",
+        erreur: null,
+        details: changements.join("; "),
+      });
+      nbSucces++;
+    }
+
+    // ─── PHASE 2 — Écriture ATOMIQUE (une seule transaction) ─────────────────
+    // Dossiers + ImportHistorique + ImportDossier committent ENSEMBLE : un
+    // échec matériel (contrainte, perte de connexion) annule TOUT — aucun
+    // fichier à moitié importé, aucun rapport incohérent avec les données.
+    const lignesImport = resultats.map((r) => ({
+      numeroLigne: r.numeroLigne,
+      statutImport: r.statut,
+      erreur: r.erreur,
+      donnees: JSON.stringify({ numeroDossier: r.numeroDossier, details: r.details }),
+    }));
+
+    const historique = await db.$transaction(
+      async (tx) => {
+        const importHist = await tx.importHistorique.create({
           data: {
-            ...updateData,
             source: "SAGE",
-            historique: serialiserHistorique(historiqueArr),
+            nomFichier: file.name,
+            nbLignes: rows.length,
+            nbSucces,
+            nbErreurs,
+            rapport: JSON.stringify(anomalies),
           },
         });
 
-        nbSucces++;
-        resultats.push({
-          numeroLigne: ligneNum,
-          numeroDossier,
-          statut: "SUCCES",
-          erreur: null,
-          details: changements.join("; "),
-        });
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : "Erreur inconnue";
-        anomalies.push({
-          ligne: ligneNum,
-          type: "erreur",
-          champ: "SYSTEM",
-          message: msg,
-        });
-        nbErreurs++;
-        resultats.push({
-          numeroLigne: ligneNum,
-          numeroDossier,
-          statut: "ERREUR",
-          erreur: msg,
-          details: JSON.stringify(row),
-        });
-      }
-    }
+        for (const e of ecritures) {
+          await tx.dossier.update({
+            where: { numeroDossier: e.numeroDossier },
+            data: { ...e.updateData, historique: e.historique },
+          });
+        }
 
-    // Historique d'import global
-    const historique = await db.importHistorique.create({
-      data: {
-        source: "SAGE",
-        nomFichier: file.name,
-        nbLignes: rows.length,
-        nbSucces,
-        nbErreurs,
-        rapport: JSON.stringify(anomalies),
+        if (lignesImport.length > 0) {
+          await tx.importDossier.createMany({
+            data: lignesImport.map((l) => ({ ...l, importId: importHist.id })),
+          });
+        }
+
+        return importHist;
       },
-    });
-
-    for (const r of resultats) {
-      await db.importDossier.create({
-        data: {
-          importId: historique.id,
-          numeroLigne: r.numeroLigne,
-          statutImport: r.statut,
-          erreur: r.erreur,
-          donnees: JSON.stringify({ numeroDossier: r.numeroDossier, details: r.details }),
-        },
-      });
-    }
+      // Fichiers de règlements mensuels : délai étendu pour l'ensemble des
+      // écritures (défaut Prisma 5 s trop court pour un gros fichier).
+      { timeout: 60_000, maxWait: 10_000 }
+    );
 
     return NextResponse.json({
       importId: historique.id,
