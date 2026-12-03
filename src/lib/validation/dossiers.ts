@@ -92,18 +92,6 @@ export const dossierUpdateSchema = z.object({
 
 export type DossierUpdateInput = z.infer<typeof dossierUpdateSchema>;
 
-/** POST /api/dossiers/assigner-bulk — affectation en masse des gestionnaires.
- *  R3 : le champ CONTROLE_MEDICAL est réservé SANTE/ADMINISTRATEUR (contrôle
- *  applicatif dans la route). */
-export const assignerBulkSchema = z.object({
-  dossierIds: z
-    .array(idSchema)
-    .min(1, "Au moins un dossier doit être sélectionné")
-    .max(200, "200 dossiers maximum par lot"),
-  champ: z.enum(["ACCUEIL", "TECHNIQUE", "COMPTABILITE", "CONTROLE_MEDICAL"]),
-  gestionnaireId: idSchema,
-});
-
 /** POST /api/dossiers/[id]/commentaires */
 export const commentaireCreateSchema = z.object({
   contenu: texteCourt(5000, "Le contenu du commentaire"),

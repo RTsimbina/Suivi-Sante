@@ -31,6 +31,15 @@ export interface DossierDetail {
   referencePaiement: string | null;
   montantPaye: number | null;
   historiqueParsed: HistoriqueEntry[];
+  // ─── Circuit cible — priorité, exclusion, rapprochement ───────────────────
+  priorite?: string;
+  montantExclu?: number | null;
+  montantEligible?: number | null;
+  typeExclusion?: string | null;
+  motifExclusion?: string | null;
+  montantISA?: number | null;
+  montantCompta?: number | null;
+  ecartRapprochement?: number | null;
   societe: { id: string; nom: string };
   gestionnaireAccueil: { id: string; nom: string; service: string } | null;
   gestionnaireTechnique: { id: string; nom: string; service: string } | null;

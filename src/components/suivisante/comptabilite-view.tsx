@@ -17,6 +17,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import KpiCards from './comptabilite/kpi-cards';
 import ImportSection from './comptabilite/import-section';
+import RapprochementSection from './comptabilite/rapprochement-section';
 import { TopSocietesChart, ResumeFinancier } from './comptabilite/top-societes';
 import type { ComptabiliteViewProps } from './comptabilite/types';
 
@@ -46,6 +47,9 @@ export default function ComptabiliteView({ kpis, loading }: ComptabiliteViewProp
 
       {/* Graphique Top 10 */}
       <TopSocietesChart parSociete={kpis.parSociete} />
+
+      {/* Circuit cible §1 — rapprochement ISA × Comptabilité (liste de contrôle) */}
+      <RapprochementSection />
 
       {/* Tableau résumé financier */}
       <ResumeFinancier parSociete={kpis.parSociete} />

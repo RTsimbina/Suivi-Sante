@@ -35,6 +35,10 @@ const dicCreateSchema = z.object({
   // Utilisateur précis visé — OBLIGATOIRE pour GESTIONNAIRE_PORTEFEUILLE
   // (membre TECHNIQUE identifié), optionnel pour les files de service.
   destinataireUserId: z.string().trim().min(1).max(64).optional().nullable(),
+  // Alternative pragmatique au sélecteur d'utilisateurs (aucune liste
+  // d'utilisateurs exposée hors administration) : l'e-mail du destinataire
+  // nommé est résolu côté serveur.
+  destinataireEmail: z.string().trim().email().max(200).optional().nullable(),
   motif: z.string().trim().min(1, "Le motif de la demande est obligatoire").max(2000),
   informationsAttendues: z
     .string()
@@ -88,7 +92,20 @@ export async function POST(
 
     const parsed = await parseJsonBody(request, dicCreateSchema);
     if (!parsed.success) return parsed.response;
-    const { dossierId: id, destinataireService, destinataireUserId, motif, informationsAttendues, piecesDemandees } = parsed.data;
+    const { dossierId: id, destinataireService, destinataireUserId: destinataireUserIdDirect, destinataireEmail, motif, informationsAttendues, piecesDemandees } = parsed.data;
+    // Résolution du destinataire nommé : par identifiant OU par e-mail
+    // (l'e-mail est la seule saisie praticable hors administration).
+    let destinataireUserId = destinataireUserIdDirect ?? null;
+    if (!destinataireUserId && destinataireEmail) {
+      const parEmail = await db.utilisateur.findUnique({
+        where: { email: destinataireEmail.toLowerCase() },
+        select: { id: true },
+      });
+      if (!parEmail) {
+        return NextResponse.json({ erreur: 'Aucun utilisateur actif avec cet e-mail destinataire.' }, { status: 400 });
+      }
+      destinataireUserId = parEmail.id;
+    }
 
     const dossier = await db.dossier.findUnique({
       where: { id },

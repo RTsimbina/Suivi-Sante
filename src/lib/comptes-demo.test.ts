@@ -101,7 +101,7 @@ describe('Permissions serveur par rôle de démonstration', () => {
     expect(perm('/api/portail-prestataire', 'GET', r)).toBe(true);
   });
 
-  it('ACCUEIL : réception/import + kanban (A-03) mais ni utilisateurs ni finance', () => {
+  it('ACCUEIL : réception/import + transmission (A-03) mais ni utilisateurs ni finance', () => {
     const r: RoleType = 'ACCUEIL';
     expect(perm('/api/dossiers', 'GET', r)).toBe(true);
     expect(perm('/api/dossiers', 'POST', r)).toBe(true);
@@ -149,7 +149,7 @@ describe('Permissions serveur par rôle de démonstration', () => {
     expect(perm('/api/controle-medical/x', 'POST', r)).toBe(true);
     expect(perm('/api/sante/verifier-assure', 'GET', r)).toBe(true);
     expect(perm('/api/sante/simuler-acte', 'POST', r)).toBe(true);
-    expect(perm('/api/dossiers/assigner-bulk', 'POST', r)).toBe(true); // champ contrôle médical uniquement
+    expect(perm('/api/dic', 'POST', r)).toBe(false); // décision médicale réservée
     expect(perm('/api/kpi/ma-performance', 'GET', r)).toBe(true);
     expect(perm('/api/kpis', 'GET', r)).toBe(false); // indicateurs financiers
     expect(perm('/api/reporting', 'GET', r)).toBe(false);

@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { RefreshCw, Search } from 'lucide-react';
+import { RefreshCw, Search, AlertTriangle } from 'lucide-react';
 import { DOSSIER_STATUT_VALEURS } from '@/lib/statuts';
 import { formatDate, formatMontant, statutLabel, statutColor, typeDossierLabel } from './format';
 import { SharedPagination, PAGE_SIZE, type PaginationState } from '@/components/ui/shared-pagination';
@@ -23,6 +23,7 @@ interface Dossier {
   montantReclame: number;
   montantValide: number | null;
   montantPaye: number | null;
+  priorite?: string;
   societe: { nom: string };
   gestionnaireAccueil: { nom: string } | null;
   gestionnaireTechnique: { nom: string } | null;
@@ -35,6 +36,9 @@ export default function DossiersView() {
   const [pagination, setPagination] = useState<PaginationState>({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 0 });
   const [search, setSearch] = useState('');
   const [statutFilter, setStatutFilter] = useState('');
+  // Circuit cible §3.2 : filtre « urgents uniquement » (priorité transversale
+  // TP/RD — jamais un type de dossier).
+  const [urgentsSeuls, setUrgentsSeuls] = useState(false);
   const [loading, setLoading] = useState(true);
   // A-01 : une erreur API (401/403/500, réseau) est distincte d'une liste
   // vide — jamais de « Aucun dossier trouvé » sur un échec de chargement.
@@ -50,6 +54,7 @@ export default function DossiersView() {
       const params = new URLSearchParams({ page: String(pagination.page), limit: String(pagination.limit) });
       if (search) params.set('search', search);
       if (statutFilter) params.set('statut', statutFilter);
+      if (urgentsSeuls) params.set('priorite', 'URGENTE');
       // Filtre de période partagé (date de référence : date de réception)
       if (qsPeriode) {
         for (const [cle, valeur] of new URLSearchParams(qsPeriode)) params.set(cle, valeur);
@@ -75,7 +80,7 @@ export default function DossiersView() {
     } finally {
       setLoading(false);
     }
-  }, [pagination.page, pagination.limit, search, statutFilter, qsPeriode]);
+  }, [pagination.page, pagination.limit, search, statutFilter, urgentsSeuls, qsPeriode]);
 
   // Changement de période : revenir à la première page
   useEffect(() => {
@@ -114,6 +119,15 @@ export default function DossiersView() {
                 />
               </div>
               <div className="flex flex-wrap gap-1">
+                <Button
+                  variant={urgentsSeuls ? 'default' : 'outline'}
+                  size="sm"
+                  className="text-xs h-7 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300"
+                  onClick={() => { setUrgentsSeuls(!urgentsSeuls); handlePageChange(1); }}
+                  title="Afficher uniquement les dossiers urgents (priorité)"
+                >
+                  <AlertTriangle className="h-3 w-3 mr-1" />Urgents
+                </Button>
                 {statuts.map(s => (
                   <Button
                     key={s}
@@ -157,11 +171,12 @@ export default function DossiersView() {
                         <th className="pb-2 font-medium text-right">Réclamé</th>
                         <th className="pb-2 font-medium text-right">Payé</th>
                         <th className="pb-2 font-medium">Statut</th>
+                        <th className="pb-2 font-medium">Priorité</th>
                       </tr>
                     </thead>
                     <tbody>
                       {dossiers.length === 0 ? (
-                        <tr><td colSpan={8} className="py-8 text-center text-muted-foreground">Aucun dossier trouvé</td></tr>
+                        <tr><td colSpan={9} className="py-8 text-center text-muted-foreground">Aucun dossier trouvé</td></tr>
                       ) : dossiers.map((d) => (
                         <tr
                           key={d.id}
@@ -177,6 +192,15 @@ export default function DossiersView() {
                           <td className="py-2 text-right text-xs">{formatMontant(d.montantReclame)}</td>
                           <td className="py-2 text-right text-xs">{d.montantPaye ? formatMontant(d.montantPaye) : '—'}</td>
                           <td className="py-2"><Badge variant="outline" className={statutColor(d.statut)}>{statutLabel(d.statut)}</Badge></td>
+                          <td className="py-2">
+                            {d.priorite === 'URGENTE' ? (
+                              <Badge variant="outline" className="bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800">
+                                Urgente
+                              </Badge>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">—</span>
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>

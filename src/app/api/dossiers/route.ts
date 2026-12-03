@@ -29,6 +29,8 @@ export async function GET(request: NextRequest) {
     if (authError) return authError;
     const { searchParams } = new URL(request.url);
     const statut = searchParams.get("statut") || undefined;
+    // Circuit cible §3.2 : filtre « urgents uniquement » (priorité ≠ type).
+    const priorite = searchParams.get("priorite") || undefined;
     const service = searchParams.get("service") || undefined;
     const societe = searchParams.get("societe") || undefined;
     const search = searchParams.get("search") || undefined;
@@ -60,6 +62,11 @@ export async function GET(request: NextRequest) {
       } else if (statuts.length > 1) {
         where.statut = { in: statuts };
       }
+    }
+
+    // Filtre priorité (NORMALE | URGENTE) — référentiel PRIORITE_VALEURS.
+    if (priorite === 'URGENTE' || priorite === 'NORMALE') {
+      where.priorite = priorite;
     }
 
     // Filter by service — maps to which gestionnaire relation to check

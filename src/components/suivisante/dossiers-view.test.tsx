@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 /**
- * Tests de non-régression A-01 — Table des Dossiers et Vue Kanban :
+ * Tests de non-régression A-01 — Table des Dossiers (la Vue Kanban a été
+ * SUPPRIMÉE — circuit cible : la vue Liste + le détail dossier sont les seules
+ * voies de consultation et de changement de statut) :
  * une erreur API (401/403/500, réseau) doit afficher un état d'erreur
- * distinct avec relance — JAMAIS « Aucun dossier trouvé » ni un board vide.
+ * distinct avec relance — JAMAIS « Aucun dossier trouvé ».
  * Modèle de stub : reception-view.test.tsx.
  */
 import '@testing-library/jest-dom/vitest';
@@ -11,7 +13,6 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { PeriodeProvider } from '@/lib/periode-context';
 import DossiersView from './dossiers-view';
-import KanbanView from './kanban-view';
 
 vi.mock('next/navigation', () => {
   const params = new URLSearchParams();
@@ -62,15 +63,6 @@ function jsonErreur(status: number, body: unknown) {
   return Promise.resolve({ ok: false, status, json: () => Promise.resolve(body) });
 }
 
-/** Stub des 2 sources du hook Kanban : liste dossiers + gestionnaires. */
-function stubKanban(reponseDossiers: () => Promise<unknown>) {
-  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
-    const url = String(input);
-    if (url.startsWith('/api/dossiers/gestionnaires')) return jsonOk([]);
-    return reponseDossiers();
-  }));
-}
-
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
@@ -78,10 +70,6 @@ afterEach(() => {
 
 function renderDossiers() {
   return render(<PeriodeProvider><DossiersView /></PeriodeProvider>);
-}
-
-function renderKanban() {
-  return render(<PeriodeProvider><KanbanView /></PeriodeProvider>);
 }
 
 describe('Table des Dossiers — distinction erreur API / liste vide (A-01)', () => {
@@ -115,26 +103,5 @@ describe('Table des Dossiers — distinction erreur API / liste vide (A-01)', ()
     renderDossiers();
     expect(await screen.findByText('Network failure')).toBeInTheDocument();
     expect(screen.queryByText('Aucun dossier trouvé')).not.toBeInTheDocument();
-  });
-});
-
-describe('Vue Kanban — distinction erreur API / board vide (A-01)', () => {
-  it('affiche le board sur une réponse 200', async () => {
-    stubKanban(() => jsonOk({ dossiers }));
-    renderKanban();
-    expect(await screen.findByText('Non assignés uniquement')).toBeInTheDocument();
-  });
-
-  it('affiche l\'erreur de l\'API (401) — jamais un board « vide »', async () => {
-    stubKanban(() => jsonErreur(401, { erreur: 'Non authentifié. Veuillez vous reconnecter.' }));
-    renderKanban();
-    expect(await screen.findByText('Non authentifié. Veuillez vous reconnecter.')).toBeInTheDocument();
-    expect(screen.queryByText('Non assignés uniquement')).not.toBeInTheDocument();
-  });
-
-  it('affiche un état d\'erreur sur un échec réseau (catch)', async () => {
-    stubKanban(() => Promise.reject(new Error('Network failure')));
-    renderKanban();
-    expect(await screen.findByText('Network failure')).toBeInTheDocument();
   });
 });

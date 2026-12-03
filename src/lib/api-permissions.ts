@@ -41,11 +41,6 @@ export const API_PERMISSIONS: Record<
     methods?: Partial<Record<string, RoleType[]>>;
   }
 > = {
-  '/api/dossiers/assigner-bulk': {
-    roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'],
-    // SANTE : uniquement pour le champ CONTROLE_MEDICAL (contrôle applicatif
-    // dans la route — un champ Accueil/Technique/Compta reste refusé à SANTE).
-  },
   '/api/portail-client': {
     roles: ['PORTAIL_CLIENT', 'CONTACT_ENTREPRISE', 'ADMINISTRATEUR'],
   },

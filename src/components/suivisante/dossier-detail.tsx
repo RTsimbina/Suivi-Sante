@@ -21,6 +21,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import DossierHeader, { type OngletDossier } from './dossiers/dossier-header';
 import InfoTab from './dossiers/info-tab';
+import DicTab from './dossiers/dic-tab';
 import IaTab from './dossiers/ia-tab';
 import HistoriqueTab from './dossiers/historique-tab';
 import CommentairesTab from './dossiers/commentaires-tab';
@@ -77,6 +78,14 @@ export default function DossierDetail({ dossierId, onClose }: DossierDetailProps
         {/* Contenu de l'onglet actif */}
         <ScrollArea className="flex-1 min-h-0">
           <div className="p-6">
+            {activeTab === 'dic' && (
+              <DicTab
+                dossierId={dossierId}
+                statut={dossier.statut}
+                montantReclame={dossier.montantReclame}
+                onDossierChange={rafraichir}
+              />
+            )}
             {activeTab === 'ia' && (
               <IaTab dossier={dossier} alertes={alertes} loadingAlertes={loadingAlertes} />
             )}

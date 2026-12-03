@@ -21,7 +21,7 @@ import { z } from 'zod';
 
 /**
  * Entrée canonique d'historique — STRICTE : tout champ non déclaré est refusé.
- * `statutPrecedent` et `userId` sont les champs du writer Kanban (changement
+ * `statutPrecedent` et `userId` sont les champs du writer de transition (changement
  * de statut) ; `auteur` le champ générique des imports.
  */
 export const entreeHistoriqueSchema = z
@@ -33,9 +33,9 @@ export const entreeHistoriqueSchema = z
     commentaire: z.string(),
     /** Auteur de l'action, si renseigné. */
     auteur: z.string().optional(),
-    /** Statut précédent (writer Kanban). */
+    /** Statut précédent (writer de transition — PATCH dossiers/[id]). */
     statutPrecedent: z.string().optional(),
-    /** Identifiant de l'auteur interne (writer Kanban). */
+    /** Identifiant de l'auteur interne (writer de transition). */
     userId: z.string().optional(),
   })
   .strict();

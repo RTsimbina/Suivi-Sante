@@ -25,12 +25,12 @@ describe('validerEntreeHistorique — garde Zod stricte à l écriture', () => {
     expect(entree.statut).toBe('RECU');
   });
 
-  it('accepte les champs connus du writer Kanban (statutPrecedent, userId)', () => {
+  it('accepte les champs du writer de transition (statutPrecedent, userId)', () => {
     const entree = validerEntreeHistorique({
       date: '2026-12-01T10:00:00.000Z',
       statut: 'EN_ANALYSE',
       statutPrecedent: 'RECU',
-      commentaire: 'Changement via Kanban',
+      commentaire: 'Changement de statut',
       userId: 'u-1',
     });
     expect(entree.statutPrecedent).toBe('RECU');

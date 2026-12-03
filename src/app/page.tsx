@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
   LayoutDashboard, Inbox, Wrench, Calculator, Brain, MessageCircle,
-  FileText, Menu, X, Sparkles, Globe, Kanban, Upload, FileBarChart, Plus,
+  FileText, Menu, X, Sparkles, Globe, Upload, FileBarChart, Plus,
   Heart, Stethoscope, Building2, Zap, HeartPulse, Mail, Shield, Users,
   TrendingUp, Gauge,
 } from 'lucide-react';
@@ -27,7 +27,6 @@ import ComptabiliteView from '@/components/suivisante/comptabilite-view';
 import IaView from '@/components/suivisante/ia-view';
 import AssistantView from '@/components/suivisante/assistant-view';
 import DossiersView from '@/components/suivisante/dossiers-view';
-import KanbanView from '@/components/suivisante/kanban-view';
 import ImportView from '@/components/suivisante/import-view';
 import ReportingView from '@/components/suivisante/reporting-view';
 import PortailView from '@/components/suivisante/portail-view';
@@ -43,7 +42,7 @@ import ProfilView from '@/components/suivisante/profil-view';
 import KpiCollaborateursView from '@/components/suivisante/kpi-collaborateurs/kpi-collaborateurs-view';
 import MaPerformanceView from '@/components/suivisante/kpi-collaborateurs/ma-performance-view';
 
-type View = 'direction' | 'dossiers' | 'kanban' | 'technique' | 'comptabilite' | 'import' | 'reception' | 'reporting' | 'ia' | 'chat' | 'portail' | 'assures' | 'prestataires' | 'societes' | 'utilisateurs' | 'profil' | 'configuration' | 'sante' | 'journal' | 'kpi-collaborateurs' | 'ma-performance';
+type View = 'direction' | 'dossiers' | 'technique' | 'comptabilite' | 'import' | 'reception' | 'reporting' | 'ia' | 'chat' | 'portail' | 'assures' | 'prestataires' | 'societes' | 'utilisateurs' | 'profil' | 'configuration' | 'sante' | 'journal' | 'kpi-collaborateurs' | 'ma-performance';
 
 interface Kpis {
   direction: { totalRecus: number; totalTraites: number; totalPayes: number; totalRejetes: number; delaiMoyenGlobal: number; montantTotalReclame: number; montantTotalPaye: number; tauxRejet: number };
@@ -59,7 +58,8 @@ const allNavItems: { key: View; label: string; icon: typeof LayoutDashboard; bad
   { key: 'import', label: 'Accueil', icon: Inbox, section: 'TRAITEMENT', roles: ['ADMINISTRATEUR', 'ACCUEIL'] },
   { key: 'reception', label: 'Réception Courriels', icon: Mail, section: 'TRAITEMENT', roles: ['ADMINISTRATEUR', 'ACCUEIL'] },
   { key: 'dossiers', label: 'Table des Dossiers', icon: FileText, section: 'PILOTAGE', roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
-  { key: 'kanban', label: 'Vue Kanban', icon: Kanban, section: 'PILOTAGE', roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE'] },
+  // Vue Kanban SUPPRIMÉE (circuit cible) — la vue Liste + le détail dossier
+  // sont les seules voies de consultation et de changement de statut.
   { key: 'technique', label: 'Service Technique', icon: Wrench, section: 'TRAITEMENT', roles: ['ADMINISTRATEUR', 'TECHNIQUE'] },
   { key: 'comptabilite', label: 'Comptabilité', icon: Calculator, section: 'TRAITEMENT', roles: ['ADMINISTRATEUR', 'COMPTABILITE'] },
   { key: 'reporting', label: 'Reporting', icon: FileBarChart, section: 'FINANCE', roles: ['ADMINISTRATEUR', 'COMPTABILITE'] },
@@ -84,13 +84,12 @@ const allNavItems: { key: View; label: string; icon: typeof LayoutDashboard; bad
 ];
 
 /** Vues concernées par le filtre de période (la barre n'y est affichée que pour elles). */
-const VUES_AVEC_PERIODE: View[] = ['direction', 'dossiers', 'kanban', 'technique', 'comptabilite', 'reception', 'reporting', 'ia', 'journal', 'sante', 'kpi-collaborateurs', 'ma-performance'];
+const VUES_AVEC_PERIODE: View[] = ['direction', 'dossiers', 'technique', 'comptabilite', 'reception', 'reporting', 'ia', 'journal', 'sante', 'kpi-collaborateurs', 'ma-performance'];
 
 /** Date de référence du filtre de période, définie explicitement par module. */
 const DATE_REFERENCE_PAR_VUE: Partial<Record<View, string>> = {
   direction: 'Date de réception des dossiers',
   dossiers: 'Date de réception des dossiers',
-  kanban: 'Date de réception des dossiers',
   technique: 'Date de réception des dossiers',
   comptabilite: 'Date de réception des dossiers',
   ia: 'Date de réception des dossiers',
@@ -347,7 +346,6 @@ function ContenuSante() {
         <main className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
           {isViewAllowed && view === 'direction' && <DirectionView kpis={kpis} loading={loadingKpis} />}
           {isViewAllowed && view === 'dossiers' && <DossiersView />}
-          {isViewAllowed && view === 'kanban' && <div className="h-[calc(100vh-8rem)]"><KanbanView /></div>}
           {isViewAllowed && view === 'technique' && <TechniqueView kpis={kpis} loading={loadingKpis} />}
           {isViewAllowed && view === 'comptabilite' && <ComptabiliteView kpis={kpis} loading={loadingKpis} />}
           {isViewAllowed && view === 'import' && <ImportView />}
