@@ -9,6 +9,14 @@ import { verifierSessionUtilisateur } from '@/lib/session-revocation';
 // POST /api/profil/changer-mot-de-passe
 // Exige : ancienMotDePasse, nouveauMotDePasse
 // Vérifie l'ancien mdp, hache le nouveau, trace dans HistoriqueParametre
+//
+// BUG-005 — Révocation immédiate des sessions : le changement de mot de passe
+// incrémente Utilisateur.sessionVersion DANS LA MÊME TRANSACTION que la mise
+// à jour du hash. Toute session ouverte du compte (JWT émis avant l'opération,
+// y compris sur un autre appareil) porte une version périmée et est REFUSÉE à
+// la première requête protégée (src/lib/session-revocation.ts). La session
+// courante est révoquée elle aussi : la réponse porte sessionsRevoquees=true
+// et l'appelant se reconnecte (comportement standard après changement de mdp).
 export async function POST(request: NextRequest) {
   try {
     const token = await lireTokenSession(request);
@@ -48,14 +56,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ erreur: 'Ancien mot de passe incorrect' }, { status: 403 });
     }
 
-    // Hacher et mettre à jour
+    // Hacher et mettre à jour — révocation immédiate des sessions ouvertes :
+    // hash ET incrément de sessionVersion dans la MÊME transaction (atomicité :
+    // impossible d'avoir le mot de passe changé sans révocation, ni l'inverse).
     const nouveauHash = await hash(nouveauMotDePasse, 12);
-    await db.utilisateur.update({
-      where: { id: user.id },
-      data: { password: nouveauHash },
+    await db.$transaction(async (tx) => {
+      await tx.utilisateur.update({
+        where: { id: user.id },
+        data: { password: nouveauHash, sessionVersion: { increment: 1 } },
+      });
     });
 
-    // Tracer dans HistoriqueParametre
+    // Tracer dans HistoriqueParametre (fait tracé, jamais de secret)
     await db.historiqueParametre.create({
       data: {
         entite: 'Utilisateur',
@@ -64,12 +76,16 @@ export async function POST(request: NextRequest) {
         ancienneValeur: '******',
         nouvelleValeur: '******',
         modifiePar: user.id,
+        metadonnees: JSON.stringify({ sessionsRevoquees: true }),
       },
     }).catch(() => {
       // Ne pas bloquer si l'historique échoue
     });
 
-    return NextResponse.json({ message: 'Mot de passe modifié avec succès' });
+    return NextResponse.json({
+      message: 'Mot de passe modifié avec succès. Toutes les sessions ouvertes ont été révoquées — veuillez vous reconnecter.',
+      sessionsRevoquees: true,
+    });
   } catch (error) {
     console.error('[PROFIL] Erreur changement mdp:', error);
     return NextResponse.json({ erreur: 'Erreur serveur' }, { status: 500 });

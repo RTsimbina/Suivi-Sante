@@ -8,6 +8,7 @@
  * rafraîchissent automatiquement les données concernées.
  */
 import { useState, useEffect, useCallback } from 'react';
+import { signOut } from 'next-auth/react';
 import { toast } from 'sonner';
 import { motDePasseSchema } from '@/lib/validation';
 import type { HistoriqueEntry, ProfilData } from './types';
@@ -29,7 +30,7 @@ export function useProfil() {
   // Avatar
   const [avatarLoading, setAvatarLoading] = useState(false);
 
-  // ─── Fetch profil ────────────────────────────────────────────────────────
+  // ─── Fetch profil ────────────────────────────────────────────────────
 
   const fetchProfil = useCallback(async () => {
     try {
@@ -49,7 +50,7 @@ export function useProfil() {
     }
   }, []);
 
-  // ─── Fetch historique ────────────────────────────────────────────────────
+  // ─── Fetch historique ────────────────────────────────────────────────
 
   const fetchHistorique = useCallback(async () => {
     try {
@@ -71,7 +72,7 @@ export function useProfil() {
     fetchHistorique();
   }, [fetchProfil, fetchHistorique]);
 
-  // ─── Changement mot de passe ─────────────────────────────────────────────
+  // ─── Changement mot de passe ─────────────────────────────────────────
 
   async function handleChangeMdp(e: React.FormEvent) {
     e.preventDefault();
@@ -94,6 +95,15 @@ export function useProfil() {
       });
       const data = await res.json();
       if (!res.ok) { toast.error(data.erreur || 'Erreur'); return; }
+      // BUG-005 — Révocation immédiate : le changement de mot de passe a
+      // incrémenté la version de session du compte, le JWT courant est donc
+      // périmé. Reconnexion immédiate (comportement standard) plutôt que des
+      // 401 en cascade sur chaque appel suivant.
+      if (data.sessionsRevoquees) {
+        toast.success('Mot de passe modifié — toutes les sessions ont été révoquées, veuillez vous reconnecter.');
+        await signOut({ callbackUrl: '/login' });
+        return;
+      }
       toast.success('Mot de passe modifié avec succès');
       setAncienMdp(''); setNouveauMdp(''); setConfirmMdp('');
       fetchHistorique(); // rafraîchir l'historique
@@ -104,7 +114,7 @@ export function useProfil() {
     }
   }
 
-  // ─── Changement avatar ───────────────────────────────────────────────────
+  // ─── Changement avatar ───────────────────────────────────────────────
 
   async function handleChangeAvatar(key: string | null) {
     setAvatarLoading(true);
