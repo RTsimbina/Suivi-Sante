@@ -89,17 +89,6 @@ export const GESTIONNAIRES_DATA = [
 
 export const MOTIFS_REJET = ['Pièces manquantes', 'Montant non conforme', 'Hors contrat', 'Dossier incomplet', 'Soins non couverts'];
 
-export const COMMENTAIRES_DEMO = [
-  'Dossier vérifié, en attente de validation supérieure.',
-  'Pièce justificative reçue, traitement en cours.',
-  'Montant confirmé par le prestataire.',
-  'Rappel envoyé au service comptabilité.',
-  "Client a appelé pour connaître l'avancement.",
-  'Décompte corrigé après vérification.',
-  'Conforme au contrat, passage en paiement.',
-  'Attente retour du médecin conseil.',
-];
-
 export function randomInt(min: number, max: number) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }

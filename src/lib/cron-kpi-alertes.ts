@@ -10,11 +10,10 @@
  * KPI_ALERTES_EMAIL=off.
  */
 
-import cron, { type ScheduledTask } from 'node-cron';
+import cron from 'node-cron';
 import { envoyerDigestAlertesKpi } from '@/lib/kpi-alertes-email';
 import { smtpEstConfigureAsync } from '@/lib/email';
 
-let cronInstance: ScheduledTask | null = null;
 
 export async function demarrerCronAlertesKpi() {
   if (process.env.NODE_ENV === 'development' && process.env.CRON_ENABLED !== 'true') {
@@ -29,7 +28,7 @@ export async function demarrerCronAlertesKpi() {
   }
 
   // "0 4 * * *" = tous les jours à 04h00 UTC = 07h00 Madagascar (UTC+3)
-  cronInstance = cron.schedule('0 4 * * *', async () => {
+  cron.schedule('0 4 * * *', async () => {
     console.log(`[CRON] Début du digest des alertes KPI — ${new Date().toISOString()}`);
     try {
       const r = await envoyerDigestAlertesKpi();
@@ -40,11 +39,4 @@ export async function demarrerCronAlertesKpi() {
   });
 
   console.log('[CRON] Tâche quotidienne activée : alertes KPI chaque jour à 07h00 Madagascar');
-}
-
-// Purge code mort : pas d'arrêt explicite — le cron vit pour toute la durée
-// du process dev ; sur Vercel c'est Vercel Cron (cf. cron-email-mensuel.ts).
-export function arreterCronAlertesKpiPourTest() {
-  cronInstance?.stop();
-  cronInstance = null;
 }

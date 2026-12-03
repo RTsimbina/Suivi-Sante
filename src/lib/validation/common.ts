@@ -182,7 +182,6 @@ export const montantNonNegatif = z.coerce
   .finite("Le montant doit être un nombre valide")
   .min(0, "Le montant ne peut pas être négatif");
 
-export const montantPositifOptionnel = montantPositif.nullish();
 export const montantNonNegatifOptionnel = montantNonNegatif.nullish();
 
 /** Taux de couverture d'un barème : pourcentage entre 0 et 100. */

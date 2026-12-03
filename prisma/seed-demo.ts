@@ -40,6 +40,7 @@ import { resetRateLimit } from '../src/lib/rate-limit';
 import { loginEmailKey } from '../src/lib/login-policy';
 import { resoudreLiaisonContactEntreprise } from '../src/lib/liaison-externe';
 import { resoudreLiaisonPrestataireAvecControle } from '../src/lib/liaison-prestataire';
+import { verifierCibleNonProduction } from '../scripts/garde-base.mjs';
 
 const db = new PrismaClient();
 
@@ -533,21 +534,37 @@ function hashGraine(s: string): number {
 // ─── Programme principal ──────────────────────────────────────────────────────
 
 /** Endpoints Neon de PRODUCTION interdits au seed (SEED_DEMO_BLOCK_ENDPOINTS, séparés par des virgules ; vide par défaut — à renseigner si une vraie production existe). */
-function refuserSiProduction(): void {
+/**
+ * Garde BUG-010 — la cible du seed de démonstration est vérifiée AVANT tout
+ * accès base, y compris en appel direct hors workflow :
+ *   1. URI PostgreSQL valide obligatoire — si DATABASE_URL_DEMO est absent,
+ *      le seed refuse : il ne retombe JAMAIS sur une autre base ;
+ *   2. REFUS si la cible désigne la base de production (DATABASE_URL_PRODUCTION
+ *      fournie par le workflow en RÉFÉRENCE DE REFUS uniquement ; comparaison
+ *      hôte/base normalisée — suffixe Neon « -pooler » ignoré) ;
+ *   3. liste noire historique conservée : SEED_DEMO_BLOCK_ENDPOINTS (endpoints
+ *      Neon interdits, séparés par des virgules) reste honorée.
+ * L'acquittement SEED_DEMO=OUI reste exigé en plus (voir main()).
+ */
+function refuserCibleInterdite(): void {
+  verifierCibleNonProduction({
+    uri: process.env.DATABASE_URL,
+    uriProduction: process.env.DATABASE_URL_PRODUCTION,
+  });
   const bloques = (process.env.SEED_DEMO_BLOCK_ENDPOINTS ?? '')
     .split(',')
     .map((x) => x.trim())
     .filter(Boolean);
   const endpoint = (process.env.DATABASE_URL ?? '').match(/ep-[a-z0-9-]+/)?.[0]?.replace(/-pooler$/, '');
   if (endpoint && bloques.includes(endpoint)) {
-    console.error('❌ Base de PRODUCTION détectée — seed de démonstration refusé.');
+    console.error('❌ Base de PRODUCTION détectée (endpoint listé dans SEED_DEMO_BLOCK_ENDPOINTS) — seed refusé.');
     console.log('::error title=Base de production détectée::Le seed de démonstration ne doit jamais tourner sur la production.');
     process.exit(1);
   }
 }
 
 async function main(): Promise<void> {
-  refuserSiProduction();
+  refuserCibleInterdite();
   if (process.env.SEED_DEMO !== 'OUI') {
     console.error('❌ Sécurité : ce seed modifie les comptes de la base courante.');
     console.error('   Confirmez avec : SEED_DEMO=OUI npx tsx prisma/seed-demo.ts');

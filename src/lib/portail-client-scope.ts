@@ -37,21 +37,3 @@ export async function chargerAssure(id: string) {
   });
 }
 
-/** Périmètre résolu pour un token de portail (répète la logique de la route). */
-export interface PerimetrePortail {
-  role: string;
-  userId: string;
-  emailToken: string;
-  assureId?: string;
-  societeId?: string;
-}
-
-export function perimetreDepuisToken(token: Record<string, unknown>): PerimetrePortail {
-  return {
-    role: token.role as string,
-    userId: token.id as string,
-    emailToken: ((token.email as string | undefined) ?? '').trim(),
-    assureId: token.assureId as string | undefined,
-    societeId: token.societeId as string | undefined,
-  };
-}
