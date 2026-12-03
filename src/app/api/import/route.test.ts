@@ -123,27 +123,44 @@ beforeEach(() => {
 
 // ─── Mise à jour (ISA) ───────────────────────────────────────────────────────
 
-describe('BIZ-7 — import ISA : mise à jour de dossier existant', () => {
+describe('Circuit cible — import ISA : mise à jour de dossier existant (données de référence)', () => {
   const ligne = { NumeroDossier: 'DOS-2026-0001', Beneficiaire: 'Rakoto', Societe: 'SANLAM MADAGASCAR', DateReception: '2026-05-10' };
 
-  it('dépassement de plafond sur montantValide → ligne ERREUR, AUCUNE écriture', async () => {
+  it('montant ISA (colonne MontantValide en compatibilité) → écrit montantISA, AUCUN statut, sans contrôle plafond (données de référence)', async () => {
     responder();
-    excelMocks.readExcelRows.mockResolvedValue({ rows: [{ ...ligne, MontantValide: '150000' }] });
+    excelMocks.readExcelRows.mockResolvedValue({ rows: [{ ...ligne, MontantValide: '80000' }] });
     dbMocks.dossierFindUnique.mockResolvedValue(DOSSIER_EXISTANT);
-    plafondMocks.verifierPlafondAnnuel.mockResolvedValue({
-      autorise: false, raison: 'PLAFOND_ACTE_ATTEINT', message: 'Plafond CONSULTATION déjà atteint.', alertes: [],
-    });
 
     const res = await POST(requeteImport());
-    expect(res.status).toBe(200);
-
     const body = await res.json();
-    expect(body.nbErreurs).toBe(1);
-    expect(body.anomalies.some((a: { message: string }) => a.message.includes('PLAFOND'))).toBe(true);
-    expect(dbMocks.dossierUpdate).not.toHaveBeenCalled();
+
+    expect(body.nbSucces).toBe(1);
+    expect(dbMocks.dossierUpdate).toHaveBeenCalledTimes(1);
+    const data = dbMocks.dossierUpdate.mock.calls[0][0].data;
+    // Le montant du fichier ISA alimente le RAPPROCHEMENT (montantISA) —
+    // le montant VALIDÉ reste posé par la décision médicale.
+    expect(data.montantISA).toBe(80000);
+    expect(data.montantValide).toBeUndefined();
+    // Aucun statut ne provient de l'import (circuit cible §7).
+    expect(data.statut).toBeUndefined();
   });
 
-  it('montantPaye (SAGE) est lui aussi soumis au contrôle de plafond', async () => {
+  it('colonne StatutTechnique du fichier → ignorée avec avertissement explicite', async () => {
+    responder();
+    excelMocks.readExcelRows.mockResolvedValue({ rows: [{ ...ligne, MontantValide: '80000', StatutTechnique: 'PAYE' }] });
+    dbMocks.dossierFindUnique.mockResolvedValue(DOSSIER_EXISTANT);
+
+    const res = await POST(requeteImport());
+    const body = await res.json();
+
+    expect(body.nbSucces).toBe(1);
+    expect(dbMocks.dossierUpdate).toHaveBeenCalledTimes(1);
+    const data = dbMocks.dossierUpdate.mock.calls[0][0].data;
+    expect(data.statut).toBeUndefined();
+    expect(body.anomalies.some((a: { message: string }) => a.message.includes('ignorée'))).toBe(true);
+  });
+
+  it('montantPaye (SAGE) reste soumis au contrôle de plafond (preuve de paiement)', async () => {
     responder('SAGE');
     excelMocks.readExcelRows.mockResolvedValue({ rows: [{ ...ligne, MontantPaye: '400000', DatePaiement: '2026-09-01' }] });
     dbMocks.dossierFindUnique.mockResolvedValue(DOSSIER_EXISTANT);
@@ -162,34 +179,21 @@ describe('BIZ-7 — import ISA : mise à jour de dossier existant', () => {
     );
   });
 
-  it('transition non autorisée (EN_ANALYSE → PAYE) → statut retiré, montant écrit quand même', async () => {
-    responder();
-    excelMocks.readExcelRows.mockResolvedValue({ rows: [{ ...ligne, MontantValide: '80000', StatutTechnique: 'PAYE' }] });
+  it('import SAGE : montantCompta alimenté + AUCUN statut (le rapprochement conditionne EN_PAIEMENT)', async () => {
+    responder('SAGE');
+    excelMocks.readExcelRows.mockResolvedValue({ rows: [{ ...ligne, MontantPaye: '50000', DatePaiement: '2026-09-01', StatutPaiement: 'PAYE' }] });
     dbMocks.dossierFindUnique.mockResolvedValue(DOSSIER_EXISTANT);
 
     const res = await POST(requeteImport());
     const body = await res.json();
 
     expect(body.nbSucces).toBe(1);
-    expect(dbMocks.dossierUpdate).toHaveBeenCalledTimes(1);
     const data = dbMocks.dossierUpdate.mock.calls[0][0].data;
+    expect(data.montantPaye).toBe(50000);
+    expect(data.montantCompta).toBe(50000);
     expect(data.statut).toBeUndefined();
-    expect(data.montantValide).toBe(80000);
-    expect(body.anomalies.some((a: { message: string }) => a.message.includes('non autorisée'))).toBe(true);
-  });
-
-  it('transition autorisée (EN_ANALYSE → VALIDE) et plafond OK → écriture complète', async () => {
-    responder();
-    excelMocks.readExcelRows.mockResolvedValue({ rows: [{ ...ligne, MontantValide: '80000', StatutTechnique: 'VALIDE' }] });
-    dbMocks.dossierFindUnique.mockResolvedValue(DOSSIER_EXISTANT);
-
-    const res = await POST(requeteImport());
-    const body = await res.json();
-
-    expect(body.nbSucces).toBe(1);
-    const data = dbMocks.dossierUpdate.mock.calls[0][0].data;
-    expect(data.statut).toBe('VALIDE');
-    expect(data.montantValide).toBe(80000);
+    // Avertissement : colonne statut ignorée (aucun statut ne provient d'un import).
+    expect(body.anomalies.some((a: { message: string }) => a.message.includes('ignorée'))).toBe(true);
   });
 
   it('dossier sans assureId → pas de contrôle de plafond possible, écriture autorisée', async () => {

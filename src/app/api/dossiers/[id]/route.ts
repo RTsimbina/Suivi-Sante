@@ -544,6 +544,16 @@ export async function PATCH(
           : 'Changement de statut',
         ...(userId ? { userId } : {}),
       }));
+    } else if (commentaireStatut.length > 0) {
+      // Circuit cible : une PRIORITÉ seule ou une EXCLUSION PARTIELLE (sans
+      // transition) est aussi un événement tracé du dossier — l'historique
+      // conserve l'auteur, la date et le détail (montants, motif).
+      newHistorique.push(validerEntreeHistorique({
+        date: new Date().toISOString(),
+        statut: existing.statut,
+        commentaire: commentaireStatut.join(' ; '),
+        ...(userId ? { userId } : {}),
+      }));
     }
 
     if (assignComments.length > 0) {

@@ -98,8 +98,8 @@ beforeEach(() => {
   dbMocks.dossierFindMany.mockResolvedValue([DOSSIER]);
 });
 
-describe('BUG-003 — import-suivi : matrice de transitions (BIZ-7)', () => {
-  it('REJETE → PAYE impossible (dossier terminal) : statut conservé, avertissement précis', async () => {
+describe('Circuit cible — import-suivi : AUCUN statut ne provient de l\u2019import', () => {
+  it('REJETE (terminal) : statut conservé, colonne Statut ignorée avec avertissement, paiements importés', async () => {
     dbMocks.dossierFindMany.mockResolvedValue([{ ...DOSSIER, statut: 'REJETE' }]);
 
     const res = await POST(fichierSuivi([
@@ -111,23 +111,25 @@ describe('BUG-003 — import-suivi : matrice de transitions (BIZ-7)', () => {
     const data = dbMocks.dossierUpdate.mock.calls[0][0].data;
     expect(data.statut).toBeUndefined();
     expect(data.montantPaye).toBe(20000);
+    expect(data.montantCompta).toBe(20000);
     const warn = corps.anomalies.find((a) => a.champ === 'Statut');
-    expect(warn?.message).toContain('"REJETE" → "PAYE"');
-    expect(warn?.message).toContain('non autorisée');
+    expect(warn?.message).toContain('ignorée');
+    expect(warn?.message).toContain('REJETE');
   });
 
-  it('EN_COMPTABILITE → EN_PAIEMENT légale : appliquée', async () => {
+  it('EN_COMPTABILITE : colonne Statut EN_PAIEMENT ignorée — le rapprochement seul ouvre EN_PAIEMENT', async () => {
     const res = await POST(fichierSuivi([
       { NumeroDossier: 'SAN-2026-010', Statut: 'EN_PAIEMENT' },
     ]));
-    const corps = await res.json();
+    const corps = (await res.json()) as { nbSucces: number; anomalies: { champ: string; message: string }[] };
 
     expect(corps.nbSucces).toBe(1);
     const data = dbMocks.dossierUpdate.mock.calls[0][0].data;
-    expect(data.statut).toBe('EN_PAIEMENT');
+    expect(data.statut).toBeUndefined();
+    expect(corps.anomalies.some((a) => a.champ === 'Statut')).toBe(true);
   });
 
-  it('EN_PAIEMENT → VALIDE (retour en arrière) : refusé par la matrice', async () => {
+  it('EN_PAIEMENT → VALIDE (retour en arrière) : colonne ignorée avec avertissement', async () => {
     dbMocks.dossierFindMany.mockResolvedValue([{ ...DOSSIER, statut: 'EN_PAIEMENT' }]);
 
     const res = await POST(fichierSuivi([
@@ -140,15 +142,18 @@ describe('BUG-003 — import-suivi : matrice de transitions (BIZ-7)', () => {
     expect(corps.anomalies.some((a) => a.champ === 'Statut')).toBe(true);
   });
 
-  it('statut identique à l existant : pas d avertissement, pas d écrasement', async () => {
-    const res = await POST(fichierSuivi([
-      { NumeroDossier: 'SAN-2026-010', Statut: 'EN_COMPTABILITE' },
-    ]));
-    const corps = (await res.json()) as { anomalies: { champ: string }[] };
+  it('VALIDE : seule transition posée = VALIDE → EN_COMPTABILITE (prise en charge comptable)', async () => {
+    dbMocks.dossierFindMany.mockResolvedValue([{ ...DOSSIER, statut: 'VALIDE' }]);
 
-    expect(corps.anomalies.some((a) => a.champ === 'Statut')).toBe(false);
+    const res = await POST(fichierSuivi([
+      { NumeroDossier: 'SAN-2026-010', MontantPaye: 30000 },
+    ]));
+    const corps = await res.json();
+
+    expect(corps.nbSucces).toBe(1);
     const data = dbMocks.dossierUpdate.mock.calls[0][0].data;
-    expect(data.statut).toBeUndefined();
+    expect(data.statut).toBe('EN_COMPTABILITE');
+    expect(data.montantCompta).toBe(30000);
   });
 });
 

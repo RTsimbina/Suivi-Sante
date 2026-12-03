@@ -1,7 +1,12 @@
 /**
- * BIZ-1 — Transition EN_ANALYSE → VALIDE : le montant EFFECTIVEMENT consommé
- * est max(montantReclame, montantValide) et la vérification est faite dans
- * la transaction sérialisée (verrou FOR UPDATE sur le barème).
+ * BIZ-1 — Montant validé sur un dossier EN CONSOMMATION : la contribution est
+ * max(montantReclame, montantValide) (ou le montant restant éligible après
+ * exclusion partielle) et la vérification est faite dans la transaction
+ * sérialisée (verrou FOR UPDATE sur le barème).
+ *
+ * Circuit cible : la décision médicale (EN_ANALYSE → VALIDE) est du médecin
+ * conseil (SANTE) ; le montant validé est ajusté par la COMPTABILITÉ —
+ * TECHNIQUE ne fait ni l'un ni l'autre (garde D.3, testé ici).
  *
  * Ancien comportement : la branche transactionnelle ne comparait que la
  * consommation EXISTANTE au plafond — un montant validé de 150 000 Ar
@@ -78,10 +83,13 @@ function dossierExistant() {
   };
 }
 
-function requetePatch(body: unknown): NextRequest {
+function requetePatch(body: unknown, role = 'SANTE'): NextRequest {
   const r = new Request('http://localhost/api/dossiers/d-1', {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', 'x-user-role': 'TECHNIQUE', 'x-user-id': 'u-1' },
+    // Circuit cible : la décision médicale (EN_ANALYSE → VALIDE) appartient
+    // au médecin conseil (rôle SANTE) ; le MONTANT VALIDÉ est ajusté par la
+    // COMPTABILITÉ ; TECHNIQUE ne fait ni l'un ni l'autre (403).
+    headers: { 'Content-Type': 'application/json', 'x-user-role': role, 'x-user-id': 'u-1' },
     body: JSON.stringify(body),
   });
   Object.defineProperty(r, 'nextUrl', { value: new URL('http://localhost/api/dossiers/d-1') });
@@ -115,9 +123,9 @@ beforeEach(() => {
   txMocks.dossierUpdate.mockResolvedValue({ id: 'd-1', statut: 'VALIDE' });
 });
 
-describe('BIZ-1 — PATCH : transition sérialisée vers VALIDE', () => {
+describe('BIZ-1 — PATCH : montant validé sérialisé (COMPTABILITE, dossier en consommation)', () => {
   it('montant validé 150 000 sur plafond 100 000 → 422 PLAFOND_ATTEINT_TRANSACTION', async () => {
-    const res = await PATCH(requetePatch({ statut: 'VALIDE', montantValide: 150000 }), CONTEXTE);
+    const res = await PATCH(requetePatch({ montantValide: 150000 }, 'COMPTABILITE'), CONTEXTE);
 
     expect(res.status).toBe(422);
     const body = await res.json();
@@ -134,7 +142,7 @@ describe('BIZ-1 — PATCH : transition sérialisée vers VALIDE', () => {
       montantReclame: new Prisma.Decimal(80000),
     });
 
-    const res = await PATCH(requetePatch({ statut: 'VALIDE', montantValide: 80000 }), CONTEXTE);
+    const res = await PATCH(requetePatch({ montantValide: 80000 }, 'COMPTABILITE'), CONTEXTE);
 
     expect(res.status).toBe(200);
     expect(txMocks.dossierUpdate).toHaveBeenCalledTimes(1);
@@ -154,6 +162,22 @@ describe('BIZ-1 — PATCH : transition sérialisée vers VALIDE', () => {
     const res = await PATCH(requetePatch({ statut: 'VALIDE' }), CONTEXTE);
 
     expect(res.status).toBe(422);
+    expect(txMocks.dossierUpdate).not.toHaveBeenCalled();
+  });
+
+  it('CIRCUIT CIBLE : TECHNIQUE ne peut ni valider ni modifier montantValide (403)', async () => {
+    const r = new Request('http://localhost/api/dossiers/d-1', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-user-role': 'TECHNIQUE', 'x-user-id': 'u-1' },
+      body: JSON.stringify({ statut: 'VALIDE', montantValide: 50000 }),
+    });
+    Object.defineProperty(r, 'nextUrl', { value: new URL('http://localhost/api/dossiers/d-1') });
+
+    const res = await PATCH(r as unknown as NextRequest, CONTEXTE);
+
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.erreur).toContain('TECHNIQUE');
     expect(txMocks.dossierUpdate).not.toHaveBeenCalled();
   });
 });

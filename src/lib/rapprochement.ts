@@ -177,7 +177,7 @@ export async function executerRapprochement(opts: {
     const resultat = await db.$transaction(async (tx) => {
       // Verrou advisory de transaction par dossier : les exécutions
       // simultanées se sérialisent sur ce dossier précis.
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${dossier.id}))`;
+      await tx.$queryRaw`SELECT 1 AS verrou FROM pg_advisory_xact_lock(hashtext(${dossier.id})) AS t`;
 
       // Relecture SOUS VERROU : l'état peut avoir changé depuis la sélection.
       const frais = await tx.dossier.findUnique({
@@ -227,8 +227,12 @@ export async function executerRapprochement(opts: {
       // mise à jour, jamais de doublon) ; les lignes CONFIRME ne sont jamais
       // réécrites (historique des rapprochements préservé). L'atomicité est
       // garantie par le verrou advisory ci-dessus.
+      // Dernière ligne TOUTE STATUTS confondus : si un rapprochement CONFIRMÉ
+      // existe déjà (immuable), on n'en crée PAS de nouvelle — l'anomalie
+      // DEJA_TRAITE est portée par la classification et le doublon concurrent
+      // (exécution simultanée, verrou sérialisé) ne crée jamais de 2e ligne.
       const ligneExistante = await tx.rapprochementLigne.findFirst({
-        where: { dossierId: frais.id, statutRapprochement: RAPPROCHEMENT_STATUTS.PROPOSE },
+        where: { dossierId: frais.id },
         orderBy: { date: 'desc' },
       });
 
@@ -246,11 +250,13 @@ export async function executerRapprochement(opts: {
         date: new Date(),
       };
 
-      const ligneFinale = ligneExistante
-        ? await tx.rapprochementLigne.update({ where: { id: ligneExistante.id }, data: donneesLigne })
-        : await tx.rapprochementLigne.create({
-            data: { ...donneesLigne, dossierId: frais.id },
-          });
+      const ligneFinale = ligneExistante?.statutRapprochement === RAPPROCHEMENT_STATUTS.CONFIRME
+        ? ligneExistante // immuable — réutilisée pour la trace, jamais réécrite
+        : ligneExistante
+          ? await tx.rapprochementLigne.update({ where: { id: ligneExistante.id }, data: donneesLigne })
+          : await tx.rapprochementLigne.create({
+              data: { ...donneesLigne, dossierId: frais.id },
+            });
 
       // ─── Transition EN_PAIEMENT — uniquement si conforme ──────────────────
       let statutApres: string | null = null;
@@ -386,7 +392,7 @@ export async function confirmerRapprochement(opts: {
 
   try {
     await db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${ligne.dossierId}))`;
+      await tx.$queryRaw`SELECT 1 AS verrou FROM pg_advisory_xact_lock(hashtext(${ligne.dossierId})) AS t`;
       // Re-lecture sous verrou : la ligne peut avoir changé (exécution concurrente).
       const actuelle = await tx.rapprochementLigne.findUnique({ where: { id: opts.ligneId } });
       if (!actuelle || actuelle.statutRapprochement !== RAPPROCHEMENT_STATUTS.PROPOSE) {

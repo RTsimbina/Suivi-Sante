@@ -92,12 +92,22 @@ describe('Statuts — Dossier', () => {
     expect(roleAutoriseTransitionDossier('RECU', 'EN_ANALYSE', undefined)).toBe(true);
   });
 
-  it('rejet initial (RECU → REJETE) réservé à ADMINISTRATEUR et ACCUEIL (registre 9.4)', () => {
+  it('rejet initial (RECU → REJETE) réservé à ADMINISTRATEUR et ACCUEIL ; décision médicale (EN_ANALYSE) au médecin conseil SANTE', () => {
     expect(roleAutoriseTransitionDossier('RECU', 'REJETE', 'ADMINISTRATEUR')).toBe(true);
     expect(roleAutoriseTransitionDossier('RECU', 'REJETE', 'ACCUEIL')).toBe(true);
-    // Le service technique rejette depuis EN_ANALYSE, jamais un dossier jamais traité
+    // Circuit cible : un dossier jamais traité est rejeté par l'ACCUEIL
+    // (rejet administratif) ; l'EXCLUSION médicale est la décision du médecin
+    // conseil (SANTE) depuis EN_ANALYSE — plus le service TECHNIQUE.
     expect(roleAutoriseTransitionDossier('RECU', 'REJETE', 'TECHNIQUE')).toBe(false);
-    expect(roleAutoriseTransitionDossier('EN_ANALYSE', 'REJETE', 'TECHNIQUE')).toBe(true);
+    expect(roleAutoriseTransitionDossier('EN_ANALYSE', 'REJETE', 'SANTE')).toBe(true);
+    expect(roleAutoriseTransitionDossier('EN_ANALYSE', 'VALIDE', 'SANTE')).toBe(true);
+    expect(roleAutoriseTransitionDossier('EN_ANALYSE', 'REJETE', 'TECHNIQUE')).toBe(false);
+    expect(roleAutoriseTransitionDossier('EN_ANALYSE', 'REJETE', 'COMPTABILITE')).toBe(false);
+    // La comptabilité ne rejette pas : plus de transitions → REJETE depuis
+    // VALIDE / EN_COMPTABILITE / EN_PAIEMENT (matrice).
+    expect(transitionDossierAutorisee('VALIDE', 'REJETE')).toBe(false);
+    expect(transitionDossierAutorisee('EN_COMPTABILITE', 'REJETE')).toBe(false);
+    expect(transitionDossierAutorisee('EN_PAIEMENT', 'REJETE')).toBe(false);
   });
 
   it('libellés et badges avec fallback sûr pour valeur inconnue', () => {

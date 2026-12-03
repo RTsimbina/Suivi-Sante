@@ -149,7 +149,9 @@ describe('Permissions serveur par rôle de démonstration', () => {
     expect(perm('/api/controle-medical/x', 'POST', r)).toBe(true);
     expect(perm('/api/sante/verifier-assure', 'GET', r)).toBe(true);
     expect(perm('/api/sante/simuler-acte', 'POST', r)).toBe(true);
-    expect(perm('/api/dic', 'POST', r)).toBe(false); // décision médicale réservée
+    // Circuit cible : le médecin conseil (SANTE) CRÉE les DIC et répond aux
+    // DIC adressées au service médical / directeur médical.
+    expect(perm('/api/dic', 'POST', r)).toBe(true);
     expect(perm('/api/kpi/ma-performance', 'GET', r)).toBe(true);
     expect(perm('/api/kpis', 'GET', r)).toBe(false); // indicateurs financiers
     expect(perm('/api/reporting', 'GET', r)).toBe(false);

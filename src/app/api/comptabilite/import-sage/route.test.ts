@@ -1,17 +1,16 @@
 /**
- * Tests BUG-003 — POST /api/comptabilite/import-sage : intégrité de l'import.
+ * Tests — POST /api/comptabilite/import-sage : intégrité de l'import.
  *
- * Anciens défauts (corrigés et verrouillés ici) :
- *   1. le statut auto (montant+date → PAYE, sinon EN_PAIEMENT) était posé
- *      DIRECTEMENT — un fichier SAGE faisait sauter un dossier RECU ou REJETE
- *      à PAYE en contournant la matrice DOSSIER_TRANSITIONS ;
- *   2. montantPaye était écrit sans AUCUN contrôle de plafond annuel ;
- *   3. les écritures étaient indépendantes (dossier.update par ligne, puis
- *      ImportHistorique/ImportDossier) — un échec au milieu laissait un
- *      fichier partiellement importé.
- *
- * Correctif vérifié ici : matrice de transitions (BIZ-7) + plafond bloquant
- * par ligne + écriture ATOMIQUE dans une seule transaction Prisma.
+ * Circuit cible §1/§7 (verrouillé ici) :
+ *   1. AUCUN statut ne provient de l'import : l'ancien auto-statut
+ *      (montant+date → PAYE, sinon EN_PAIEMENT) est supprimé — un fichier ne
+ *      fait JAMAIS passer un dossier dans le circuit de paiement. La seule
+ *      transition posée est VALIDE → EN_COMPTABILITE (prise en charge
+ *      comptable) ; une colonne Statut du fichier est ignorée avec
+ *      avertissement ;
+ *   2. le fichier alimente montantCompta (rapprochement ISA × Comptabilité) ;
+ *   3. plafond bloquant par ligne (montantPaye) ;
+ *   4. écriture ATOMIQUE dans une seule transaction Prisma.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -106,8 +105,8 @@ beforeEach(() => {
   dbMocks.dossierFindMany.mockResolvedValue([DOSSIER_RECU]);
 });
 
-describe('BUG-003 — import-sage : matrice de transitions (BIZ-7)', () => {
-  it('statut auto PAYE depuis RECU → transition ILLÉGALE : statut conservé, avertissement précis, paiements importés', async () => {
+describe('Circuit cible — import-sage : AUCUN statut ne provient de l\u2019import', () => {
+  it('RECU : paiements importés, statut CONSERVÉ (aucun auto-statut PAYE), montantCompta alimenté', async () => {
     const res = await POST(fichierSage([
       { NumeroDossier: 'SAN-2026-001', MontantPaye: 50000, DatePaiement: '15/03/2026' },
     ]));
@@ -122,16 +121,35 @@ describe('BUG-003 — import-sage : matrice de transitions (BIZ-7)', () => {
     const data = dbMocks.dossierUpdate.mock.calls[0][0].data;
     // Paiement importé…
     expect(data.montantPaye).toBe(50000);
-    // …mais le statut NE peut PAS sauter RECU → PAYE :
+    // …donnée COMPTABILITÉ du rapprochement…
+    expect(data.montantCompta).toBe(50000);
+    // …mais AUCUN statut : seul le rapprochement CONFIRMÉ ouvre EN_PAIEMENT.
     expect(data.statut).toBeUndefined();
-    const statutWarn = corps.anomalies.find((a) => a.champ === 'Statut');
-    expect(statutWarn).toBeDefined();
-    expect(statutWarn?.message).toContain('"RECU" → "PAYE"');
-    expect(statutWarn?.message).toContain('non autorisée');
+    // Aucun avertissement statut (aucune colonne Statut fournie).
+    expect(corps.anomalies.some((a) => a.champ === 'Statut' || a.champ === 'StatutPaiement')).toBe(false);
   });
 
-  it('transition légale EN_PAIEMENT → PAYE : appliquée', async () => {
+  it('colonne Statut du fichier (PAYE) → ignorée avec avertissement explicite, statut conservé', async () => {
     dbMocks.dossierFindMany.mockResolvedValue([{ ...DOSSIER_RECU, statut: 'EN_PAIEMENT' }]);
+
+    const res = await POST(fichierSage([
+      { NumeroDossier: 'SAN-2026-001', MontantPaye: 50000, DatePaiement: '15/03/2026', StatutPaiement: 'PAYE' },
+    ]));
+    const corps = await res.json();
+
+    expect(corps.nbSucces).toBe(1);
+    const data = dbMocks.dossierUpdate.mock.calls[0][0].data;
+    // AUCUN statut ne provient de l'import — EN_PAIEMENT → PAYE exige une
+    // confirmation comptable explicite (PATCH avec preuve), pas un fichier.
+    expect(data.statut).toBeUndefined();
+    const statutWarn = corps.anomalies.find((a) => a.champ === 'StatutPaiement');
+    expect(statutWarn).toBeDefined();
+    expect(statutWarn?.message).toContain('ignorée');
+    expect(statutWarn?.message).toContain('EN_PAIEMENT');
+  });
+
+  it('VALIDE → EN_COMPTABILITE : prise en charge comptable (seule transition posée)', async () => {
+    dbMocks.dossierFindMany.mockResolvedValue([{ ...DOSSIER_RECU, statut: 'VALIDE' }]);
 
     const res = await POST(fichierSage([
       { NumeroDossier: 'SAN-2026-001', MontantPaye: 50000, DatePaiement: '15/03/2026' },
@@ -140,10 +158,13 @@ describe('BUG-003 — import-sage : matrice de transitions (BIZ-7)', () => {
 
     expect(corps.nbSucces).toBe(1);
     const data = dbMocks.dossierUpdate.mock.calls[0][0].data;
-    expect(data.statut).toBe('PAYE');
+    // Le dossier validé dont les données comptables arrivent est « pris en
+    // charge dans le processus comptable » — jamais EN_PAIEMENT ici.
+    expect(data.statut).toBe('EN_COMPTABILITE');
+    expect(data.montantCompta).toBe(50000);
   });
 
-  it('dossier REJETE : AUCUN statut possible (matrice vide), paiements importés avec avertissement', async () => {
+  it('dossier REJETE : statut conservé (terminal), paiements importés sans avertissement', async () => {
     dbMocks.dossierFindMany.mockResolvedValue([{ ...DOSSIER_RECU, statut: 'REJETE' }]);
 
     const res = await POST(fichierSage([
@@ -153,7 +174,10 @@ describe('BUG-003 — import-sage : matrice de transitions (BIZ-7)', () => {
 
     const data = dbMocks.dossierUpdate.mock.calls[0][0].data;
     expect(data.statut).toBeUndefined(); // REJETE est terminal
-    expect(corps.anomalies.some((a) => a.champ === 'Statut')).toBe(true);
+    expect(data.montantPaye).toBe(50000);
+    // Aucun avertissement statut (aucune colonne fournie — données importées
+    // pour traçabilité, statut intact).
+    expect(corps.anomalies.some((a) => a.champ === 'Statut' || a.champ === 'StatutPaiement')).toBe(false);
   });
 });
 
