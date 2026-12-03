@@ -1,6 +1,6 @@
 # ─── Comptes de démonstration (seed idempotent, non destructif) ──────────────
 #
-# Exécute prisma/seed-demo.ts sur la base cible (DATABASE_URL) :
+# Exécute prisma/seed-demo.ts sur la base de DÉMONSTRATION déclarée :
 #   • crée/complète les 31 comptes du catalogue src/lib/comptes-demo.ts
 #     (upserts par e-mail — aucune suppression, aucun compte hors catalogue
 #     touché) ;
@@ -8,23 +8,30 @@
 #     gestionnaires, objectifs de délais, liaisons portails) ;
 #   • IDEMPOTENT : ré-exécutable sans doublon ni effet de bord.
 #
-# Base cible : secret DATABASE_URL_DEMO si défini, sinon DATABASE_URL — dans les deux cas
-# l'opérateur doit cocher « base_demo_confirmee » (base de DÉMONSTRATION). Voir docs/comptes-demonstration.md.
+# BUG-010 — base cible : le secret DATABASE_URL_DEMO est OBLIGATOIRE.
+#   S'il est absent le workflow s'arrête : il ne retombe JAMAIS sur
+#   DATABASE_URL (production). Le secret DATABASE_URL n'est transmis qu'en
+#   RÉFÉRENCE DE REFUS : si la cible désigne la même base (hôte/base,
+#   suffixe Neon « -pooler » normalisé), le script refuse — rien n'est
+#   modifié. La protection vit AUSSI dans prisma/seed-demo.ts (verifier
+#   cible non production + SEED_DEMO=OUI) : un appel direct hors workflow
+#   est soumis aux mêmes règles. Voir docs/comptes-demonstration.md.
 #
 # Option REINIT_MDP_DEMO (input reinitialiser_mots_de_passe, défaut : true) :
 #   réinitialise les mots de passe des comptes du catalogue avec les valeurs
 #   canoniques (interne SuiviSante@2026, externe Contact@2026) SAUF les
 #   comptes marqués motDePasseVerrouille (admin@suivisante.mg — mot de passe
-#   réel conservé). Sans l'option, le mot de passe n'est posé qu'À LA
-#   CRÉATION ; un compte existant garde son mot de passe actuel.
+#   réel conservé : les comptes à privilèges ne reçoivent JAMAIS le mot de
+#   passe public par défaut). Sans l'option, le mot de passe n'est posé
+#   qu'À LA CRÉATION ; un compte existant garde son mot de passe actuel.
 #
-# PRÉREQUIS : la base est migrée (workflow « Migration base de données »
-# au vert) — le seed écrit notamment dans EtapeTraitement.
+# PRÉREQUIS : la base de démonstration est migrée (workflow « Migration base
+# de données » au vert sur cette base) — le seed écrit dans EtapeTraitement.
 #
-# Sécurité : identique au seed local — garde SEED_DEMO=OUI obligatoire
-# (acquittement explicite), URI masquée, jamais affichée.
+# Sécurité : garde SEED_DEMO=OUI obligatoire (acquittement explicite),
+# URI masquée, jamais affichée.
 #
-# Secret requis : DATABASE_URL (postgresql://… — masqué dans les logs).
+# Secret requis : DATABASE_URL_DEMO (postgresql://… — masqué dans les logs).
 # Lancer : GitHub → Actions → « Comptes de démonstration » → Run workflow.
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -44,7 +51,7 @@ on:
         required: false
         default: true
       base_demo_confirmee:
-        description: "Je confirme que la base ciblée (DATABASE_URL_DEMO, sinon DATABASE_URL) est une base de DÉMONSTRATION"
+        description: "Je confirme que DATABASE_URL_DEMO pointe bien sur une base de DÉMONSTRATION"
         type: boolean
         required: true
         default: false
@@ -86,26 +93,26 @@ jobs:
             exit 1
           fi
 
-      - name: Garde — confirmation base de démonstration
+      - name: Garde — base de démonstration déclarée (BUG-010)
         env:
           CONFIRMEE: ${{ inputs.base_demo_confirmee }}
-          URL_CIBLE: ${{ secrets.DATABASE_URL_DEMO || secrets.DATABASE_URL }}
+          URL_DEMO: ${{ secrets.DATABASE_URL_DEMO }}
         run: |
+          if [ -z "$URL_DEMO" ]; then
+            echo "::error title=Base de démonstration non déclarée::Secret DATABASE_URL_DEMO absent. Ce workflow ne retombe JAMAIS sur DATABASE_URL (production) : déclarez une base de démonstration (secret DATABASE_URL_DEMO) puis relancez. Rien n'est modifié."
+            exit 1
+          fi
           if [ "$CONFIRMEE" != "true" ]; then
             echo "::error title=Confirmation manquante::Cochez « base_demo_confirmee » : le seed ne tourne que sur une base de DÉMONSTRATION (il réinitialise des mots de passe)."
             exit 1
           fi
-          if [ -z "$URL_CIBLE" ]; then
-            echo "::error title=Secret manquant::Ni DATABASE_URL_DEMO ni DATABASE_URL n'est défini."
-            exit 1
-          fi
-          echo "Garde : base de démonstration confirmée par l'opérateur."
+          echo "Garde workflow : cible = secret DATABASE_URL_DEMO uniquement (aucun repli sur DATABASE_URL)."
 
-      - name: Réveil de la base Neon (compute en veille)
+      - name: Réveil de la base de démonstration Neon (compute en veille)
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL_DEMO || secrets.DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL_DEMO }}
         run: |
-          # Retrait de channel_binding (valeur invalide « exiger » héritée de Vercel → rejeté par libpq)
+          # Retrait de channel_binding (valeur invalide « exiger » héritée de Vercel → rejetée par libpq)
           DATABASE_URL=$(printf '%s' "$DATABASE_URL" | sed -E -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g' -e 's/([?&])sslmode=[^&]*/\1sslmode=require/')
           echo "::add-mask::${DATABASE_URL}"
           # Neon suspend le compute après quelques minutes d'inactivité ; le premier
@@ -128,12 +135,17 @@ jobs:
 
       - name: Seed des comptes de démonstration (idempotent, non destructif)
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL_DEMO || secrets.DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL_DEMO }}
+          # RÉFÉRENCE DE REFUS uniquement — jamais une cible d'exécution :
+          # le script refuse le seed si la cible désigne la production.
+          DATABASE_URL_PRODUCTION: ${{ secrets.DATABASE_URL }}
           SEED_DEMO: "OUI"
           REINIT_MDP_DEMO: ${{ inputs.reinitialiser_mots_de_passe == true && 'OUI' || '' }}
           REINIT_MDP_ADMIN_DEMO: ${{ inputs.reinitialiser_admin == true && 'OUI' || '' }}
+          DECLENCHEUR: ${{ github.triggering_actor || github.actor }}
+          CONTEXTE_DECLENCHEMENT: ${{ github.event_name }} / run ${{ github.run_id }}
         run: |
-          # Retrait de channel_binding (valeur invalide « exiger » héritée de Vercel → rejeté par libpq)
+          # Retrait de channel_binding (valeur invalide « exiger » héritée de Vercel → rejetée par libpq)
           DATABASE_URL=$(printf '%s' "$DATABASE_URL" | sed -E -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g' -e 's/([?&])sslmode=[^&]*/\1sslmode=require/')
           echo "::add-mask::${DATABASE_URL}"
           if [ -n "$REINIT_MDP_DEMO" ]; then
@@ -152,6 +164,7 @@ jobs:
       - name: Synthèse
         if: always()
         run: |
+          echo "Déclencheur humain : ${{ github.triggering_actor || github.actor }} (${{ github.event_name }})."
           echo "Le seed affiche en fin d'exécution :"
           echo "• les 31 comptes du catalogue (rôle / e-mail / service) ;"
           echo "• les liaisons portails (assuré, contact, prestataire) ;"

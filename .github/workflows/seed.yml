@@ -1,14 +1,29 @@
 # ─── Réinitialisation du jeu de données de test (reset + seed) ──────────────
 #
-# DANGER : ce workflow PURGE les données métier de la base de production
-# (sociétés, contrats, assurés, dossiers, finances, courriels…) puis injecte
-# le jeu de test complet : 5 sociétés, chacune avec SES données de janvier à
-# septembre 2026 (cf. scripts/reset_seed.mjs).
+# Purge + ré-injection du jeu de test COMPLET sur la base de RECETTE
+# uniquement : 5 sociétés, chacune avec SES données de janvier à septembre
+# 2026 (cf. scripts/reset_seed.mjs).
+#
+# BUG-009 — cette réinitialisation ne cible JAMAIS la production :
+#   • secret DATABASE_URL_RECETTE OBLIGATOIRE (base de test déclarée) —
+#     absent, le workflow s'arrête ; il ne retombe JAMAIS sur DATABASE_URL ;
+#   • le secret DATABASE_URL (production) n'est transmis qu'en RÉFÉRENCE DE
+#     REFUS : si la cible désigne la même base (hôte/base, suffixe Neon
+#     « -pooler » normalisé), le run est refusé ;
+#   • une sauvegarde pg_dump VÉRIFIÉE (scripts/backup-db.sh) est produite
+#     AVANT la purge et publiée en artifact privé (7 jours) ;
+#   • la protection VIT DANS LE SCRIPT (scripts/garde-base.mjs +
+#     scripts/reset_seed.mjs) : un appel direct hors workflow est refusé dans
+#     les mêmes conditions (CIBLE_PURGE=RECETTE, URI connue, sauvegarde) ;
+#   • le déclencheur humain (github.triggering_actor) est journalisé par le
+#     script et rappelé dans la synthèse.
 #
 # Les référentiels sont conservés (gestionnaires, configuration e-mail) ainsi
 # que les comptes réels (admin + comptes personnels).
 #
-# Secret requis : DATABASE_URL (postgresql://… — masqué dans les logs).
+# Secrets requis :
+#   DATABASE_URL_RECETTE (postgresql://… — base de test DÉCLARÉE, masquée)
+#   DATABASE_URL         (postgresql://… — production, référence de refus)
 # Lancer : GitHub → Actions → « Jeu de données de test » → Run workflow.
 # (Ou via API : POST /repos/RTsimbina/Suivi-Sante/actions/workflows/seed.yml/dispatches)
 
@@ -18,7 +33,7 @@ on:
   workflow_dispatch:
     inputs:
       confirmer:
-        description: "Taper PURGE pour confirmer la réinitialisation des données"
+        description: "Taper PURGE pour confirmer la réinitialisation des données de la base de RECETTE"
         type: string
         required: true
         default: ""
@@ -55,11 +70,61 @@ jobs:
             exit 1
           fi
 
-      - name: Réinitialiser et ré-injecter le jeu de données
+      - name: Garde — base de recette déclarée (BUG-009)
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          URL_RECETTE: ${{ secrets.DATABASE_URL_RECETTE }}
         run: |
-          # Retrait de channel_binding (valeur invalide « exiger » héritée de Vercel → rejeté par libpq)
+          if [ -z "$URL_RECETTE" ]; then
+            echo "::error title=Base de recette non déclarée::Secret DATABASE_URL_RECETTE absent. Ce workflow ne cible JAMAIS DATABASE_URL (production) : déclarez une base de test (secret DATABASE_URL_RECETTE) puis relancez. Aucune donnée touchée."
+            exit 1
+          fi
+          if [ ! -s scripts/garde-base.mjs ]; then
+            echo "::error::Module de garde scripts/garde-base.mjs introuvable — refuse de purger sans la protection en script."
+            exit 1
+          fi
+          echo "Garde workflow : la purge sera exécutée sur la base de RECETTE déclarée (jamais DATABASE_URL)."
+
+      - name: Sauvegarde préalable de la base de recette (pg_dump VÉRIFIÉ)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_RECETTE }}
+          BACKUP_DIR: backups
+        run: |
+          # Retrait de channel_binding (valeur invalide « exiger » héritée de Vercel → rejetée par libpq)
+          DATABASE_URL=$(printf '%s' "$DATABASE_URL" | sed -E -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g' -e 's/([?&])sslmode=[^&]*/\1sslmode=require/')
+          echo "::add-mask::${DATABASE_URL}"
+          # backup-db.sh vérifie lisibilité + taille non nulle + empreinte SHA-256.
+          bash scripts/backup-db.sh
+          FICHIER_SAUVEGARDE="$(ls -t backups/*.dump backups/*.sql 2>/dev/null | head -1)"
+          if [ -z "$FICHIER_SAUVEGARDE" ] || [ ! -s "$FICHIER_SAUVEGARDE" ]; then
+            echo "::error title=Sauvegarde introuvable::Aucun dump vérifié produit — purge refusée."
+            exit 1
+          fi
+          echo "FICHIER_SAUVEGARDE=$FICHIER_SAUVEGARDE" >> "$GITHUB_ENV"
+          echo "Sauvegarde préalable OK : $FICHIER_SAUVEGARDE"
+
+      - name: Publier la sauvegarde pré-purge (artifact privé, 7 jours)
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-pre-purge-${{ github.run_id }}
+          path: backups/
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Réinitialiser et ré-injecter le jeu de données (garde en script)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_RECETTE }}
+          # RÉFÉRENCE DE REFUS uniquement — jamais une cible d'exécution :
+          # le script refuse la purge si la cible désigne la production.
+          DATABASE_URL_PRODUCTION: ${{ secrets.DATABASE_URL }}
+          # Rétro-compatible : si l'opérateur déclare une liste d'URI recette
+          # séparée, la cible doit y correspondre (URI inconnue refusée).
+          DATABASE_URL_RECETTE: ${{ secrets.DATABASE_URL_RECETTE }}
+          CIBLE_PURGE: RECETTE
+          FICHIER_SAUVEGARDE: ${{ env.FICHIER_SAUVEGARDE }}
+          DECLENCHEUR: ${{ github.triggering_actor || github.actor }}
+          CONTEXTE_DECLENCHEMENT: ${{ github.event_name }} / run ${{ github.run_id }}
+        run: |
+          # Retrait de channel_binding (valeur invalide « exiger » héritée de Vercel → rejetée par libpq)
           DATABASE_URL=$(printf '%s' "$DATABASE_URL" | sed -E -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g' -e 's/([?&])sslmode=[^&]*/\1sslmode=require/')
           echo "::add-mask::${DATABASE_URL}"
           node scripts/reset_seed.mjs
@@ -67,7 +132,9 @@ jobs:
       - name: Synthèse
         if: always()
         run: |
+          echo "Déclencheur humain : ${{ github.triggering_actor || github.actor }} (${{ github.event_name }})."
           echo "Le script affiche en fin d'exécution :"
           echo "• les identifiants de test (comptes internes / externes) ;"
           echo "• les IDs clés (sociétés / contrats / dossiers) pour les tests d'isolation ;"
           echo "• le résultat des vérifications intégrées (échec = workflow en échec)."
+          echo "Sauvegarde pré-purge : artifact « backup-pre-purge-${{ github.run_id }} » (7 jours, restore-db.sh)."

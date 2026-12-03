@@ -15,9 +15,26 @@
 //               inactif (SANLAM/OPTIQUE), session bot expirée.
 //
 // Déterministe : aucun Math.random — RNG seedé (mulberry32) → exécutions
-// reproductibles. Usage : node scripts/reset_seed.mjs (DATABASE_URL requise).
+// reproductibles.
+//
+// SÉCURITÉ (BUG-009) — ce script PURGE des données métier ; il refuse donc
+// toute exécution qui ne remplit pas TOUTES ces conditions (workflow ET appel
+// direct) :
+//   CIBLE_PURGE=RECETTE        acquittement explicite « base de test » ;
+//   DATABASE_URL               URI PostgreSQL de la base de recette ;
+//   DATABASE_URL_PRODUCTION    (workflow) URI de production à REFUSER ;
+//   DATABASE_URL_RECETTE       (workflow) URI de recette déclarée — la cible
+//                              doit correspondre, URI inconnue refusée ;
+//   FICHIER_SAUVEGARDE         sauvegarde préalable VÉRIFIÉE (backup-db.sh).
+// Exemple : DATABASE_URL=<uri-recette> DATABASE_URL_PRODUCTION=<uri-prod>
+//           DATABASE_URL_RECETTE=<uri-recette> CIBLE_PURGE=RECETTE
+//           FICHIER_SAUVEGARDE=backups/suivi-sante-….dump node scripts/reset_seed.mjs
 import { PrismaClient } from '@prisma/client';
 import { hash } from 'bcryptjs';
+import {
+  verifierCibleRecette,
+  exigerSauvegardeVerifiee,
+} from './garde-base.mjs';
 
 const db = new PrismaClient();
 
@@ -110,6 +127,27 @@ async function purge() {
 }
 
 async function main() {
+  // ─── Garde anti-production (BUG-009) — AVANT toute connexion / purge ──
+  // Protection INSÉRÉE DANS LE SCRIPT : elle tient aussi en appel direct
+  // (node scripts/reset_seed.mjs), même si le workflow est contourné.
+  //   1. CIBLE_PURGE=RECETTE obligatoire (acquittement explicite) ;
+  //   2. URI PostgreSQL valide obligatoire ;
+  //   3. REFUS si la cible est la base de production (DATABASE_URL_PRODUCTION,
+  //      comparaison hôte/base normalisée, suffixe Neon « -pooler » ignoré) ;
+  //   4. REFUS de toute URI inconnue si une base de recette est déclarée
+  //      (DATABASE_URL_RECETTE) — seule la base déclarée peut être purgée ;
+  //   5. Sauvegarde PRÉALABLE vérifiée obligatoire (FICHIER_SAUVEGARDE).
+  verifierCibleRecette({
+    uri: process.env.DATABASE_URL,
+    uriProduction: process.env.DATABASE_URL_PRODUCTION,
+    uriRecette: process.env.DATABASE_URL_RECETTE,
+  });
+  exigerSauvegardeVerifiee(process.env.FICHIER_SAUVEGARDE);
+  const declencheur = (process.env.DECLENCHEUR || 'appel-direct').trim();
+  const dateDeclenchement = new Date().toISOString();
+  console.log(`🔒 Garde : cible = base de RECETTE déclarée (acquittement CIBLE_PURGE=RECETTE).`);
+  console.log(`🔒 Garde : sauvegarde préalable vérifiée (${process.env.FICHIER_SAUVEGARDE}).`);
+  console.log(`📝 Traçabilité : déclenché par « ${declencheur} » le ${dateDeclenchement} — purge enregistrée dans ce journal d'exécution.`);
   console.log('🌱 RÉINITIALISATION — JEU DE DONNÉES PAR SOCIÉTÉ (JAN → SEP 2026)\n');
 
   // Existence PRÉ-purge des comptes « conservés » : un compte réel peut avoir
