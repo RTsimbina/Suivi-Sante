@@ -43,7 +43,7 @@
  */
 
 import { Redis } from "@upstash/redis";
-import { db } from "./db";
+import { db, uriBaseResolue } from "./db";
 
 // ─── Types publics ────────────────────────────────────────────────────────────
 
@@ -241,17 +241,49 @@ async function pgStatus(key: string): Promise<{ count: number; resetSeconds: num
 /**
  * Backend de stockage effectif :
  *   - RATE_LIMIT_BACKEND forcé (redis | postgres | memory) si défini ;
- *   - sinon "auto" : Redis si configuré, sinon Postgres si DATABASE_URL,
+ *   - sinon "auto" : Redis si configuré, sinon Postgres SI LA MÊME URI QUE LE
+ *     RUNTIME Prisma existe (chaîne POSTGRES_PRISMA_URL → DATABASE_URL →
+ *     POSTGRES_URL — uriBaseResolue(), BUG-007) et est bien une URI Postgres,
  *     sinon mémoire (développement sans base).
+ *
+ * BUG-007 — cause racine : resolveBackend ne testait que DATABASE_URL alors
+ * que le client Prisma du runtime résout son URI via la chaîne complète
+ * (src/lib/db.ts). Sur un déploiement où seule POSTGRES_PRISMA_URL est
+ * définie (intégration Neon↔Vercel), le limiteur basculait à tort en
+ * mémoire : compteurs PAR INSTANCE, contournables en répartissant les
+ * tentatives sur plusieurs lambdas, perdus au redémarrage.
+ *
+ * Exporté pour les tests et le diagnostic opérationnel.
  */
-function resolveBackend(): RateLimitBackend {
+export function resolveBackend(): RateLimitBackend {
   const configured = process.env.RATE_LIMIT_BACKEND?.trim().toLowerCase();
   if (configured === "redis" || configured === "postgres" || configured === "memory") {
     return configured;
   }
   if (getRedisClient() !== null) return "redis";
-  if (process.env.DATABASE_URL?.trim()) return "postgres";
+  const uri = uriBaseResolue();
+  // Une URI non PostgreSQL (ex. file: du socle SQLite local) ne peut pas
+  // servir de backend Postgres : le runtime la considère comme absente.
+  if (uri && /^postgres(ql)?:\/\//.test(uri.trim())) return "postgres";
   return "memory";
+}
+
+/**
+ * Diagnostic unique par processus : en production sans stockage partagé, les
+ * compteurs mémoire sont propres à chaque instance (contournables en les
+ * répartissant sur plusieurs lambdas) et perdus au redémarrage — cette
+ * dégradation DOIT être visible dans les logs (BUG-007 : jamais silencieuse).
+ */
+let diagnosticDegradeEmis = false;
+function signalerDegradeMemoireEnProduction(): void {
+  if (diagnosticDegradeEmis || process.env.NODE_ENV !== "production") return;
+  diagnosticDegradeEmis = true;
+  console.error(
+    "[RATE_LIMIT_DEGRADE] Aucun stockage partagé disponible — compteurs MÉMOIRE " +
+    "(par instance, perdus au redémarrage). Le stockage partagé (Postgres) est " +
+    "déduit de la même URI que le runtime (POSTGRES_PRISMA_URL → DATABASE_URL → " +
+    "POSTGRES_URL, cf. src/lib/db.ts) ; forcez RATE_LIMIT_BACKEND pour déroger.",
+  );
 }
 
 // ─── Opération atomique : INCR + EXPIRE (premier incrément uniquement) ───────
@@ -379,13 +411,17 @@ export async function checkRateLimit(options: RateLimitOptions): Promise<RateLim
     try {
       return await pgLimit(key, limit, windowSeconds);
     } catch (error) {
+      // Échec OUVERT visible (BUG-007 : jamais silencieux) : diagnostic +
+      // compteur mémoire local le temps de l'incident.
       const message = error instanceof Error ? error.message : String(error);
-      console.error(`[rate-limit] Postgres indisponible, bascule mémoire locale: ${message}`);
+      console.error(`[rate-limit][RATE_LIMIT_DEGRADE] Postgres indisponible, bascule mémoire locale: ${message}`);
       return memoryLimit(key, limit, windowSeconds, { dbError: message });
     }
   }
 
-  // Pas de stockage partagé configuré (développement) : compteur mémoire.
+  // Pas de stockage partagé configuré : compteur mémoire. En production, la
+  // dégradation est SIGNALÉE (une fois par processus) — BUG-007.
+  signalerDegradeMemoireEnProduction();
   return memoryLimit(key, limit, windowSeconds);
 }
 
