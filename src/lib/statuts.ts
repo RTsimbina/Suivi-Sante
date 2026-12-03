@@ -75,33 +75,161 @@ export const DOSSIER_STATUTS: StatutConfig[] = [
 /** Valeurs techniques autorisées (dossiers + imports qui créent des dossiers). */
 export const DOSSIER_STATUT_VALEURS: string[] = DOSSIER_STATUTS.map((s) => s.valeur);
 
-/** Transitions autorisées du workflow dossier. */
+/**
+ * Transitions autorisées du workflow dossier — CIRCUIT CIBLE :
+ *   RECU            ACCUEIL (création, factures, transmission à SANTÉ)
+ *   EN_ANALYSE      SANTE / médecin conseil (analyse, DIC, décision médicale)
+ *   VALIDE          TECHNIQUE / chargé de sinistre (dispatching, affectation)
+ *   EN_COMPTABILITE COMPTABILITÉ (données compta reçues, en attente de rapprochement)
+ *   EN_PAIEMENT     COMPTABILITÉ (rapprochement ISA × Comptabilité CONFORME —
+ *                   entrée dans le circuit de paiement, règlement PAS encore exécuté)
+ *   PAYE            COMPTABILITÉ (règlement confirmé : preuve comptable obligatoire)
+ *   REJETE          exclusion médicale TOTALE (SANTE) ou rejet administratif (ACCUEIL, à réception)
+ *
+ * SUPPRESSIONS par rapport à l'ancien circuit : VALIDE→REJETE,
+ * EN_COMPTABILITE→REJETE et EN_PAIEMENT→REJETE — seule la décision MÉDICALE
+ * exclut (depuis EN_ANALYSE) ; la comptabilité ne « rejette » pas un dossier.
+ * Les transitions vers EN_PAIEMENT / PAYE restent dans la matrice mais sont
+ * CONDITIONNÉES côté serveur (rapprochement conforme / preuve de paiement —
+ * cf. PATCH /api/dossiers/[id] et lib/rapprochement.ts).
+ */
 export const DOSSIER_TRANSITIONS: Record<string, string[]> = {
   RECU: ['EN_ANALYSE', 'REJETE'],
   EN_ANALYSE: ['VALIDE', 'REJETE'],
-  VALIDE: ['EN_COMPTABILITE', 'REJETE'],
-  EN_COMPTABILITE: ['EN_PAIEMENT', 'REJETE'],
-  EN_PAIEMENT: ['PAYE', 'REJETE'],
+  VALIDE: ['EN_COMPTABILITE'],
+  EN_COMPTABILITE: ['EN_PAIEMENT'],
+  EN_PAIEMENT: ['PAYE'],
   PAYE: [],
   REJETE: [],
 };
 
-/** Rôles habilités par transition (clé `${DE}_${VERS}`). */
+/**
+ * Rôles habilités par transition (clé `${DE}_${VERS}`) — CIRCUIT CIBLE :
+ * la décision médicale (VALIDE / REJETE depuis EN_ANALYSE) appartient au
+ * médecin conseil (rôle SANTE), plus au service TECHNIQUE ; la comptabilité
+ * prend les données en charge (VALIDE→EN_COMPTABILITE) mais ne rejette pas.
+ */
 export const DOSSIER_ROLE_TRANSITIONS: Record<string, string[]> = {
+  // Transmission à SANTÉ par l'accueil (A.4 — circuit cible).
   RECU_EN_ANALYSE: ['ADMINISTRATEUR', 'ACCUEIL'],
-  // Rejet initial (RECU → REJETE) : réservé à ADMINISTRATEUR et ACCUEIL —
-  // le rejet d'un dossier jamais traité est une décision d'accueil, le
-  // service TECHNIQUE rejette depuis EN_ANALYSE (registre 9.4).
+  // Rejet administratif à réception (pièces manquantes…) : décision d'accueil,
+  // JAMAIS d'analyse médicale (le médecin n'a pas encore le dossier).
   RECU_REJETE: ['ADMINISTRATEUR', 'ACCUEIL'],
-  EN_ANALYSE_VALIDE: ['ADMINISTRATEUR', 'TECHNIQUE'],
-  EN_ANALYSE_REJETE: ['ADMINISTRATEUR', 'TECHNIQUE'],
-  VALIDE_EN_COMPTABILITE: ['ADMINISTRATEUR', 'TECHNIQUE'],
-  VALIDE_REJETE: ['ADMINISTRATEUR', 'TECHNIQUE'],
+  // Décision médicale : VALIDÉ ou EXCLU — médecin conseil uniquement.
+  EN_ANALYSE_VALIDE: ['ADMINISTRATEUR', 'SANTE'],
+  EN_ANALYSE_REJETE: ['ADMINISTRATEUR', 'SANTE'],
+  // Dispatching : le chargé de sinistre (TECHNIQUE) fait avancer le dossier
+  // traité vers la comptabilité ; la comptabilité peut aussi prendre les
+  // données d'un dossier validé en charge via les imports (rapprochement).
+  VALIDE_EN_COMPTABILITE: ['ADMINISTRATEUR', 'TECHNIQUE', 'COMPTABILITE'],
+  // EN_PAIEMENT : rapprochement ISA × Comptabilité conforme obligatoire
+  // (garde serveur dans le PATCH — RAPPROCHEMENT_REQUIS).
   EN_COMPTABILITE_EN_PAIEMENT: ['ADMINISTRATEUR', 'COMPTABILITE'],
-  EN_COMPTABILITE_REJETE: ['ADMINISTRATEUR', 'COMPTABILITE'],
+  // PAYE : preuve comptable obligatoire (montant + date + référence de
+  // paiement — garde serveur PREUVE_PAIEMENT_REQUISE).
   EN_PAIEMENT_PAYE: ['ADMINISTRATEUR', 'COMPTABILITE'],
-  EN_PAIEMENT_REJETE: ['ADMINISTRATEUR', 'COMPTABILITE'],
 };
+
+// ─── Priorité d'un dossier (circuit cible §3) ────────────────────────────────
+// URGENT n'est PAS un type de dossier : c'est un niveau de priorité applicable
+// aux dossiers TP et RD (categorieDossier REMBOURSEMENT_ASSURE /
+// REGLEMENT_PRESTATAIRE). Le type de prestation reste Dossier.typeDossier
+// (clé des barèmes/plafonds) — l'urgence ne modifie JAMAIS les calculs.
+
+export const PRIORITES_DOSSIER: StatutConfig[] = [
+  {
+    valeur: 'NORMALE',
+    label: 'Normale',
+    badge: 'bg-muted text-muted-foreground border-border',
+    hex: '#94a3b8',
+  },
+  {
+    valeur: 'URGENTE',
+    label: 'Urgente',
+    badge: 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+    hex: '#f43f5e',
+  },
+];
+
+export const PRIORITE_VALEURS: string[] = PRIORITES_DOSSIER.map((p) => p.valeur);
+
+/** Rôles habilités à modifier la priorité d'un dossier (circuit cible §3.2). */
+export const ROLES_CHANGEMENT_PRIORITE: string[] = [
+  'ADMINISTRATEUR',
+  'ACCUEIL',
+  'SANTE',
+  'TECHNIQUE',
+];
+
+// ─── DIC — Destinataires d'une demande d'informations complémentaires ───────
+
+export interface DestinataireDicConfig {
+  valeur: string;
+  label: string;
+  /** Rôle(s) habilités à RÉPONDRE à une DIC adressée à ce destinataire. */
+  rolesReponse: string[];
+}
+
+export const DESTINATAIRES_DIC: DestinataireDicConfig[] = [
+  {
+    valeur: 'SERVICE_MEDICAL',
+    label: 'Service médical',
+    rolesReponse: ['SANTE', 'ADMINISTRATEUR'],
+  },
+  {
+    valeur: 'DIRECTEUR_MEDICAL',
+    label: 'Directeur médical',
+    rolesReponse: ['SANTE', 'ADMINISTRATEUR'],
+  },
+  {
+    valeur: 'GESTIONNAIRE_PORTEFEUILLE',
+    label: 'Gestionnaire de portefeuille (TECHNIQUE)',
+    rolesReponse: ['TECHNIQUE', 'ADMINISTRATEUR'],
+  },
+];
+
+export const DESTINATAIRE_DIC_VALEURS: string[] = DESTINATAIRES_DIC.map((d) => d.valeur);
+
+/** Rôles habilités à CRÉER une DIC (médecin conseil + supervision). */
+export const ROLES_CREATION_DIC: string[] = ['ADMINISTRATEUR', 'SANTE'];
+
+/** Statuts d'une demande DIC. */
+export const DIC_STATUTS = {
+  EN_ATTENTE: 'EN_ATTENTE',
+  REPONSE_TRANSMISE: 'REPONSE_TRANSMISE',
+} as const;
+
+/** Types d'échanges DIC (append-only — aucun échange n'écrase un précédent). */
+export const DIC_ECHANGE_TYPES = {
+  DEMANDE: 'DEMANDE',
+  REPONSE: 'REPONSE',
+  DECISION: 'DECISION',
+} as const;
+
+// ─── Rapprochement ISA × Comptabilité (circuit cible §1) ─────────────────────
+
+/** Issues possibles du rapprochement d'un dossier. */
+export const RAPPROCHEMENT_CORRESPONDANCES = {
+  CORRESPONDANCE: 'CORRESPONDANCE',
+  PARTIELLE: 'PARTIELLE',
+  AUCUNE: 'AUCUNE',
+} as const;
+
+/** Statut d'une ligne de rapprochement (CONFIRME = immuable, historisé). */
+export const RAPPROCHEMENT_STATUTS = {
+  PROPOSE: 'PROPOSE',
+  CONFIRME: 'CONFIRME',
+  REJETE: 'REJETE',
+} as const;
+
+/** Codes d'anomalies de rapprochement (liste de contrôle). */
+export const RAPPROCHEMENT_ANOMALIES = {
+  ISA_SANS_COMPTA: 'ISA_SANS_COMPTA',
+  COMPTA_SANS_ISA: 'COMPTA_SANS_ISA',
+  ECART_MONTANT: 'ECART_MONTANT',
+  REFERENCE_DIFFERENTE: 'REFERENCE_DIFFERENTE',
+  DEJA_TRAITE: 'DEJA_TRAITE',
+} as const;
 
 // ─── Contrat.statut ─────────────────────────────────────────────────────────
 

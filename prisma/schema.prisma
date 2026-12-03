@@ -40,6 +40,9 @@ model Utilisateur {
   updatedAt     DateTime @updatedAt
   commentaires  Commentaire[]
   dossiersCrees Dossier[]  @relation("CreateurDossier")
+  // ─── Circuit cible §2 — DIC ──────────────────────────────────────────────
+  dicDemandesCreees        DicDemande[] @relation("DicDemandesCreees")
+  dicDemandesDestinataires DicDemande[] @relation("DicDemandesDestinataires")
   // ─── KPI Collaborateurs (module « Performance des collaborateurs ») ────
   etapesKpi      EtapeTraitement[] @relation("EtapesUtilisateur")
   suspensionsKpi EtapeSuspension[] @relation("SuspensionsUtilisateur")
@@ -185,6 +188,36 @@ model Dossier {
   montantPaye               Decimal?   @db.Decimal(18, 2)
   gestionnaireComptaId      String?
   gestionnaireCompta        Gestionnaire? @relation("GestionnaireCompta", fields: [gestionnaireComptaId], references: [id])
+  // ─── Circuit cible §3 — PRIORITÉ (URGENT ≠ type de dossier) ───────────────
+  // NORMALE | URGENTE (statuts.ts PRIORITE_VALEURS). L'urgence ne modifie
+  // JAMAIS les barèmes/plafonds ; changement réservé aux rôles
+  // ROLES_CHANGEMENT_PRIORITE, journalisé (historique + audit).
+  priorite                  String       @default("NORMALE")
+  motifPriorite             String?
+  prioriteParId             String?
+  prioriteLe                DateTime?
+  // ─── Circuit cible §4 — EXCLUSION médicale partielle / totale ─────────────
+  // montantEligible = montantReclame − montantExclu (calculé côté serveur,
+  // jamais saisi). TOTALE : montantExclu = montantReclame, montantEligible = 0,
+  // statut REJETE. PARTIELLE : le barème/plafond porte sur montantEligible.
+  // montantReclame n'est JAMAIS écrasé (montant initial conservé).
+  montantExclu              Decimal?     @db.Decimal(18, 2)
+  montantEligible           Decimal?     @db.Decimal(18, 2)
+  typeExclusion             String?      // PARTIELLE | TOTALE
+  motifExclusion            String?
+  excluParId                String?
+  excluLe                   DateTime?
+  // ─── Circuit cible §1 — RAPPROCHEMENT ISA × Comptabilité ──────────────────
+  // Données de référence des deux imports (montantISA ≠ montantValide : le
+  // montant validé reste posé par la décision médicale) + résultat du
+  // rapprochement. EN_PAIEMENT n'est posé que sur rapprochement CONFIRMÉ.
+  montantISA                Decimal?     @db.Decimal(18, 2)
+  referenceISA              String?
+  montantCompta             Decimal?     @db.Decimal(18, 2)
+  referenceCompta           String?
+  dateRapprochement         DateTime?
+  rapprochementPar          String?      // userId ou 'AUTO'
+  ecartRapprochement        Decimal?     @db.Decimal(18, 2)
   statut                    String       @default("RECU")
   source                    String       @default("EXCEL")
   historique                String       @default("[]")
@@ -211,6 +244,104 @@ model Dossier {
   @@index([createdAt])
   @@index([statut, createdAt])
   etapesKpi                 EtapeTraitement[] @relation("EtapesDossier")
+  dicDemandes               DicDemande[]
+  rapprochements            RapprochementLigne[]
+}
+
+// ─── Circuit cible §2 — DIC (Demande d'informations complémentaires) ─────────
+// Circuit de retour vers le médecin conseil : le médecin demande, le
+// destinataire répond DANS le dossier, la demande passe à « Réponse
+// transmise » et le dossier reste EN_ANALYSE (file du médecin initiateur).
+// Aucun retour ne déclenche automatiquement une validation médicale.
+model DicDemande {
+  id                    String       @id @default(cuid())
+  dossierId             String
+  dossier               Dossier      @relation(fields: [dossierId], references: [id], onDelete: Cascade)
+  // Numéro de DIC par dossier (1, 2, 3…) — une NOUVELLE DIC après une réponse
+  // incomplète ouvre un nouveau numéro sans écraser l'historique.
+  numero                Int
+  // SERVICE_MEDICAL | DIRECTEUR_MEDICAL | GESTIONNAIRE_PORTEFEUILLE
+  destinataireService   String
+  // Utilisateur précis visé (obligatoire pour GESTIONNAIRE_PORTEFEUILLE) ;
+  // NULL = toute la file du service destinataire.
+  destinataireUserId    String?
+  motif                 String
+  informationsAttendues String
+  piecesDemandees       String?
+  // EN_ATTENTE | REPONSE_TRANSMISE (statuts.ts DIC_STATUTS)
+  statut                String       @default("EN_ATTENTE")
+  creeeParId            String
+  creeePar              Utilisateur? @relation("DicDemandesCreees", fields: [creeeParId], references: [id])
+  creeeLe               DateTime     @default(now())
+  destinataire          Utilisateur? @relation("DicDemandesDestinataires", fields: [destinataireUserId], references: [id])
+  reponduParId          String?
+  reponduLe             DateTime?
+  echanges              DicEchange[]
+
+  @@unique([dossierId, numero])
+  @@index([dossierId, statut])
+  @@index([destinataireUserId])
+}
+
+/// Échanges DIC — APPEND-ONLY : aucun échange n'écrase une réponse précédente.
+model DicEchange {
+  id          String      @id @default(cuid())
+  dicId       String
+  dic         DicDemande  @relation(fields: [dicId], references: [id], onDelete: Cascade)
+  // DEMANDE | REPONSE | DECISION (statuts.ts DIC_ECHANGE_TYPES)
+  type        String
+  auteurId    String?
+  auteurNom   String?
+  contenu     String
+  observation String?
+  // Référence du document complémentaire joint (Justificatif ou URL de dépôt)
+  documentUrl String?
+  date        DateTime    @default(now())
+
+  @@index([dicId])
+}
+
+// ─── Circuit cible §1 — Rapprochement ISA × Comptabilité ─────────────────────
+// Liste de contrôle historisée : une ligne par évaluation d'un dossier. Les
+// lignes CONFIRME sont immuables (historique des rapprochements préservé) ;
+// une ré-exécution met à jour la ligne PROPOSE existante (aucun doublon, pas
+// de double rapprochement — verrou advisory par dossier).
+model RapprochementLigne {
+  id                  String   @id @default(cuid())
+  dossierId           String
+  dossier             Dossier  @relation(fields: [dossierId], references: [id])
+  // CORRESPONDANCE | PARTIELLE | AUCUNE (statuts.ts RAPPROCHEMENT_CORRESPONDANCES)
+  correspondance      String
+  // Critère de rapprochement fiable utilisé (numeroDossier) + indices
+  // (société, prestataire) sérialisés — un montant ou un prestataire seul ne
+  // constitue JAMAIS une correspondance certaine.
+  criteres            String   @default("{}")
+  montantISA          Decimal? @db.Decimal(18, 2)
+  montantCompta       Decimal? @db.Decimal(18, 2)
+  ecart               Decimal? @db.Decimal(18, 2)
+  referenceISA        String?
+  referenceCompta     String?
+  // JSON array de codes (RAPPROCHEMENT_ANOMALIES) — vide = conforme.
+  anomalies           String   @default("[]")
+  // PROPOSE | CONFIRME | REJETE (statuts.ts RAPPROCHEMENT_STATUTS)
+  statutRapprochement String   @default("PROPOSE")
+  // AUTO (traitement automatique) ou userId de l'opérateur
+  determinePar        String
+  // Confirmation MANUELLE d'un rapprochement partiel (post vérification
+  // humaine) — justification obligatoire, enregistrée avec l'auteur.
+  confirmationParId   String?
+  confirmationLe      DateTime?
+  justificationConfirmation String?
+  // Statut du dossier après l'action de rapprochement (EN_PAIEMENT si la
+  // transition a été déclenchée automatiquement, sinon inchangé).
+  statutDossierApres  String?
+  // Traçabilité des imports à l'origine des montants rapprochés.
+  importIsaId         String?
+  importComptaId      String?
+  date                DateTime @default(now())
+
+  @@index([dossierId])
+  @@index([statutRapprochement, correspondance])
 }
 
 model Commentaire {

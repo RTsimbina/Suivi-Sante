@@ -138,14 +138,27 @@ export async function POST(request: NextRequest) {
 
         const updateData: Prisma.DossierCreateInput | Prisma.DossierUpdateInput = {};
 
-        // Données ISA : mise à jour technique
+        // Données ISA : mise à jour technique (DONNÉES DE RÉFÉRENCE)
         if (source === "ISA") {
           const montantValide = parseFloat(String(row["MontantValide"] || "0")) || undefined;
           const statutTechnique = String(row["StatutTechnique"] || row["Statut"] || "").trim().toUpperCase();
           const dateTraitement = row["DateTraitement"] ? new Date(String(row["DateTraitement"])) : undefined;
 
-          if (montantValide) (updateData as Record<string, unknown>).montantValide = montantValide;
-          if (VALID_STATUTS.includes(statutTechnique)) (updateData as Record<string, unknown>).statut = statutTechnique;
+          // ─── Circuit cible §1 : le montant ISA alimente le rapprochement ──
+          // Le montant du fichier ISA va dans montantISA (le montant VALIDÉ
+          // reste posé par la décision médicale) ; MontantValide accepté en
+          // compatibilité mais redirigé.
+          if (montantValide) {
+            (updateData as Record<string, unknown>).montantISA = montantValide;
+          }
+          // ─── Circuit cible §7 : AUCUN statut ne provient d'un import ──────
+          if (statutTechnique) {
+            anomalies.push({
+              ligne: ligneNum, type: "avertissement", champ: "Statut",
+              message: "[STATUT] Colonne statut ignorée (aucun statut n'est posé par un import — circuit cible).",
+              donnees: row,
+            });
+          }
           if (dateTraitement && !isNaN(dateTraitement.getTime())) (updateData as Record<string, unknown>).dateTraitementTechnique = dateTraitement;
           (updateData as Record<string, unknown>).source = "ISA";
         }
@@ -155,13 +168,28 @@ export async function POST(request: NextRequest) {
           const montantPaye = parseFloat(String(row["MontantPaye"] || "0")) || undefined;
           const datePaiement = row["DatePaiement"] ? new Date(String(row["DatePaiement"])) : undefined;
           const refPaiement = String(row["ReferencePaiement"] || row["Référence"] || "").trim() || undefined;
+          const refCompta = String(row["ReferenceCompta"] || row["RefCompta"] || "").trim() || undefined;
           const statutPaiement = String(row["StatutPaiement"] || "").trim().toUpperCase();
 
-          if (montantPaye) (updateData as Record<string, unknown>).montantPaye = montantPaye;
+          if (montantPaye) {
+            (updateData as Record<string, unknown>).montantPaye = montantPaye;
+            // ─── Circuit cible §1 : donnée COMPTABILITÉ du rapprochement ────
+            (updateData as Record<string, unknown>).montantCompta = montantPaye;
+          }
+          if (refCompta) (updateData as Record<string, unknown>).referenceCompta = refCompta;
           if (datePaiement && !isNaN(datePaiement.getTime())) {
             (updateData as Record<string, unknown>).datePaiement = datePaiement;
-            if (VALID_STATUTS.includes(statutPaiement)) (updateData as Record<string, unknown>).statut = statutPaiement;
-            else if (!existing?.statut || existing.statut === "EN_PAIEMENT") (updateData as Record<string, unknown>).statut = "PAYE";
+            // ─── Circuit cible §7 : AUCUN statut ne provient d'un import ────
+            // Ancien comportement : statut du fichier appliqué, sinon auto
+            // « PAYE » — supprimé. Les données de paiement restent importées
+            // (preuve pour la confirmation comptable explicite).
+            if (statutPaiement || existing?.statut === 'EN_PAIEMENT') {
+              anomalies.push({
+                ligne: ligneNum, type: "avertissement", champ: "Statut",
+                message: `[STATUT] Colonne statut ignorée (aucun statut n'est posé par un import — circuit cible). Le passage EN_PAIEMENT dépend du rapprochement ISA × Comptabilité.`,
+                donnees: row,
+              });
+            }
           }
           if (refPaiement) (updateData as Record<string, unknown>).referencePaiement = refPaiement;
           (updateData as Record<string, unknown>).source = "SAGE";

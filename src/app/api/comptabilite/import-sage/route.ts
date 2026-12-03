@@ -5,7 +5,7 @@ import { checkAuth } from "@/lib/authorize";
 import { readExcelRows } from "@/lib/excel";
 import { MOYEN_PAIEMENT_VALEURS, normaliserMoyenPaiement } from '@/lib/referentiels';
 import { enNombre, superieurA } from "@/lib/money";
-import { DOSSIER_TRANSITIONS } from "@/lib/statuts";
+
 import { verifierPlafondAnnuel } from "@/lib/plafond-check";
 import { parseFormData } from "@/lib/validation/parse";
 import { importFichierSeulSchema } from "@/lib/validation";
@@ -22,23 +22,29 @@ import { importFichierSeulSchema } from "@/lib/validation";
  *   MontantPaye / Montant / NetAPayer          (nombre)
  *   DatePaiement / Date / DateEcheance          (date)
  *   ReferencePaiement / RefPiece / RefReglement (texte)
+ *   ReferenceCompta / RefCompta / PieceCompta   (référence comptable du rapprochement)
  *   MoyenPaiement / ModeReglement / TypeReglement
  *   CompteGeneral / Journal                     (pour traçabilité)
- *   StatutPaiement                             (optionnel, force le statut)
+ *   StatutPaiement                             (optionnel, INFORMATIF — ignoré avec avertissement)
  *
- * BUG-003 — Garanties d'intégrité (alignées sur /api/import, BIZ-7) :
- *   1. STATUTS via la matrice DOSSIER_TRANSITIONS : ni le statut du fichier ni
- *      le statut « auto » (montant+date → PAYE) ne peuvent contourner le
- *      circuit — transition illégale → avertissement PRÉCIS, statut existant
- *      conservé (les champs de paiement restent importés) ;
- *   2. PLAFONDS : toute ligne qui pose montantPaye passe verifierPlafondAnnuel
+ * Circuit cible §1/§7 — Garanties d'intégrité :
+ *   1. AUCUN statut ne provient de l'import : l'ancien auto-statut
+ *      (montant+date → PAYE, sinon EN_PAIEMENT) est supprimé. Une colonne
+ *      Statut du fichier est ignorée avec avertissement précis. La seule
+ *      transition posée est VALIDE → EN_COMPTABILITE (prise en charge
+ *      comptable de la donnée) ; EN_PAIEMENT dépend du rapprochement ISA ×
+ *      Comptabilité CONFIRMÉ, PAYE d'une confirmation comptable avec preuve ;
+ *   2. RAPPROCHEMENT : le fichier alimente montantCompta + referenceCompta —
+ *      la matière première du rapprochement ISA × Comptabilité (lib/
+ *      rapprochement.ts) ;
+ *   3. PLAFONDS : toute ligne qui pose montantPaye passe verifierPlafondAnnuel
  *      (ASSURE_INACTIF / PLAFOND_ACTE_ATTEINT / PLAFOND_GLOBAL_ATTEINT /
  *      MONTANT_DEPASSE_RELIQUAT → ligne REFUSÉE avec motif exact) ;
- *   3. TRANSACTION : toutes les écritures (dossiers + ImportHistorique +
+ *   4. TRANSACTION : toutes les écritures (dossiers + ImportHistorique +
  *      ImportDossier) s'exécutent dans UNE transaction — un échec matériel
  *      annule TOUT (aucun fichier à moitié importé) ; les refus métier sont
  *      décidés AVANT écriture et restent explicites dans le rapport ;
- *   4. AUCUNE modification silencieuse : chaque ligne est reportée
+ *   5. AUCUNE modification silencieuse : chaque ligne est reportée
  *      (SUCCES / ERREUR / IGNOREE) avec son motif exact.
  */
 
@@ -68,12 +74,6 @@ interface EcritureValide {
   numeroDossier: string;
   updateData: Record<string, unknown>;
   historique: string;
-}
-
-/** Transition autorisée par la matrice partagée (statuts.ts). */
-function transitionAutorisee(de: string | null, vers: string): boolean {
-  if (!de) return false;
-  return (DOSSIER_TRANSITIONS[de] || []).includes(vers);
 }
 
 /**
@@ -131,7 +131,7 @@ export async function POST(request: NextRequest) {
     const existingDossiers = await db.dossier.findMany({
       select: {
         id: true, numeroDossier: true, statut: true, montantPaye: true, montantReclame: true,
-        montantValide: true, historique: true, assureId: true, societeId: true,
+        montantValide: true, montantCompta: true, historique: true, assureId: true, societeId: true,
         typeDossier: true, dateSoins: true, dateReception: true,
       },
     });
@@ -202,6 +202,7 @@ export async function POST(request: NextRequest) {
       const refPaiementRaw = extraireChamp(row, "ReferencePaiement", "referencePaiement", "Référence", "Reference", "RefPiece", "Ref Pièce", "RefReglement", "N° Pièce", "NoPiece");
       const moyenPaiementRaw = extraireChamp(row, "MoyenPaiement", "moyenPaiement", "Moyen", "ModeReglement", "Mode Règlement", "TypeReglement", "Type Règlement", "LibelleReglement");
       const statutPaiementRaw = extraireChamp(row, "StatutPaiement", "statutPaiement", "Statut", "Etat");
+      const refComptaRaw = extraireChamp(row, "ReferenceCompta", "referenceCompta", "RéférenceCompta", "RefCompta", "PieceCompta");
       const compteGeneral = String(extraireChamp(row, "CompteGeneral", "compteGeneral", "Compte", "Journal") || "").trim();
 
       // Parsing montant
@@ -279,12 +280,12 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      // Validation du statut explicite du fichier
-      let statutPaiement: string | undefined;
+      // Validation du statut explicite du fichier (INFORMATIF uniquement)
+      let statutFichier: string | undefined;
       if (statutPaiementRaw !== undefined) {
         const s = String(statutPaiementRaw).trim().toUpperCase();
         if (VALID_STATUTS.includes(s)) {
-          statutPaiement = s;
+          statutFichier = s;
         } else if (s) {
           anomalies.push({
             ligne: ligneNum,
@@ -295,11 +296,19 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      // Détermination automatique du statut si un paiement est enregistré
-      if (montantPaye !== undefined && datePaiement && !statutPaiement) {
-        statutPaiement = "PAYE";
-      } else if (montantPaye !== undefined && !statutPaiement) {
-        statutPaiement = "EN_PAIEMENT";
+      // ─── Circuit cible §7 : AUCUN statut ne provient d'un import ───────────
+      // « Aucun statut ne doit être attribué uniquement parce qu'un fichier a
+      // été importé » : l'ancien auto-statut (montant+date → PAYE, sinon
+      // EN_PAIEMENT) est SUPPRIMÉ. Le passage EN_PAIEMENT dépend du
+      // rapprochement ISA × Comptabilité CONFIRMÉ (verrou serveur dans le
+      // PATCH) ; PAYE d'une confirmation comptable explicite avec preuve.
+      if (statutFichier && statutFichier !== existing.statut) {
+        anomalies.push({
+          ligne: ligneNum,
+          type: "avertissement",
+          champ: "StatutPaiement",
+          message: `[STATUT] Colonne statut ignorée (aucun statut n'est posé par un import — circuit cible). Statut du dossier conservé : ${existing.statut}.`,
+        });
       }
 
       // Construction de la mise à jour
@@ -310,6 +319,15 @@ export async function POST(request: NextRequest) {
         updateData.montantPaye = montantPaye;
         totalMontant += montantPaye;
         changements.push(`MontantPayé: ${existing.montantPaye || 0} → ${montantPaye}`);
+        // ─── Circuit cible §1 : donnée COMPTABILITÉ du rapprochement ──────────
+        updateData.montantCompta = montantPaye;
+        changements.push(`MontantCompta: ${existing.montantCompta || 0} → ${montantPaye}`);
+      }
+
+      const refCompta = refComptaRaw !== undefined ? String(refComptaRaw).trim() : '';
+      if (refCompta) {
+        updateData.referenceCompta = refCompta;
+        changements.push(`RéfCompta: ${refCompta}`);
       }
 
       if (datePaiement) {
@@ -331,25 +349,16 @@ export async function POST(request: NextRequest) {
         changements.push(`Compte SAGE: ${compteGeneral}`);
       }
 
-      // ─── BUG-003 : transition de statut via la matrice partagée ──────────
-      // Ancien comportement : PAYE / EN_PAIEMENT étaient posés directement,
-      // y compris depuis RECU ou REJETE — contournement du circuit de
-      // traitement (matrice DOSSIER_TRANSITIONS) par un simple fichier Excel.
-      if (statutPaiement && statutPaiement !== existing.statut) {
-        if (transitionAutorisee(existing.statut, statutPaiement)) {
-          updateData.statut = statutPaiement;
-          changements.push(`Statut: ${existing.statut} → ${statutPaiement}`);
-        } else {
-          // Transition illégale : le statut existant est conservé (BIZ-7) —
-          // l'avertissement exact figure dans le rapport (pas de changement
-          // silencieux).
-          anomalies.push({
-            ligne: ligneNum,
-            type: "avertissement",
-            champ: "Statut",
-            message: `[STATUT] Transition "${existing.statut}" → "${statutPaiement}" non autorisée par la matrice. Le statut existant est conservé.`,
-          });
-        }
+      // ─── Circuit cible : prise en charge comptable ──────────────────────────
+      // Un dossier VALIDÉ (affecté au service TECHNIQUE, traité) dont les
+      // données comptables arrivent passe EN_COMPTABILITE : c'est la preuve
+      // qu'il est « pris en charge dans le processus comptable » (circuit
+      // §1.2). Transition VALIDE → EN_COMPTABILITE de la matrice, exécutée
+      // avec le rôle de l'opérateur de l'import (COMPTABILITE / ADMINISTRATEUR).
+      // Le passage EN_PAIEMENT suivant reste CONDITIONNÉ au rapprochement.
+      if (existing.statut === "VALIDE") {
+        updateData.statut = "EN_COMPTABILITE";
+        changements.push("Statut: VALIDE → EN_COMPTABILITE (prise en charge comptable)");
       }
 
       if (changements.length === 0) {

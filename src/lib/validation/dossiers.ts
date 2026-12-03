@@ -72,6 +72,22 @@ export const dossierUpdateSchema = z.object({
   moyenPaiement: texteOptionnel(50),
   observations: texteOptionnel(5000),
   motifRejet: texteOptionnel(2000),
+  // ─── Circuit cible §3 — priorité (URGENT ≠ type de dossier) ────────────────
+  // Le changement reste réservé aux rôles ROLES_CHANGEMENT_PRIORITE
+  // (garde serveur dans le PATCH) et est journalisé.
+  priorite: z.enum(['NORMALE', 'URGENTE']).optional(),
+  motifPriorite: texteOptionnel(1000),
+  // ─── Circuit cible §4 — exclusion médicale partielle / totale ──────────────
+  // montantExclu est saisi ; montantEligible est CALCULÉ côté serveur
+  // (montantReclame − montantExclu) et n'est JAMAIS accepté du client.
+  montantExclu: montantNonNegatifOptionnel,
+  motifExclusion: texteOptionnel(2000),
+  // ─── Circuit cible §1 — preuve de paiement (EN_PAIEMENT → PAYE) ────────────
+  // La transition PAYE exige une preuve comptable : montant + date + référence
+  // (garde serveur PREUVE_PAIEMENT_REQUISE). Réservé COMPTABILITE/ADMIN.
+  montantPaye: montantNonNegatifOptionnel,
+  datePaiement: dateOptionnelle,
+  referencePaiement: texteOptionnel(100),
 });
 
 export type DossierUpdateInput = z.infer<typeof dossierUpdateSchema>;

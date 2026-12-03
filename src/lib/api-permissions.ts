@@ -168,8 +168,32 @@ export const API_PERMISSIONS: Record<
       POST: ['ADMINISTRATEUR', 'COMPTABILITE'],
     },
   },
+  // ─── Circuit cible §1 — rapprochement ISA × Comptabilité ───────────────────
+  // POST = lancer le rapprochement (acte comptable — peut déclencher
+  // EN_PAIEMENT sur correspondance conforme). GET = liste de contrôle lisible
+  // par TECHNIQUE et COMPTABILITE (anomalies visibles par les deux services).
+  // La confirmation manuelle d'un rapprochement partiel reste comptable
+  // (POST sur /confirmer, hérité du préfixe).
+  '/api/comptabilite/rapprochement': {
+    roles: ['ADMINISTRATEUR', 'COMPTABILITE', 'TECHNIQUE'],
+    methods: {
+      POST: ['ADMINISTRATEUR', 'COMPTABILITE'],
+    },
+  },
   '/api/technique/import-isa': {
     roles: ['ADMINISTRATEUR', 'TECHNIQUE'],
+  },
+  // ─── Circuit cible §2 — DIC (demande d'informations complémentaires) ───────
+  // POST = créer une DIC (médecin conseil) OU répondre à une DIC reçue
+  // (destinataire). Les gardes applicatives de /api/dic et /api/dic/[dicId]/
+  // reponse distinguent les deux actions ; GET = consultation des demandes et
+  // échanges (membres internes). Chemin statique : la matrice est à base de
+  // préfixes littéraux.
+  '/api/dic': {
+    roles: ['ADMINISTRATEUR', 'SANTE', 'TECHNIQUE'],
+    methods: {
+      POST: ['ADMINISTRATEUR', 'SANTE', 'TECHNIQUE'],
+    },
   },
   '/api/contrats': {
     roles: ['ADMINISTRATEUR', 'COMPTABILITE', 'SANTE', 'PORTAIL_CLIENT', 'CONTACT_ENTREPRISE'],

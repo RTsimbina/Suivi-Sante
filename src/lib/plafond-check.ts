@@ -255,14 +255,19 @@ export async function verifierPlafondAnnuel(opts: {
   const whereBase = whereConsommationAnnuelle(fenetre, { assureId, excludeDossierId });
 
   // Consommation par type d'acte
+  // Circuit cible §4.4 : la consommation porte sur le MONTANT RESTANT ÉLIGIBLE
+  // quand une exclusion partielle a été décidée (montantEligible < montantReclame)
+  // — les montants exclus ne sont jamais comptés, jamais comptés deux fois.
   const dossiersActe = await db.dossier.findMany({
     where: { ...whereBase, typeDossier: typeActe },
-    select: { montantPaye: true, montantValide: true, montantReclame: true },
+    select: { montantPaye: true, montantValide: true, montantEligible: true, montantReclame: true },
   });
   // Somme EXACTE en Decimal (plan P3) — l'ancien reduce flottant cumulait
   // les erreurs d'arrondi IEEE 754 sur la consommation annuelle.
   const consommeActe = sommer(
-    dossiersActe.map(d => d.montantPaye ?? d.montantValide ?? d.montantReclame)
+    dossiersActe.map(d => d.montantPaye ?? d.montantValide
+      ?? (d.montantEligible ? enNombre(d.montantEligible) : null)
+      ?? d.montantReclame)
   );
   // reliquat = max(0, plafond − consommé)
   const reliquatActe = calculerReliquat(bareme.plafond, consommeActe) ?? new Decimal(0);
@@ -270,10 +275,12 @@ export async function verifierPlafondAnnuel(opts: {
   // Consommation globale (tous types d'actes)
   const dossiersGlobal = await db.dossier.findMany({
     where: whereBase,
-    select: { montantPaye: true, montantValide: true, montantReclame: true },
+    select: { montantPaye: true, montantValide: true, montantEligible: true, montantReclame: true },
   });
   const consommeGlobal = sommer(
-    dossiersGlobal.map(d => d.montantPaye ?? d.montantValide ?? d.montantReclame)
+    dossiersGlobal.map(d => d.montantPaye ?? d.montantValide
+      ?? (d.montantEligible ? enNombre(d.montantEligible) : null)
+      ?? d.montantReclame)
   );
 
   // Plafond global = somme des barèmes EN VIGUEUR à la date de référence

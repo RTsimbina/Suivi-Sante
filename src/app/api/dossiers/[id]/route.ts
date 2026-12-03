@@ -6,12 +6,26 @@ import { logAuditOperation, getUserInfoFromRequest } from '@/lib/audit-log';
 import { enNombre, egaux, superieurA, sommer, superieurOuEgal } from "@/lib/money";
 import { trouverBaremeValide } from "@/lib/baremes-validite";
 import { parseJsonBody } from "@/lib/validation/parse";
-import { DOSSIER_TRANSITIONS, DOSSIER_ROLE_TRANSITIONS } from '@/lib/statuts';
+import {
+  DOSSIER_TRANSITIONS,
+  DOSSIER_ROLE_TRANSITIONS,
+  PRIORITE_VALEURS,
+  ROLES_CHANGEMENT_PRIORITE,
+  RAPPROCHEMENT_CORRESPONDANCES,
+  RAPPROCHEMENT_STATUTS,
+} from '@/lib/statuts';
 import { synchroniserEtapes, synchroniserEtapeControleMedical } from '@/lib/kpi-etapes';
 import { dossierUpdateSchema } from "@/lib/validation";
 import { parserHistorique, serialiserHistorique, validerEntreeHistorique } from '@/lib/historique-dossier';
 
 // Matrices centralisées dans src/lib/statuts.ts (DOSSIER_TRANSITIONS / DOSSIER_ROLE_TRANSITIONS)
+
+/** Rôles autorisés à saisir une PREUVE de paiement (montant/date/référence). */
+const ROLES_PREUVE_PAIEMENT = ['ADMINISTRATEUR', 'COMPTABILITE'];
+/** Rôles autorisés à saisir une exclusion médicale (partielle ou totale). */
+const ROLES_EXCLUSION = ['ADMINISTRATEUR', 'SANTE'];
+/** Rôles autorisés à modifier le montant validé (décision médicale / finance). */
+const ROLES_MONTANT_VALIDE = ['ADMINISTRATEUR', 'SANTE', 'COMPTABILITE'];
 
 export async function PATCH(
   request: NextRequest,
@@ -26,8 +40,9 @@ export async function PATCH(
     const userId = request.headers.get('x-user-id');
 
     // ─── Validation Zod centralisée (whitelist stricte des champs PATCH) ────
-    // Tout champ non déclaré (ex : montantReclame, numeroDossier, historique)
-    // est supprimé avant traitement.
+    // Tout champ non déclaré (ex : montantReclame, numeroDossier, historique,
+    // montantEligible) est supprimé avant traitement — montantEligible est
+    // toujours CALCULÉ côté serveur.
     const parsed = await parseJsonBody(request, dossierUpdateSchema);
     if (!parsed.success) return parsed.response;
     const {
@@ -45,15 +60,21 @@ export async function PATCH(
       moyenPaiement,
       observations,
       motifRejet,
+      priorite,
+      motifPriorite,
+      montantExclu,
+      motifExclusion,
+      montantPaye,
+      datePaiement,
+      referencePaiement,
     } = parsed.data;
 
-    // ─── A-03 : ACCUEIL borne au SEUL changement de statut ──────────────────
-    // La matrice API (api-permissions.ts) autorise ACCUEIL sur PATCH pour le
-    // glisser-déposer Kanban. Sans cette porte, le même PATCH lui ouvrirait
-    // tous les autres champs (montants, ticket modérateur, assignations,
-    // assuré, prestataire…) — aucune modification générale de dossier n'est
-    // accordée à ce rôle. Les transitions restent de toute façon contrôlées
-    // par DOSSIER_TRANSITIONS + DOSSIER_ROLE_TRANSITIONS plus bas (403).
+    // ─── A-03 : ACCUEIL borne au statut + priorité ──────────────────────────
+    // Le circuit cible (A.4) : l'accueil CRÉE et TRANSMET le dossier au
+    // service SANTÉ et marque l'urgence à la réception. Il ne prend JAMAIS de
+    // décision médicale ni de validation financière — toutes les transitions
+    // restent de toute façon contrôlées par DOSSIER_TRANSITIONS +
+    // DOSSIER_ROLE_TRANSITIONS plus bas (403).
     if (userRole === 'ACCUEIL') {
       const autreChampPresent = [
         gestionnaireAccueilId,
@@ -69,23 +90,26 @@ export async function PATCH(
         moyenPaiement,
         observations,
         motifRejet,
+        montantExclu,
+        motifExclusion,
+        montantPaye,
+        datePaiement,
+        referencePaiement,
       ].some((champ) => champ !== undefined);
-      if (!statut || autreChampPresent) {
+      if ((!statut && priorite === undefined) || autreChampPresent) {
         return NextResponse.json(
-          { erreur: "Le rôle 'ACCUEIL' ne peut modifier que le statut du dossier." },
+          { erreur: "Le rôle 'ACCUEIL' ne peut modifier que le statut (transmission) et la priorité du dossier." },
           { status: 403 }
         );
       }
     }
 
-    // ─── R3 : SANTE borné au SEUL champ gestionnaireControleMedicalId ────────
-    // La matrice API autorise SANTE sur PATCH pour l'assignation native du
-    // contrôle médical (sélecteur « Assignation du contrôle médical » de
-    // l'onglet Traitement KPI). Sans cette porte, le même PATCH lui ouvrirait
-    // tous les autres champs — symétrique de la garde A-03 pour ACCUEIL.
+    // ─── R3 (circuit cible) : SANTE = décision médicale ─────────────────────
+    // Le médecin conseil analyse, demande une DIC, exclut (partiellement ou
+    // totalement) et valide. Il ne touche PAS aux assignations des autres
+    // services ni aux données comptables.
     if (userRole === 'SANTE') {
-      const autreChampPresent = [
-        statut,
+      const champInterdit = [
         gestionnaireAccueilId,
         gestionnaireTechniqueId,
         gestionnaireComptaId,
@@ -96,15 +120,35 @@ export async function PATCH(
         prestataireId,
         dateSoins,
         moyenPaiement,
-        observations,
         motifRejet,
+        montantPaye,
+        datePaiement,
+        referencePaiement,
       ].some((champ) => champ !== undefined);
-      if (autreChampPresent) {
+      if (champInterdit) {
         return NextResponse.json(
-          { erreur: "Le rôle 'SANTE' ne peut modifier que l'assignation du contrôle médical." },
+          { erreur: "Le rôle 'SANTE' ne peut agir que sur la décision médicale : statut, exclusion (partielle/totale), priorité, assignation du contrôle médical et observations." },
           { status: 403 }
         );
       }
+    }
+
+    // ─── Circuit cible : garde financière — le chargé de sinistre (TECHNIQUE)
+    // répartit les dossiers, il ne valide PAS financièrement (D.3).
+    if (userRole === 'TECHNIQUE' && montantValide !== undefined) {
+      return NextResponse.json(
+        { erreur: "Le rôle 'TECHNIQUE' ne peut pas modifier le montant validé (validation médicale / financière)." },
+        { status: 403 }
+      );
+    }
+
+    // ─── Circuit cible : la preuve de paiement est comptable ────────────────
+    if ((montantPaye !== undefined || datePaiement !== undefined || referencePaiement !== undefined)
+        && userRole && !ROLES_PREUVE_PAIEMENT.includes(userRole)) {
+      return NextResponse.json(
+        { erreur: "Seuls les rôles 'COMPTABILITE' et 'ADMINISTRATEUR' peuvent saisir les éléments de paiement." },
+        { status: 403 }
+      );
     }
 
     const existing = await db.dossier.findUnique({
@@ -116,46 +160,188 @@ export async function PATCH(
       return NextResponse.json({ erreur: "Dossier introuvable" }, { status: 404 });
     }
 
+    // ─── Circuit cible : priorité URGENTE ≠ type de dossier ─────────────────
+    const prioriteChange = priorite !== undefined && priorite !== existing.priorite;
+    if (priorite !== undefined && !PRIORITE_VALEURS.includes(priorite)) {
+      return NextResponse.json({ erreur: `Priorité invalide (${PRIORITE_VALEURS.join(' | ')}).` }, { status: 400 });
+    }
+    if (prioriteChange && (!userRole || !ROLES_CHANGEMENT_PRIORITE.includes(userRole))) {
+      return NextResponse.json(
+        { erreur: `Le rôle '${userRole}' n'est pas autorisé à changer la priorité d'un dossier.` },
+        { status: 403 }
+      );
+    }
+
+    // ─── Circuit cible : exclusion médicale partielle / totale ──────────────
+    // montantEligible = montantReclame − montantExclu (formule obligatoire).
+    // TOTALE : montant exclu = montant demandé → statut REJETE (exclusion).
+    // PARTIELLE : le dossier reste exploitable avec le montant restant éligible.
+    const exclusionDemandee = montantExclu !== undefined;
+    let statutEffectif = statut;
+    if (exclusionDemandee) {
+      if (!userRole || !ROLES_EXCLUSION.includes(userRole)) {
+        return NextResponse.json(
+          { erreur: "Seuls les rôles 'SANTE' et 'ADMINISTRATEUR' peuvent décider d'une exclusion médicale." },
+          { status: 403 }
+        );
+      }
+      if (existing.statut !== 'EN_ANALYSE') {
+        return NextResponse.json(
+          { erreur: "L'exclusion médicale ne s'applique qu'à un dossier en analyse (EN_ANALYSE) — décision du médecin conseil." },
+          { status: 409 }
+        );
+      }
+      if (!motifExclusion || !motifExclusion.trim()) {
+        return NextResponse.json(
+          { erreur: "Un motif d'exclusion est obligatoire (exclusion partielle ou totale)." },
+          { status: 400 }
+        );
+      }
+      const exclu = enNombre(montantExclu) ?? 0;
+      const reclame = enNombre(existing.montantReclame) ?? 0;
+      if (superieurA(exclu, reclame)) {
+        return NextResponse.json(
+          { erreur: `Le montant exclu (${exclu}) ne peut pas dépasser le montant initial demandé (${reclame}).` },
+          { status: 400 }
+        );
+      }
+      const totale = egaux(exclu, reclame);
+      if (totale) {
+        // Exclusion totale : décision médicale REJETE (rôle SANTE/ADMIN via
+        // la matrice EN_ANALYSE_REJETE), motif porté par motifExclusion et
+        // motifRejet (affichage portails), montant initial JAMAIS écrasé.
+        if (statutEffectif && statutEffectif !== 'REJETE') {
+          return NextResponse.json(
+            { erreur: "Une exclusion totale impose le statut REJETE — aucun autre statut ne peut être demandé simultanément." },
+            { status: 400 }
+          );
+        }
+        statutEffectif = 'REJETE';
+      } else if (statutEffectif && statutEffectif !== existing.statut) {
+        return NextResponse.json(
+          { erreur: "Une exclusion partielle conserve le dossier en analyse — la validation suit, avec le montant restant éligible." },
+          { status: 400 }
+        );
+      }
+    }
+
     // ─── Partie 1 : Changement de statut ─────────────────────────────────
     const updateData: Record<string, unknown> = {};
     const assignComments: string[] = [];
+    const commentaireStatut: string[] = [];
 
     // BIZ-1 : montant validé applicatif après ce PATCH (null si absent/vidé)
     const nouveauMontantValide = montantValide !== undefined ? (montantValide || null) : null;
+    // Circuit cible : montant soumis au barème/plafond = montant restant
+    // éligible (exclusion partielle), sinon montant demandé.
+    const montantEligibleEffectif: number | null = exclusionDemandee
+      ? (enNombre(existing.montantReclame) ?? 0) - (enNombre(montantExclu) ?? 0)
+      : (existing.montantEligible ? enNombre(existing.montantEligible) : null);
+    const montantSoumisPlafond = montantEligibleEffectif ?? (enNombre(existing.montantReclame) ?? 0);
 
-    if (statut) {
+    if (statutEffectif) {
       // Le schéma Zod garantit déjà que statut ∈ VALID_STATUTS.
-      if (existing.statut === statut) {
-        return NextResponse.json({ erreur: `Le dossier est déjà dans le statut "${statut}"` },
+      if (existing.statut === statutEffectif) {
+        return NextResponse.json({ erreur: `Le dossier est déjà dans le statut "${statutEffectif}"` },
           { status: 400 }
         );
       }
 
       const allowed = DOSSIER_TRANSITIONS[existing.statut] || [];
-      if (!allowed.includes(statut)) {
-        return NextResponse.json({ erreur: `Transition non autorisée de "${existing.statut}" vers "${statut}"` },
+      if (!allowed.includes(statutEffectif)) {
+        return NextResponse.json({ erreur: `Transition non autorisée de "${existing.statut}" vers "${statutEffectif}"` },
           { status: 400 }
         );
       }
 
-      const transitionKey = `${existing.statut}_${statut}`;
+      const transitionKey = `${existing.statut}_${statutEffectif}`;
       const allowedRoles = DOSSIER_ROLE_TRANSITIONS[transitionKey];
 
       if (allowedRoles && userRole && !allowedRoles.includes(userRole)) {
-        return NextResponse.json({ erreur: `Le rôle '${userRole}' n'est pas autorisé à effectuer la transition de "${existing.statut}" vers "${statut}"` },
+        return NextResponse.json({ erreur: `Le rôle '${userRole}' n'est pas autorisé à effectuer la transition de "${existing.statut}" vers "${statutEffectif}"` },
           { status: 403 }
         );
       }
 
+      // ─── Circuit cible §1.3 : EN_PAIEMENT = rapprochement conforme ────────
+      // Impossible de passer en paiement sur la seule base d'un import ou d'une
+      // affectation : le dernier rapprochement du dossier doit être CONFIRMÉ
+      // (automatiquement — CORRESPONDANCE sans anomalie — ou manuellement avec
+      // justification pour un rapprochement partiel vérifié).
+      if (existing.statut === 'EN_COMPTABILITE' && statutEffectif === 'EN_PAIEMENT') {
+        const dernierRapprochement = await db.rapprochementLigne.findFirst({
+          where: { dossierId: id, statutRapprochement: RAPPROCHEMENT_STATUTS.CONFIRME },
+          orderBy: { date: 'desc' },
+        });
+        if (!dernierRapprochement) {
+          return NextResponse.json(
+            {
+              erreur: 'Transition bloquée : aucun rapprochement ISA × Comptabilité CONFIRMÉ pour ce dossier. ' +
+                'Lancez le rapprochement (POST /api/comptabilite/rapprochement) puis confirmez-le.',
+              raison: 'RAPPROCHEMENT_REQUIS',
+            },
+            { status: 422 }
+          );
+        }
+        if (dernierRapprochement.correspondance !== RAPPROCHEMENT_CORRESPONDANCES.CORRESPONDANCE
+            && !dernierRapprochement.justificationConfirmation) {
+          return NextResponse.json(
+            {
+              erreur: 'Transition bloquée : le rapprochement du dossier est PARTIEL (écarts détectés) et n\u2019a pas été ' +
+                'confirmé manuellement avec justification. Aucun passage automatique en paiement d\u2019un rapprochement incomplet.',
+              raison: 'RAPPROCHEMENT_INCOMPLET',
+              anomalies: JSON.parse(dernierRapprochement.anomalies || '[]'),
+            },
+            { status: 422 }
+          );
+        }
+        commentaireStatut.push(
+          `EN_PAIEMENT — rapprochement ISA × Comptabilité confirmé (${dernierRapprochement.correspondance}, ` +
+          `écart : ${dernierRapprochement.ecart ?? 0})`,
+        );
+      }
+
+      // ─── Circuit cible §1 : PAYÉ = preuve comptable ───────────────────────
+      // EN_PAIEMENT signifie « entré dans le circuit de paiement », PAS
+      // « réglé » : le règlement réel exige montant + date + référence.
+      if (existing.statut === 'EN_PAIEMENT' && statutEffectif === 'PAYE') {
+        const payeEffectif = montantPaye !== undefined ? (montantPaye || null) : existing.montantPaye;
+        const dateEffectif = datePaiement !== undefined ? datePaiement : existing.datePaiement;
+        const referenceEffectif = referencePaiement !== undefined ? referencePaiement : existing.referencePaiement;
+        if (!payeEffectif || (enNombre(payeEffectif) ?? 0) <= 0) {
+          return NextResponse.json(
+            {
+              erreur: 'Transition bloquée : le statut PAYE exige une preuve comptable (montant payé). ' +
+                'EN_PAIEMENT ne signifie pas que le règlement a été exécuté.',
+              raison: 'PREUVE_PAIEMENT_REQUISE',
+            },
+            { status: 422 }
+          );
+        }
+        if (!dateEffectif || !referenceEffectif || !referenceEffectif.trim()) {
+          return NextResponse.json(
+            {
+              erreur: 'Transition bloquée : le statut PAYE exige une preuve comptable (date de paiement + référence de paiement).',
+              raison: 'PREUVE_PAIEMENT_REQUISE',
+            },
+            { status: 422 }
+          );
+        }
+        commentaireStatut.push('PAYE — règlement confirmé par la comptabilité (montant, date et référence de paiement enregistrés)');
+      }
+
       // ─── Vérification du plafond à la transition EN_ANALYSE → VALIDE ──
-      if (existing.statut === 'EN_ANALYSE' && statut === 'VALIDE') {
+      // Circuit cible §4.4 : le barème et les plafonds portent sur le MONTANT
+      // RESTANT ÉLIGIBLE (après exclusion partielle), jamais sur le montant
+      // exclu ni deux fois le même dossier.
+      if (existing.statut === 'EN_ANALYSE' && statutEffectif === 'VALIDE') {
         const dossierAssureId = assureId || existing.assureId;
         if (dossierAssureId) {
           const plafondResult = await verifierPlafondAnnuel({
             assureId: dossierAssureId,
             societeId: existing.societeId,
             typeActe: existing.typeDossier,
-            montantDemande: enNombre(existing.montantReclame) ?? 0,
+            montantDemande: montantSoumisPlafond,
             prestataireId: prestataireId || existing.prestataireId || undefined,
             excludeDossierId: id,
             // P1 : tarification à la date de la prestation du dossier.
@@ -277,17 +463,64 @@ export async function PATCH(
     if (observations !== undefined) updateData.observations = observations || null;
     if (motifRejet !== undefined) updateData.motifRejet = motifRejet || null;
 
+    // ─── Circuit cible : preuve de paiement (COMPTABILITE) ──────────────────
+    if (montantPaye !== undefined) updateData.montantPaye = montantPaye || null;
+    if (datePaiement !== undefined) updateData.datePaiement = datePaiement ?? null;
+    if (referencePaiement !== undefined) updateData.referencePaiement = referencePaiement || null;
+
+    // ─── Circuit cible : priorité ────────────────────────────────────────────
+    if (priorite !== undefined) {
+      updateData.priorite = priorite;
+      if (prioriteChange) {
+        updateData.prioriteParId = userId || null;
+        updateData.prioriteLe = new Date();
+        commentaireStatut.push(
+          priorite === 'URGENTE'
+            ? `Priorité URGENTE posée${motifPriorite ? ` — motif : ${motifPriorite}` : ''}`
+            : 'Priorité ramenée à NORMALE',
+        );
+        if (motifPriorite !== undefined) updateData.motifPriorite = motifPriorite || null;
+      }
+    }
+
+    // ─── Circuit cible : exclusion médicale ──────────────────────────────────
+    if (exclusionDemandee) {
+      const exclu = enNombre(montantExclu) ?? 0;
+      const reclame = enNombre(existing.montantReclame) ?? 0;
+      const totale = egaux(exclu, reclame);
+      const reste = sommer([existing.montantReclame, -exclu]);
+      updateData.montantExclu = montantExclu;
+      updateData.montantEligible = reste;
+      updateData.typeExclusion = totale ? 'TOTALE' : 'PARTIELLE';
+      updateData.motifExclusion = motifExclusion || null;
+      updateData.excluParId = userId || null;
+      updateData.excluLe = new Date();
+      if (totale) {
+        // Compatibilité affichage portails : le motif de rejet porte le motif
+        // d'exclusion. Le montant initial (montantReclame) n'est JAMAIS écrasé.
+        updateData.motifRejet = motifExclusion || null;
+        commentaireStatut.push(
+          `Exclusion TOTALE — montant exclu : ${exclu}, montant restant éligible : 0. Motif : ${motifExclusion}`,
+        );
+      } else {
+        commentaireStatut.push(
+          `Exclusion PARTIELLE — montant demandé : ${reclame}, montant exclu : ${exclu}, ` +
+          `montant restant éligible : ${reste}. Motif : ${motifExclusion}`,
+        );
+      }
+    }
+
     // Auto-set dateTraitementTechnique si transition vers EN_ANALYSE
-    if (statut === 'EN_ANALYSE' && !existing.dateTraitementTechnique) {
+    if (statutEffectif === 'EN_ANALYSE' && !existing.dateTraitementTechnique) {
       updateData.dateTraitementTechnique = new Date();
     }
     // Auto-set dateReceptionDecompte si transition vers EN_COMPTABILITE
-    if (statut === 'EN_COMPTABILITE' && !existing.dateReceptionDecompte) {
+    if (statutEffectif === 'EN_COMPTABILITE' && !existing.dateReceptionDecompte) {
       updateData.dateReceptionDecompte = new Date();
     }
 
     // Si ni statut ni gestionnaire ni autre champ à modifier
-    if (!statut && Object.keys(updateData).length === 0) {
+    if (!statutEffectif && Object.keys(updateData).length === 0) {
       return NextResponse.json({ erreur: "Aucune modification demandée" },
         { status: 400 }
       );
@@ -300,13 +533,15 @@ export async function PATCH(
 
     const newHistorique = [...currentHistorique];
 
-    if (statut) {
+    if (statutEffectif) {
       // P3 : typage Zod à l'écriture — l'entrée est validée (strict)
       newHistorique.push(validerEntreeHistorique({
         date: new Date().toISOString(),
-        statut,
+        statut: statutEffectif,
         statutPrecedent: existing.statut,
-        commentaire: 'Changement via Kanban',
+        commentaire: commentaireStatut.length > 0
+          ? commentaireStatut.join(' ; ')
+          : 'Changement de statut',
         ...(userId ? { userId } : {}),
       }));
     }
@@ -314,7 +549,7 @@ export async function PATCH(
     if (assignComments.length > 0) {
       newHistorique.push(validerEntreeHistorique({
         date: new Date().toISOString(),
-        statut: existing.statut,
+        statut: statutEffectif ?? existing.statut,
         commentaire: assignComments.join('. '),
         ...(userId ? { userId } : {}),
       }));
@@ -329,9 +564,9 @@ export async function PATCH(
     // La transition EN_ANALYSE → VALIDE est aussi vérifiée en transaction
     // (montants modifiés, pré-réservations concurrentes).
     const transitionEntreeConsommation =
-      statut === 'EN_ANALYSE' && existing.statut === 'RECU' && !!(assureId || existing.assureId);
+      statutEffectif === 'EN_ANALYSE' && existing.statut === 'RECU' && !!(assureId || existing.assureId);
     const transitionValide =
-      statut === 'VALIDE' && existing.statut === 'EN_ANALYSE' && !!(assureId || existing.assureId);
+      statutEffectif === 'VALIDE' && existing.statut === 'EN_ANALYSE' && !!(assureId || existing.assureId);
     // BIZ-1 : un changement de montantValide sur un dossier DÉJÀ en
     // consommation modifie le plafond consommé — il est sérialisé comme les
     // transitions (verrou FOR UPDATE + re-vérification dans la transaction).
@@ -374,20 +609,31 @@ export async function PATCH(
               statut: { in: ['EN_ANALYSE', 'VALIDE', 'EN_COMPTABILITE', 'EN_PAIEMENT', 'PAYE'] },
               id: { not: id },
             },
-            select: { montantPaye: true, montantValide: true, montantReclame: true },
+            select: { montantPaye: true, montantValide: true, montantEligible: true, montantReclame: true },
           });
+          // Circuit cible §4.4 : la consommation porte sur le montant restant
+          // éligible quand une exclusion partielle a été décidée — les montants
+          // exclus ne sont jamais comptés deux fois.
           const consomme = sommer(
-            dossiersAnnee.map(d => d.montantPaye ?? d.montantValide ?? d.montantReclame),
+            dossiersAnnee.map(d =>
+              d.montantPaye ?? d.montantValide
+                ?? (d.montantEligible ? enNombre(d.montantEligible) : null)
+                ?? d.montantReclame),
           );
           if (transitionEntreeConsommation || transitionValide) {
             // ─── BIZ-1 : contrôle sur le montant EFFECTIVEMENT consommé ──
-            // Après la transition, le dossier consomme
-            // max(montantReclame, montantValide) — le contrôle porte sur ce
-            // montant, symétriquement à la branche d'entrée en consommation.
-            const maxConsommable = Math.max(
-              enNombre(existing.montantReclame) ?? 0,
-              enNombre(montantValide ?? existing.montantValide) ?? 0,
-            );
+            // Après la transition, le dossier consomme le montant restant
+            // éligible (exclusion partielle) sinon max(montantReclame,
+            // montantValide) — symétriquement à la branche d'entrée.
+            const maxConsommable = montantEligibleEffectif
+              ? Math.max(
+                  montantEligibleEffectif,
+                  enNombre(montantValide ?? existing.montantValide) ?? 0,
+                )
+              : Math.max(
+                  enNombre(existing.montantReclame) ?? 0,
+                  enNombre(montantValide ?? existing.montantValide) ?? 0,
+                );
             if (superieurOuEgal(
               consomme.plus(maxConsommable),
               baremeTx.plafond,
@@ -399,9 +645,10 @@ export async function PATCH(
           } else if (montantValideChange) {
             // ─── BIZ-1 : montantValide modifié hors transition ──────────
             // La contribution future du dossier au plafond devient
-            // montantPaye ?? nouveau montantValide ?? montantReclame.
+            // montantPaye ?? nouveau montantValide ?? montant éligible ?? montantReclame.
             const contributionFuture = existing.montantPaye
               ?? nouveauMontantValide
+              ?? montantEligibleEffectif
               ?? existing.montantReclame;
             if (superieurOuEgal(
               consomme.plus(enNombre(contributionFuture) ?? 0),
@@ -418,7 +665,7 @@ export async function PATCH(
       const dossier = await tx.dossier.update({
         where: { id },
         data: {
-          ...(statut ? { statut } : {}),
+          ...(statutEffectif ? { statut: statutEffectif } : {}),
           ...updateData,
           historique: serialiserHistorique(newHistorique),
         },
@@ -437,7 +684,7 @@ export async function PATCH(
       await synchroniserEtapes(tx, {
         dossierId: id,
         statutAvant: existing.statut,
-        statutApres: statut ?? null,
+        statutApres: statutEffectif ?? null,
         gestionnairesApres: {
           ACCUEIL: updateData.gestionnaireAccueilId !== undefined
             ? (updateData.gestionnaireAccueilId as string | null)
@@ -473,7 +720,7 @@ export async function PATCH(
     // ─── Audit champ par champ (1 operationId pour l'opération) ────────────
     // Valeurs converties comme en base pour éviter les faux positifs de diff
     const valeursEnvoyees: Record<string, unknown> = { ...updateData };
-    if (statut) valeursEnvoyees.statut = statut;
+    if (statutEffectif) valeursEnvoyees.statut = statutEffectif;
     const { nom: auditNom, id: auditId } = await getUserInfoFromRequest(request);
     await logAuditOperation({
       entite: 'Dossier', entiteId: id, action: 'MODIFICATION',

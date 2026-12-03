@@ -39,10 +39,14 @@ type Tx = Prisma.TransactionClient;
 export const SERVICES_KPI = ['ACCUEIL', 'TECHNIQUE', 'CONTROLE_MEDICAL', 'COMPTABILITE'] as const;
 export type ServiceKpi = (typeof SERVICES_KPI)[number];
 
-/** Service responsable d'un dossier selon son statut (null = terminal). */
+/**
+ * Service responsable d'un dossier selon son statut (null = terminal).
+ * CIRCUIT CIBLE : l'analyse (EN_ANALYSE) appartient au médecin conseil
+ * (service CONTROLE_MEDICAL, rôle SANTE) — plus au service TECHNIQUE.
+ */
 export const SERVICE_PAR_STATUT: Record<string, ServiceKpi | null> = {
   RECU: 'ACCUEIL',
-  EN_ANALYSE: 'TECHNIQUE',
+  EN_ANALYSE: 'CONTROLE_MEDICAL',
   VALIDE: 'TECHNIQUE',
   EN_COMPTABILITE: 'COMPTABILITE',
   EN_PAIEMENT: 'COMPTABILITE',
