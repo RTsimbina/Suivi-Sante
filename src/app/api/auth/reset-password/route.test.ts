@@ -125,6 +125,27 @@ describe('reset-password — jetons et rate limiting P1', () => {
     expect(args.data.password).not.toContain('NouveauMot1');
   });
 
+  it('BUG-005 : réinitialisation → sessionVersion incrémentée DANS la même mise à jour (sessions révoquées)', async () => {
+    const token = jwt.sign(
+      { email: 'u@exemple.mg', userId: 'u1', purpose: 'password_reset' },
+      SECRET,
+      { expiresIn: '30m' },
+    );
+    dbMocks.utilisateur.findUnique.mockResolvedValueOnce({
+      id: 'u1', email: 'u@exemple.mg', actif: true,
+    });
+    const res = await POST(requetePost(token, IP_BASE()));
+    expect(res.status).toBe(200);
+    const args = dbMocks.utilisateur.update.mock.calls[0][0] as {
+      data: { password: string; sessionVersion: unknown };
+    };
+    // Toute session ouverte (autres appareils, jeton volé) est refusée dès la
+    // première requête protégée — l'incrément est dans la MÊME mise à jour.
+    expect(args.data.sessionVersion).toEqual({ increment: 1 });
+    const corps = (await res.json()) as { sessionsRevoquees?: boolean };
+    expect(corps.sessionsRevoquees).toBe(true);
+  });
+
   it('compte désactivé → 400 « Compte introuvable ou désactivé »', async () => {
     const token = jwt.sign(
       { email: 'off@exemple.mg', userId: 'u2', purpose: 'password_reset' },

@@ -463,6 +463,23 @@ export async function PUT(request: NextRequest) {
       data.password = await hash(password, 12);
     }
 
+    // ─── BUG-005 — Révocation immédiate des sessions après changement de
+    // RÔLE ou de MOT DE PASSE (partie admin) : les privilèges dérivent du
+    // rôle porté par le JWT (8 h) — sans incrément de sessionVersion, un
+    // compte dont le rôle vient d'être abaissé/permuté conserve ses ANCIENNES
+    // autorisations jusqu'à expiration du jeton, et un mot de passe réinitialisé
+    // par l'admin laisse vivre les sessions ouvertes (y compris d'autres
+    // appareils). L'incrément est fait DANS LA MÊME mise à jour (atomicité)
+    // : tout jeton émis avant l'opération est REFUSÉ à la première requête
+    // protégée (src/lib/session-revocation.ts) et re-émet un jeton portant
+    // le nouveau rôle. Un rôle soumis à l'identique ne révoque pas (pas de
+    // changement réel) ; pour le mot de passe (hash non comparable) toute
+    // réinitialisation révoque.
+    const roleChange = data.role !== undefined && data.role !== existing.role;
+    if (roleChange || data.password !== undefined) {
+      data.sessionVersion = { increment: 1 };
+    }
+
     // ─── R2 — serviceResponsable (portée « son service ») ────────────────────
     // Règle croisée : un compte RESPONSABLE_SERVICE DOIT conserver un service
     // géré (la mise à jour étant partielle, le service peut déjà être posé en
@@ -526,6 +543,10 @@ export async function PUT(request: NextRequest) {
       modifications.push({ champ: 'password', ancienne: '(hash existant)', nouvelle: '(modifié)' });
     }
     for (const m of modifications) {
+      // BUG-005 : la révocation des sessions (rôle/password changés) est
+      // tracée dans les métadonnées — JAMAIS de jeton, cookie ou secret.
+      const sessionsRevoquees =
+        (m.champ === 'role' && roleChange) || m.champ === 'password';
       await logParametreChange({
         entite: 'Utilisateur',
         entiteId: id,
@@ -535,6 +556,7 @@ export async function PUT(request: NextRequest) {
         modifiePar: auteurNom,
         modifieParId: auteurId,
         objet: existing.email,
+        ...(sessionsRevoquees ? { metadonnees: JSON.stringify({ sessionsRevoquees: true }) } : {}),
         request,
       });
     }

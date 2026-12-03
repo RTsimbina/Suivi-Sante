@@ -95,15 +95,21 @@ export async function POST(request: NextRequest) {
     const newPasswordHash = await hash(newPassword, 12);
 
     // Mettre à jour le mot de passe
+    // BUG-005 — Révocation immédiate : l'incrément de sessionVersion DANS LA
+    // MÊME mise à jour refuse tout jeton JWT émis avant la réinitialisation
+    // (autres appareils, session volée) à la première requête protégée
+    // (src/lib/session-revocation.ts) — un lien « mot de passe oublié » sans
+    // révocation laisserait un attaquant connecté malgré le nouveau mot de passe.
     await db.utilisateur.update({
       where: { id: user.id },
-      data: { password: newPasswordHash },
+      data: { password: newPasswordHash, sessionVersion: { increment: 1 } },
     });
 
-    console.log(`[AUTH] Mot de passe réinitialisé avec succès pour : ${user.email}`);
+    console.log(`[AUTH] Mot de passe réinitialisé avec succès pour : ${user.email} (sessions révoquées)`);
 
     return NextResponse.json({
-      message: 'Mot de passe modifié avec succès. Vous pouvez maintenant vous connecter.',
+      message: 'Mot de passe modifié avec succès. Toutes les sessions ouvertes ont été révoquées — veuillez vous reconnecter.',
+      sessionsRevoquees: true,
     });
   } catch (error) {
     console.error('[AUTH] Erreur reset-password:', error);

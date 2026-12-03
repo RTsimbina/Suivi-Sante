@@ -615,3 +615,100 @@ describe('P1 Révocation des sessions — PATCH /api/utilisateurs', () => {
     );
   });
 });
+
+// ─── BUG-005 — Révocation des sessions après changement de RÔLE / MOT DE PASSE
+// (PUT admin) : le rôle des privilèges est porté par le JWT (8 h) — un
+// abaissement/permutation de rôle doit révoquer immédiatement (sessionVersion
+// incrémentée DANS la même mise à jour), sinon les sessions ouvertes gardent
+// leurs anciennes autorisations jusqu'à expiration du jeton. Idem pour toute
+// réinitialisation de mot de passe par l'admin.
+describe('BUG-005 Révocation des sessions — PUT /api/utilisateurs', () => {
+  const EXISTANT = { id: 'u-ex', email: 'agent@suivisante.mg', nom: 'Agent Test', role: 'ACCUEIL', actif: true };
+
+  beforeEach(() => {
+    auditMocks.logParametreChange.mockClear();
+    auditMocks.getUserInfoFromRequest.mockResolvedValue({
+      nom: 'Admin', id: 'u-admin', role: 'ADMINISTRATEUR',
+    });
+  });
+
+  it('changement de rôle → sessionVersion incrémentée DANS la même mise à jour', async () => {
+    dbMocks.utilisateurFindUnique.mockResolvedValue(EXISTANT);
+    dbMocks.utilisateurUpdate.mockResolvedValue({ ...EXISTANT, role: 'COMPTABILITE' });
+
+    const res = await PUT(requetePut({ id: 'u-ex', role: 'COMPTABILITE' }));
+
+    expect(res.status).toBe(200);
+    expect(dbMocks.utilisateurUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'u-ex' },
+        data: expect.objectContaining({
+          role: 'COMPTABILITE',
+          sessionVersion: { increment: 1 },
+        }),
+      })
+    );
+  });
+
+  it('abaissement de rôle (COMPTABILITE → ACCUEIL) → révocation AUSSI', async () => {
+    dbMocks.utilisateurFindUnique.mockResolvedValue({ ...EXISTANT, role: 'COMPTABILITE' });
+    dbMocks.utilisateurUpdate.mockResolvedValue({ ...EXISTANT, role: 'ACCUEIL' });
+
+    const res = await PUT(requetePut({ id: 'u-ex', role: 'ACCUEIL' }));
+
+    expect(res.status).toBe(200);
+    expect(dbMocks.utilisateurUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          role: 'ACCUEIL',
+          sessionVersion: { increment: 1 },
+        }),
+      })
+    );
+  });
+
+  it('rôle soumis à l\'identique → PAS de révocation (pas de changement réel)', async () => {
+    dbMocks.utilisateurFindUnique.mockResolvedValue(EXISTANT);
+    dbMocks.utilisateurUpdate.mockResolvedValue(EXISTANT);
+
+    const res = await PUT(requetePut({ id: 'u-ex', role: 'ACCUEIL' }));
+
+    expect(res.status).toBe(200);
+    expect(dbMocks.utilisateurUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.not.objectContaining({ sessionVersion: expect.anything() }),
+      })
+    );
+  });
+
+  it('mot de passe réinitialisé par l\'admin → révocation immédiate des sessions ouvertes', async () => {
+    dbMocks.utilisateurFindUnique.mockResolvedValue(EXISTANT);
+    dbMocks.utilisateurUpdate.mockResolvedValue(EXISTANT);
+
+    const res = await PUT(requetePut({ id: 'u-ex', password: 'nouveauMotDePasse1' }));
+
+    expect(res.status).toBe(200);
+    expect(dbMocks.utilisateurUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          password: '$2a$12$hashed',
+          sessionVersion: { increment: 1 },
+        }),
+      })
+    );
+  });
+
+  it('audit : révocation tracée dans les métadonnées (role), JAMAIS de secret', async () => {
+    dbMocks.utilisateurFindUnique.mockResolvedValue(EXISTANT);
+    dbMocks.utilisateurUpdate.mockResolvedValue({ ...EXISTANT, role: 'COMPTABILITE' });
+
+    await PUT(requetePut({ id: 'u-ex', role: 'COMPTABILITE' }));
+
+    const appelRole = auditMocks.logParametreChange.mock.calls
+      .map((c) => c[0])
+      .find((a: { champ: string }) => a.champ === 'role');
+    expect(appelRole).toBeDefined();
+    expect(JSON.parse((appelRole as { metadonnees: string }).metadonnees).sessionsRevoquees).toBe(true);
+    expect(JSON.stringify(auditMocks.logParametreChange.mock.calls)).not.toContain('session-token');
+  });
+});
