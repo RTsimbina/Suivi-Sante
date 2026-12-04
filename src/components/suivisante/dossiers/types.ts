@@ -25,6 +25,10 @@ export interface DossierDetail {
   partPatient: number | null;
   partEntreprise: number | null;
   motifRejet: string | null;
+  // ─── Saisie manuelle Règlement — données facture prestataire ───────────────
+  numeroTP?: string | null;
+  numeroFacture?: string | null;
+  nombreFactures?: number | null;
   dateTraitementTechnique: string | null;
   dateReceptionDecompte: string | null;
   datePaiement: string | null;

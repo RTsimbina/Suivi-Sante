@@ -186,6 +186,13 @@ model Dossier {
   datePaiement              DateTime?
   referencePaiement         String?
   montantPaye               Decimal?   @db.Decimal(18, 2)
+  // ─── Saisie manuelle Règlement — données facture prestataire ──────────────
+  // Renseignés à la réception d'une facture prestataire (flux 2) : numéro TP
+  // (tiers payant), référence de la facture et nombre de factures regroupées
+  // dans le dossier. NULLables : le flux Remboursement ne les utilise pas.
+  numeroTP                  String?
+  numeroFacture             String?
+  nombreFactures            Int?
   gestionnaireComptaId      String?
   gestionnaireCompta        Gestionnaire? @relation("GestionnaireCompta", fields: [gestionnaireComptaId], references: [id])
   // ─── Circuit cible §3 — PRIORITÉ (URGENT ≠ type de dossier) ───────────────

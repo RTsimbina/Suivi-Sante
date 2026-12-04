@@ -21,6 +21,7 @@ import { Separator } from '@/components/ui/separator';
 import { Plus, Loader2 } from 'lucide-react';
 import FormBeneficiaire from './dossier-form/form-beneficiaire';
 import FormDetails from './dossier-form/form-details';
+import FormFacture from './dossier-form/form-facture';
 import FormCalcul from './dossier-form/form-calcul';
 import FormJustificatifs from './dossier-form/form-justificatifs';
 import { useDossierForm } from './dossier-form/use-dossier-form';
@@ -62,6 +63,7 @@ export default function DossierForm({ onSuccess, defaultCategorie }: DossierForm
           onPrestataireChange={form.setPrestataire}
           prestatairesList={form.prestatairesList}
           societes={form.societes}
+          categorieDossier={form.categorieDossier}
         />
 
         <Separator />
@@ -80,6 +82,20 @@ export default function DossierForm({ onSuccess, defaultCategorie }: DossierForm
 
         {/* Auto-calculation: Ticket modérateur */}
         <FormCalcul calculResult={form.calculResult} calculLoading={form.calculLoading} />
+
+        {/* Section 2 bis: Facture prestataire (flux Règlement uniquement) */}
+        {form.categorieDossier === 'REGLEMENT_PRESTATAIRE' && (
+          <FormFacture
+            numeroTP={form.numeroTP}
+            onNumeroTPChange={form.setNumeroTP}
+            numeroFacture={form.numeroFacture}
+            onNumeroFactureChange={form.setNumeroFacture}
+            nombreFactures={form.nombreFactures}
+            onNombreFacturesChange={form.setNombreFactures}
+            dateReception={form.dateReception}
+            onDateReceptionChange={form.setDateReception}
+          />
+        )}
 
         <Separator />
 

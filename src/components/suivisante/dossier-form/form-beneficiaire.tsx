@@ -26,6 +26,7 @@ interface FormBeneficiaireProps {
   onPrestataireChange: (valeur: string) => void;
   prestatairesList: PrestataireOption[];
   societes: Societe[];
+  categorieDossier?: string;
 }
 
 export default function FormBeneficiaire({
@@ -36,7 +37,10 @@ export default function FormBeneficiaire({
   dateSoins, onDateSoinsChange,
   prestataire, onPrestataireChange, prestatairesList,
   societes,
+  categorieDossier,
 }: FormBeneficiaireProps) {
+  // Flux Règlement Prestataire : le prestataire est l'émetteur de la facture.
+  const estReglement = categorieDossier === 'REGLEMENT_PRESTATAIRE';
   return (
     <div className="space-y-1">
       <h4 className="text-sm font-semibold text-foreground">Informations du bénéficiaire</h4>
@@ -70,7 +74,7 @@ export default function FormBeneficiaire({
           <Input type="date" value={dateSoins} onChange={e => onDateSoinsChange(e.target.value)} />
         </div>
         <div className="space-y-1.5">
-          <Label>Prestataire médical</Label>
+          <Label>{estReglement ? 'Prestataire' : 'Prestataire médical'}</Label>
           <select value={prestataire} onChange={e => onPrestataireChange(e.target.value)} className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors">
             <option value="">Sélectionner...</option>
             {prestatairesList.filter(p => p.actif !== false).map(p => (

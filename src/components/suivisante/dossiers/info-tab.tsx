@@ -27,6 +27,13 @@ export default function InfoTab({ dossier }: { dossier: DossierDetail }) {
       <InfoSection title="Détails du dossier">
         <InfoRow label="Type" value={typeDossierLabel(dossier.typeDossier)} />
         <InfoRow label="Source" value={dossier.source} />
+        {(dossier.numeroTP || dossier.numeroFacture || dossier.nombreFactures != null) && (
+          <>
+            <InfoRow label="Numéro TP" value={dossier.numeroTP} />
+            <InfoRow label="Numéro de facture" value={dossier.numeroFacture} />
+            <InfoRow label="Nombre de factures" value={dossier.nombreFactures != null ? String(dossier.nombreFactures) : null} />
+          </>
+        )}
         <InfoRow label="Montant réclamé" value={formatMontant(dossier.montantReclame)} icon={CreditCard} highlight />
         {dossier.montantValide !== null && (
           <InfoRow label="Montant validé" value={formatMontant(dossier.montantValide)} />

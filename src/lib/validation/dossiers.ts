@@ -44,6 +44,12 @@ export const dossierCreateSchema = z.object({
   source: sourceDossierSchema.default("MANUEL"),
   montantValide: montantNonNegatifOptionnel,
   ticketModerateur: montantNonNegatifOptionnel,
+  // ─── Saisie manuelle Règlement — données facture prestataire ──────────────
+  // Renseignés à la réception d'une facture prestataire (flux 2) ; NULLables
+  // car le flux Remboursement Assuré ne les utilise pas.
+  numeroTP: texteOptionnel(100),
+  numeroFacture: texteOptionnel(100),
+  nombreFactures: z.number().int().min(1).max(10000).nullish(),
 });
 
 export type DossierCreateInput = z.infer<typeof dossierCreateSchema>;

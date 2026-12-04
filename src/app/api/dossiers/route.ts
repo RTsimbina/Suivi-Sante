@@ -164,6 +164,9 @@ export async function POST(request: NextRequest) {
       source,
       montantValide,
       ticketModerateur,
+      numeroTP,
+      numeroFacture,
+      nombreFactures,
     } = parsed.data;
     // numeroDossier du client volontairement ignoré : généré côté serveur
     // (voir numéro-dossier.ts — avant : total+1 calculé sur la liste du
@@ -363,6 +366,10 @@ export async function POST(request: NextRequest) {
         baremeValideAu: baremeReference?.valideAu ? new Date(baremeReference.valideAu) : null,
         moyenPaiement: moyenPaiement ?? null,
         observations: observations ?? null,
+        // ─── Saisie manuelle Règlement — données facture prestataire ────────
+        numeroTP: numeroTP ?? null,
+        numeroFacture: numeroFacture ?? null,
+        nombreFactures: nombreFactures ?? null,
         statut: "RECU",
         source,
         montantValide: finalMontantValide,

@@ -28,12 +28,15 @@ export default function FormDetails({
   montantReclame, onMontantChange,
   moyenPaiement, onMoyenPaiementChange,
 }: FormDetailsProps) {
+  // Flux Règlement Prestataire : libellés métier « facture » (le montant
+  // réclamé EST le montant de la facture prestataire dans ce flux).
+  const estReglement = categorieDossier === 'REGLEMENT_PRESTATAIRE';
   return (
     <div className="space-y-1">
       <h4 className="text-sm font-semibold text-foreground">Détails du dossier</h4>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <div className="space-y-1.5">
-          <Label>Type de soins *</Label>
+          <Label>{estReglement ? 'Type de dossier *' : 'Type de soins *'}</Label>
           <select value={typeDossier} onChange={e => onTypeDossierChange(e.target.value)} className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors" required>
             <option value="">Sélectionner...</option>
             {getPrestationSelectOptions().map(group => (
@@ -53,7 +56,7 @@ export default function FormDetails({
           </select>
         </div>
         <div className="space-y-1.5">
-          <Label>Montant réclamé (Ar) *</Label>
+          <Label>{estReglement ? 'Montant de la facture (Ar) *' : 'Montant réclamé (Ar) *'}</Label>
           <Input type="number" step="0.01" value={montantReclame} onChange={e => onMontantChange(e.target.value)} placeholder="0.00" required />
         </div>
         <div className="space-y-1.5">

@@ -43,6 +43,13 @@ export function useDossierForm({ onSuccess, defaultCategorie }: UseDossierFormOp
   const [moyenPaiement, setMoyenPaiement] = useState('');
   const [observations, setObservations] = useState('');
   const [categorieDossier, setCategorieDossier] = useState(defaultCategorie || '');
+  // ─── Saisie manuelle Règlement — données facture prestataire ──────────────
+  // Date de réception saisissable (défaut : aujourd'hui — comportement
+  // identique à l'ancien envoi automatique pour le flux Remboursement).
+  const [numeroTP, setNumeroTP] = useState('');
+  const [numeroFacture, setNumeroFacture] = useState('');
+  const [nombreFactures, setNombreFactures] = useState('');
+  const [dateReception, setDateReception] = useState(new Date().toISOString().split('T')[0]);
   const [files, setFiles] = useState<UploadedFile[]>([]);
 
   // Ticket modérateur auto-calculation
@@ -130,9 +137,18 @@ export function useDossierForm({ onSuccess, defaultCategorie }: UseDossierFormOp
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!beneficiaire || !societeId || !typeDossier || !montantReclame) {
+    if (!beneficiaire || !societeId || !typeDossier || !montantReclame || !dateReception) {
       toast.error('Veuillez remplir les champs obligatoires (*)');
       return;
+    }
+    // Nombre de factures : entier ≥ 1 si renseigné
+    let nbFactures: number | undefined;
+    if (nombreFactures) {
+      nbFactures = parseInt(nombreFactures, 10);
+      if (Number.isNaN(nbFactures) || nbFactures < 1) {
+        toast.error('Le nombre de factures doit être un entier supérieur ou égal à 1');
+        return;
+      }
     }
     setLoading(true);
     try {
@@ -140,7 +156,7 @@ export function useDossierForm({ onSuccess, defaultCategorie }: UseDossierFormOp
       // (POST /api/dossiers — avant : total+1 calculé ici sur la liste,
       // source de doublons dès deux créations simultanées).
       const postData: Record<string, unknown> = {
-        dateReception: new Date().toISOString().split('T')[0],
+        dateReception,
         societeId,
         beneficiaire,
         typeDossier,
@@ -149,6 +165,10 @@ export function useDossierForm({ onSuccess, defaultCategorie }: UseDossierFormOp
         gestionnaireAccueilId: gestionnaires[0]?.id || null,
         assureId: assure || undefined,
         prestataireId: prestataire || undefined,
+        // ─── Saisie manuelle Règlement — données facture prestataire ────────
+        numeroTP: numeroTP || undefined,
+        numeroFacture: numeroFacture || undefined,
+        nombreFactures: nbFactures,
       };
 
       // Auto-fill ticket modérateur fields if calculation is available
@@ -218,6 +238,8 @@ export function useDossierForm({ onSuccess, defaultCategorie }: UseDossierFormOp
       // Reset
       setBeneficiaire(''); setAssure(''); setNSS(''); setSocieteId(''); setDateSoins('');
       setPrestataire(''); setTypeDossier(''); setCategorieDossier(''); setMontantReclame(''); setMoyenPaiement(''); setObservations('');
+      setNumeroTP(''); setNumeroFacture(''); setNombreFactures('');
+      setDateReception(new Date().toISOString().split('T')[0]);
       setFiles([]);
       setCalculResult(null);
       onSuccess?.();
@@ -243,6 +265,11 @@ export function useDossierForm({ onSuccess, defaultCategorie }: UseDossierFormOp
     moyenPaiement, setMoyenPaiement,
     observations, setObservations,
     categorieDossier, setCategorieDossier,
+    // saisie manuelle règlement — facture prestataire
+    numeroTP, setNumeroTP,
+    numeroFacture, setNumeroFacture,
+    nombreFactures, setNombreFactures,
+    dateReception, setDateReception,
     // calcul
     calculResult, calculLoading,
     // justificatifs
