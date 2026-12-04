@@ -243,6 +243,9 @@ model Dossier {
   @@index([prestataireId])
   @@index([createdAt])
   @@index([statut, createdAt])
+  // Circuit cible — filtre « urgents uniquement » des files de travail et
+  // tableaux de bord (index créé par la migration 20261203100000).
+  @@index([priorite])
   etapesKpi                 EtapeTraitement[] @relation("EtapesDossier")
   dicDemandes               DicDemande[]
   rapprochements            RapprochementLigne[]
@@ -309,7 +312,7 @@ model DicEchange {
 model RapprochementLigne {
   id                  String   @id @default(cuid())
   dossierId           String
-  dossier             Dossier  @relation(fields: [dossierId], references: [id])
+  dossier             Dossier  @relation(fields: [dossierId], references: [id], onDelete: Cascade)
   // CORRESPONDANCE | PARTIELLE | AUCUNE (statuts.ts RAPPROCHEMENT_CORRESPONDANCES)
   correspondance      String
   // Critère de rapprochement fiable utilisé (numeroDossier) + indices
