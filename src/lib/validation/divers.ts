@@ -1,4 +1,4 @@
-// ─── Schémas Zod — Réception, emails, profil, auth, reporting, santé, ───────
+// ─── Schémas Zod — emails, profil, auth, reporting, santé, ──────────────────
 //     portail, chat, session
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -12,40 +12,9 @@ import {
   idSchema,
   montantNonNegatifOptionnel,
   motDePasseSchema,
-  statutCourrielSchema,
-  typeCourrielSchema,
   texteOptionnel,
   texteCourt,
 } from "./common";
-
-// ─── Réception des courriels (/api/reception/courriels) ─────────────────────
-
-export const courrielCreateSchema = z.object({
-  type: typeCourrielSchema,
-  expediteur: texteCourt(200, "L'expéditeur"),
-  objet: texteCourt(300, "L'objet"),
-  societeId: idOptionnel,
-  beneficiaire: texteOptionnel(200),
-  // FIX audit : le PATCH de cette ressource ne contrôlait pas le montant —
-  // même règle pour POST et PATCH maintenant.
-  montant: montantNonNegatifOptionnel,
-  dateCourriel: dateOptionnelle,
-  dateSoins: dateOptionnelle,
-  prestataire: texteOptionnel(200),
-});
-
-export const courrielUpdateSchema = z.object({
-  statut: statutCourrielSchema.optional(),
-  observations: texteOptionnel(2000),
-  dossierId: idOptionnel,
-  societeId: idOptionnel,
-  beneficiaire: texteOptionnel(200),
-  // FIX audit : aucun contrôle type/positivité sur le PATCH avant.
-  montant: montantNonNegatifOptionnel,
-  dateSoins: dateOptionnelle,
-  prestataire: texteOptionnel(200),
-  objet: texteOptionnel(300),
-});
 
 // ─── Configuration SMTP (/api/email-config) ─────────────────────────────────
 

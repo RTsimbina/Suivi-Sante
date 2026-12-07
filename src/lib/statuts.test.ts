@@ -13,8 +13,6 @@ import {
   APPEL_FONDS_STATUTS,
   APPEL_FONDS_STATUT_VALEURS,
   APPEL_FONDS_TRANSITIONS,
-  COURRIEL_STATUTS,
-  COURRIEL_STATUT_VALEURS,
   dossierStatutLabel,
   dossierStatutBadge,
   transitionDossierAutorisee,
@@ -140,12 +138,5 @@ describe('Statuts — Appel de fonds', () => {
       expect(APPEL_FONDS_STATUT_VALEURS).toContain(de);
       for (const v of vers) expect(APPEL_FONDS_STATUT_VALEURS).toContain(v);
     }
-  });
-});
-
-describe('Statuts — Courriel', () => {
-  it('contient les 3 statuts avec config complète', () => {
-    expect(COURRIEL_STATUT_VALEURS).toEqual(['RECU', 'TRAITE', 'REJETE']);
-    assertReferentielStatutValide(COURRIEL_STATUTS);
   });
 });

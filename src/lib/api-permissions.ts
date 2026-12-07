@@ -380,15 +380,6 @@ export const API_PERMISSIONS: Record<
   '/api/entreprises': {
     roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'],
   },
-  '/api/reception/courriels': {
-    roles: ['ADMINISTRATEUR', 'ACCUEIL'],
-    methods: {
-      POST: ['ADMINISTRATEUR', 'ACCUEIL'],
-      PUT: ['ADMINISTRATEUR', 'ACCUEIL'],
-      PATCH: ['ADMINISTRATEUR', 'ACCUEIL'],
-      DELETE: ['ADMINISTRATEUR'],
-    },
-  },
 };
 
 export interface PermissionCheckResult {

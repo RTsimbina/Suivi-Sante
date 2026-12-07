@@ -8,7 +8,7 @@
  *
  * Correctif vérifié ici :
  *   1. Dépendances bloquantes détectées AVANT suppression (dossiers, assurés,
- *      contrats, courriels, sessions bot, configurations d'appels de fonds) →
+ *      contrats, sessions bot, configurations d'appels de fonds) →
  *      409 détaillé, RIEN n'est supprimé (traçabilité préservée) ;
  *   2. Suppression ATOMIQUE dans UNE transaction (barèmes → contrats → société)
  *      — tout échec intermédiaire = ROLLBACK complet ;
@@ -29,7 +29,6 @@ const dbMocks = vi.hoisted(() => {
     dossierCount: vi.fn(),
     assureCount: vi.fn(),
     contratCount: vi.fn(),
-    courrielCount: vi.fn(),
     botSessionCount: vi.fn(),
     modeCalculCount: vi.fn(),
   };
@@ -42,7 +41,6 @@ const dbMocks = vi.hoisted(() => {
     contrat: { count: delegues.contratCount, deleteMany: delegues.contratDeleteMany },
     dossier: { count: delegues.dossierCount },
     assure: { count: delegues.assureCount },
-    courriel: { count: delegues.courrielCount },
     botSession: { count: delegues.botSessionCount },
     modeCalculAppelFonds: { count: delegues.modeCalculCount },
   };
@@ -86,7 +84,6 @@ beforeEach(() => {
   dbMocks.dossierCount.mockResolvedValue(0);
   dbMocks.assureCount.mockResolvedValue(0);
   dbMocks.contratCount.mockResolvedValue(0);
-  dbMocks.courrielCount.mockResolvedValue(0);
   dbMocks.botSessionCount.mockResolvedValue(0);
   dbMocks.modeCalculCount.mockResolvedValue(0);
   dbMocks.societeFindUnique.mockResolvedValue(SOCIETE);

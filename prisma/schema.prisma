@@ -75,7 +75,6 @@ model Societe {
   baremes   Bareme[]
   dossiers  Dossier[]
   contrats  Contrat[]
-  courriels Courriel[]
   assures   Assure[]
   contacts  EntrepriseContact[]
   prestataires PrestataireSociete[]
@@ -233,7 +232,6 @@ model Dossier {
   commentaires              Commentaire[]
   justificatifs             Justificatif[]
   importations              ImportDossier[]
-  courriel                  Courriel?
 
   // ─── ARC-02 : index cœur — listes/KPI/exports et contrôle de plafond ─────
   // (societeId, statut, dateReception) : listes isolées par société + filtre
@@ -552,32 +550,6 @@ model PrestataireSociete {
   updatedAt     DateTime    @updatedAt
 
   @@unique([prestataireId, societeId])
-}
-
-model Courriel {
-  id              String     @id @default(cuid())
-  type            String
-  expediteur      String
-  objet           String
-  societeId       String?
-  societe         Societe?   @relation(fields: [societeId], references: [id])
-  beneficiaire    String?
-  montant         Decimal?  @db.Decimal(18, 2)
-  dateCourriel    DateTime   @default(now())
-  dateSoins       DateTime?
-  prestataire     String?
-  statut          String     @default("RECU")
-  traitePar       String?
-  dateTraitement  DateTime?
-  observations    String?
-  dossierId       String?    @unique
-  dossier         Dossier?   @relation(fields: [dossierId], references: [id])
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
-
-  // ARC-02 : index cœur — tri de la réception et filtrage par société
-  @@index([statut, dateCourriel])
-  @@index([societeId])
 }
 
 model MessageBot {

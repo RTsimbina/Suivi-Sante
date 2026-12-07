@@ -461,47 +461,10 @@ async function main() {
   }
   console.log(`  ✅ ${commentCount} commentaires créés`);
 
-  // ── 11. Quelques courriels de démonstration ──
-  const courrielsData = [
-    {
-      type: 'FACTURE_PRESTATAIRE', expediteur: 'Clinique Sainte Marie',
-      objet: 'Facture #INV-2026-0456 - Hospitalisation Mme Rasoa',
-      societeId: societes['TELMA Madagascar'], beneficiaire: 'Rasoa Rasoanaivo',
-      montant: 1_250_000, prestataire: 'Clinique Sainte Marie', statut: 'RECU',
-    },
-    {
-      type: 'DOSSIER_REMBOURSEMENT', expediteur: 'Jean-Pierre Rakoto',
-      objet: 'Demande de remboursement consultation',
-      societeId: societes['JIRAMA'], beneficiaire: 'Andry Randriamanalina',
-      montant: 85_000, prestataire: 'Centre Médical Albert', statut: 'TRAITE',
-    },
-    {
-      type: 'FACTURE_PRESTATAIRE', expediteur: 'Laboratoire BioMad',
-      objet: 'Facture analyses laboratoire - Batch Juin 2026',
-      societeId: societes['Airtel Madagascar'], beneficiaire: null,
-      montant: 2_340_000, prestataire: 'Laboratoire BioMad', statut: 'RECU',
-    },
-  ];
-  let courrielCount = 0;
-  for (const c of courrielsData) {
-    if (await db.courriel.findFirst({ where: { objet: c.objet } })) continue;
-    await db.courriel.create({
-      data: {
-        ...c,
-        dateCourriel: randomDate(new Date('2026-06-01'), new Date('2026-06-25')),
-        dateSoins: randomDate(new Date('2026-05-01'), new Date('2026-06-20')),
-        traitePar: c.statut === 'TRAITE' ? 'Ravao A.' : null,
-        dateTraitement: c.statut === 'TRAITE' ? new Date('2026-06-20') : null,
-      },
-    });
-    courrielCount++;
-  }
-  console.log(`  ✅ ${courrielCount} courriels de démonstration créés`);
-
   console.log('\n✅ Seeding terminé avec succès !');
   console.log(`   📊 Résumé : ${utilisateursData.length} utilisateurs, ${societesData.length} sociétés, ${baremeCount} barèmes,`);
   console.log(`   ${PRESTATAIRES_DATA.length + prestatairesExtra.length} prestataires, ${assureCount} assurés, ${contrats.length} contrats,`);
-  console.log(`   ${appelCount} appels de fonds, ${dossierCount} dossiers, ${commentCount} commentaires, ${courrielCount} courriels.`);
+  console.log(`   ${appelCount} appels de fonds, ${dossierCount} dossiers, ${commentCount} commentaires.`);
 }
 
 main()

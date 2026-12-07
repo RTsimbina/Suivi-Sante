@@ -101,13 +101,12 @@ describe('Permissions serveur par rôle de démonstration', () => {
     expect(perm('/api/portail-prestataire', 'GET', r)).toBe(true);
   });
 
-  it('ACCUEIL : réception/import + transmission (A-03) mais ni utilisateurs ni finance', () => {
+  it('ACCUEIL : import + transmission (A-03) mais ni utilisateurs ni finance', () => {
     const r: RoleType = 'ACCUEIL';
     expect(perm('/api/dossiers', 'GET', r)).toBe(true);
     expect(perm('/api/dossiers', 'POST', r)).toBe(true);
     expect(perm('/api/dossiers', 'PATCH', r)).toBe(true);
     expect(perm('/api/import', 'POST', r)).toBe(true);
-    expect(perm('/api/reception/courriels', 'POST', r)).toBe(true);
     expect(perm('/api/kpi/ma-performance', 'GET', r)).toBe(true);
     expect(perm('/api/utilisateurs', 'GET', r)).toBe(false);
     expect(perm('/api/reporting', 'GET', r)).toBe(false);

@@ -14,7 +14,7 @@
  *   - la migration des emails @smartflow.mg → @suivisante.mg ;
  *   - le seed de démonstration des référentiels et données SANS compte
  *     (sociétés, barèmes, prestataires, assurés, gestionnaires, contrats,
- *     appels de fonds, courriels).
+ *     appels de fonds).
  *
  * P0 « Retirer les comptes de démonstration de l'endpoint setup » : ce
  * module ne crée JAMAIS de compte utilisateur — aucun mot de passe connu ne
@@ -237,25 +237,6 @@ export async function executerInstallation(): Promise<ReponseInstallation> {
     log.push(
       'Dossiers et commentaires de démonstration ignorés — création individualisée des comptes exigée',
     );
-
-    // 8. Courriels
-    const courrielsData = [
-      { type: 'FACTURE_PRESTATAIRE', expediteur: 'Clinique Sainte Marie', objet: 'Facture #INV-2026-0456 - Hospitalisation Mme Rasoa', societeId: societes['TELMA Madagascar'], beneficiaire: 'Rasoa Rasoanaivo', montant: 1_250_000, prestataire: 'Clinique Sainte Marie', statut: 'RECU' },
-      { type: 'DOSSIER_REMBOURSEMENT', expediteur: 'Jean-Pierre Rakoto', objet: 'Demande de remboursement consultation', societeId: societes['JIRAMA'], beneficiaire: 'Andry Randriamanalina', montant: 85_000, prestataire: 'Centre Médical Albert', statut: 'TRAITE' },
-      { type: 'FACTURE_PRESTATAIRE', expediteur: 'Laboratoire BioMad', objet: 'Facture analyses laboratoire - Batch Juin 2026', societeId: societes['Airtel Madagascar'], beneficiaire: null, montant: 2_340_000, prestataire: 'Laboratoire BioMad', statut: 'RECU' },
-    ];
-    for (const c of courrielsData) {
-      await db.courriel.create({
-        data: {
-          ...c,
-          dateCourriel: randomDate(new Date('2026-06-01'), new Date('2026-06-25')),
-          dateSoins: randomDate(new Date('2026-05-01'), new Date('2026-06-20')),
-          traitePar: c.statut === 'TRAITE' ? 'Ravao A.' : null,
-          dateTraitement: c.statut === 'TRAITE' ? new Date('2026-06-20') : null,
-        },
-      });
-    }
-    log.push('3 courriels créés');
 
     return {
       success: true,

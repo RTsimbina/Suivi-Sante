@@ -19,7 +19,6 @@ import {
   utilisateurPatchSchema,
   baremeCreateSchema,
   baremePatchSchema,
-  courrielUpdateSchema,
 } from "./index";
 
 const VALID_DOSSIER = {
@@ -293,20 +292,5 @@ describe("baremePatchSchema", () => {
   it("FIX : refuse active='false' en chaîne (avant : réactivait le barème)", () => {
     expect(baremePatchSchema.safeParse({ id: "x", active: "false" }).success).toBe(false);
     expect(baremePatchSchema.safeParse({ id: "x", active: false }).success).toBe(true);
-  });
-});
-
-describe("courrielUpdateSchema (PATCH)", () => {
-  it("FIX : refuse un montant négatif (avant : aucun contrôle sur le PATCH)", () => {
-    expect(courrielUpdateSchema.safeParse({ montant: -1000 }).success).toBe(false);
-  });
-
-  it("accepte un montant positif ou null", () => {
-    expect(courrielUpdateSchema.safeParse({ montant: 25_000 }).success).toBe(true);
-    expect(courrielUpdateSchema.safeParse({ montant: null }).success).toBe(true);
-  });
-
-  it("refuse un statut hors liste", () => {
-    expect(courrielUpdateSchema.safeParse({ statut: "ARCHIVE" }).success).toBe(false);
   });
 });

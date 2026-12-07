@@ -3,7 +3,7 @@
 // Les vues, les APIs, les imports et les formulaires doivent importer ces
 // constantes au lieu de redéfinir leurs propres listes en dur.
 //
-// Pour les statuts workflow (Dossier, Contrat, AppelDeFonds, Courriel),
+// Pour les statuts workflow (Dossier, Contrat, AppelDeFonds),
 // voir src/lib/statuts.ts. Pour les prestations, voir src/lib/prestations.ts.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -229,13 +229,6 @@ export function canoniserStatutJuridique(
     .replace(/[\s-]+/g, '_');
   return STATUTS_JURIDIQUES_PRESTATAIRE.find((s) => s === up);
 }
-
-// ─── Types de courriel (réception) ──────────────────────────────────────────
-
-export const TYPES_COURRIEL: ReferentielItem[] = [
-  { valeur: 'FACTURE_PRESTATAIRE', label: 'Facture prestataire' },
-  { valeur: 'DOSSIER_REMBOURSEMENT', label: 'Dossier de remboursement' },
-];
 
 // ─── Types de bénéficiaire (Assure.typeBeneficiaire) ────────────────────────
 

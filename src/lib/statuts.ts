@@ -288,33 +288,6 @@ export const APPEL_FONDS_TRANSITIONS: Record<string, string[]> = {
   ANNULE: ['EN_ATTENTE'],
 };
 
-// ─── Courriel.statut ────────────────────────────────────────────────────────
-// RECU utilise volontairement le même affichage que DOSSIER RECU
-// (valeur identique → affichage identique sur toute la plateforme).
-
-export const COURRIEL_STATUTS: StatutConfig[] = [
-  {
-    valeur: 'RECU',
-    label: 'Reçu',
-    badge: 'bg-muted text-muted-foreground border-border',
-    hex: '#94a3b8',
-  },
-  {
-    valeur: 'TRAITE',
-    label: 'Traité',
-    badge: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
-    hex: '#10b981',
-  },
-  {
-    valeur: 'REJETE',
-    label: 'Rejeté',
-    badge: 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800',
-    hex: '#ef4444',
-  },
-];
-
-export const COURRIEL_STATUT_VALEURS: string[] = COURRIEL_STATUTS.map((s) => s.valeur);
-
 // ─── Helpers génériques ─────────────────────────────────────────────────────
 
 /** Retourne la config complète d'un statut, ou undefined si valeur inconnue. */

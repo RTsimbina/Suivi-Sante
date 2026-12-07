@@ -1,15 +1,15 @@
 // ─── Réinitialisation du jeu de données de test — Suivi-Santé ───────────────
 // Purge des données métier (ordre FK) puis injection d'un nouveau jeu où
 // CHAQUE société cliente possède SES PROPRES données couvrant JANVIER →
-// SEPTEMBRE 2026 (dossiers, contrats, assurés, finances, courriels).
+// SEPTEMBRE 2026 (dossiers, contrats, assurés, finances).
 //
 // CONSERVÉS   : référentiels (Gestionnaire, ConfigurationEmail, RateLimitCounter)
 //               + comptes réels (admin + 2 comptes personnels)
 // RECRÉÉS     : 5 sociétés — SANLAM, TELMA, JIRAMA, AIRTEL, BNI — chacune avec
 //               un contrat actif 2026, ses assurés, ses barèmes, ses
 //               conventions prestataires, ses dossiers (1 à 2 par mois, tous
-//               statuts), ses appels de fonds (jan/avr/juil/sep), ses
-//               courriels, son contact + compte CONTACT_ENTREPRISE.
+//               statuts), ses appels de fonds (jan/avr/juil/sep), son
+//               contact + compte CONTACT_ENTREPRISE.
 // CAS D'ERREUR: contrat expiré (JIRAMA), assuré radié (SANLAM), prestataire
 //               suspendu (SANLAM), convention inactive (AIRTEL), barème
 //               inactif (SANLAM/OPTIQUE), session bot expirée.
@@ -105,7 +105,7 @@ async function purge() {
   const ordre = [
     'courrielEvenement', 'courrielSortant', 'botSession', 'messageBot',
     'commentaire', 'justificatif', 'importDossier', 'importHistorique',
-    'courriel', 'appelDeFonds', 'dossier', 'contrat', 'prestataireSociete', 'bareme',
+    'appelDeFonds', 'dossier', 'contrat', 'prestataireSociete', 'bareme',
     'modeCalculAppelFonds', 'assure', 'entrepriseContact', 'prestataire',
     'societe',
   ];
@@ -715,45 +715,6 @@ async function main() {
   }
   console.log(`  ✅ ${nbAppels} appels de fonds (jan → sep) + budgets utilisés recalculés par société`);
 
-  // ── 8. COURRIELS — 2 par société, étalés sur la période ──────────────────
-  console.log('\n📧 COURRIELS');
-  let nbCourriels = 0;
-  for (const cfg of SOCIETES) {
-    const dos = (dossiersParSociete[cfg.key] ?? [])
-      .find((d) => d.categorieDossier === 'REGLEMENT_PRESTATAIRE' && ['VALIDE', 'EN_COMPTABILITE', 'EN_PAIEMENT', 'PAYE'].includes(d.statut));
-    if (dos) {
-      await db.courriel.create({
-        data: {
-          type: 'FACTURE_PRESTATAIRE', expediteur: 'facturation@hopital-principal.mg',
-          objet: `Facture ${dos.beneficiaire} — dossier ${dos.numeroDossier}`,
-          societeId: societes[cfg.key].id, beneficiaire: dos.beneficiaire,
-          montant: dos.montantValide ?? dos.montantReclame,
-          dateCourriel: dos.dateReception, dateSoins: dos.dateSoins,
-          prestataire: 'Hôpital Principal HJ Anosy', statut: 'TRAITE',
-          traitePar: 'accueil@suivisante.mg', dateTraitement: addJours(dos.dateReception, 1),
-          dossierId: dos.id,
-        },
-      });
-      nbCourriels++;
-    }
-    const moisCourriel = { SANLAM: 8, TELMA: 8, JIRAMA: 8, AIRTEL: 7, BNI: 9 }[cfg.key];
-    const assure = POOL_ASSURES[cfg.key][0];
-    await db.courriel.create({
-      data: {
-        type: 'DOSSIER_REMBOURSEMENT',
-        expediteur: assure?.email ?? `contact.${cfg.key.toLowerCase()}@${cfg.key.toLowerCase()}.mg`,
-        objet: `Demande de remboursement ${assure ? assure.prenom + ' ' + assure.nom : ''} — ${String(moisCourriel).padStart(2, '0')}/${ANNEE}`,
-        societeId: societes[cfg.key].id,
-        beneficiaire: assure ? `${assure.prenom} ${assure.nom}` : null,
-        montant: dec(MONTANTS.PHARMACIE[0].toFixed(2)),
-        dateCourriel: jour(moisCourriel, 12), dateSoins: jour(moisCourriel, 8),
-        prestataire: 'Pharmacie Centrale Anosy', statut: 'RECU',
-      },
-    });
-    nbCourriels++;
-  }
-  console.log(`  ✅ ${nbCourriels} courriels (1 facture liée à un dossier + 1 demande en attente, par société)`);
-
   // ── 9. IMPORT EXCEL (traçabilité des dossiers importés) ──────────────────
   if (dossiersExcel.length) {
     const imp = await db.importHistorique.create({
@@ -867,11 +828,6 @@ async function main() {
     const appels = await db.appelDeFonds.findMany({ where: { contratId: contrats2026[cfg.key].id } });
     const mois = new Set(appels.map((a) => a.dateAppel.getUTCMonth() + 1));
     chk(`${cfg.nom} : ${appels.length} appels de fonds sur ${mois.size} mois distincts`, appels.length >= 3 && mois.size >= 3);
-  }
-  // courriels par société
-  for (const cfg of SOCIETES) {
-    const n = await db.courriel.count({ where: { societeId: societes[cfg.key].id } });
-    chk(`${cfg.nom} : ${n} courriels (≥ 2)`, n >= 2);
   }
   // bot
   chk('3 sessions bot (dont 1 expirée)', (await db.botSession.count()) === 3);

@@ -336,7 +336,7 @@ export async function PUT(
 //            silencieuse de données comptables. Les contrats ne partent qu'en
 //            l'absence totale d'appels de fonds ; barèmes, conventions
 //            prestataires (cascade) et contacts (cascade) partent avec la
-//            société ; les courriels sont détachés (SET NULL).
+//            société.
 //   SPEC-3 : l'audit est écrit AVANT la suppression (l'entrée doit survivre à
 //            la fiche supprimée) et porte les comptes de dépendances.
 
@@ -402,8 +402,7 @@ export async function DELETE(
 
     // Suppression ordonnée respectant les FK : barèmes puis contrats (aucun
     // appel de fonds à ce stade — contrôlé ci-dessus) puis la société. Les
-    // conventions prestataires et contacts partent en cascade, les courriels
-    // sont détachés (SET NULL).
+    // conventions prestataires et contacts partent en cascade.
     await db.$transaction(async (tx) => {
       await tx.bareme.deleteMany({ where: { societeId: id } });
       await tx.contrat.deleteMany({ where: { societeId: id } });

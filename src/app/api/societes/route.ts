@@ -148,12 +148,12 @@ export async function POST(request: NextRequest) {
 // Avant : seuls les dossiers bloquaient la suppression ; les trois opérations
 // (deleteMany barèmes → deleteMany contrats → delete societe) étaient
 // exécutées HORS transaction — un échec à l'étape 2/3 (ex. appels de fonds
-// rattachés à un contrat, courriels, sessions bot, mode de calcul d'appel de
+// rattachés à un contrat, sessions bot, mode de calcul d'appel de
 // fonds) laissait la base INCOHÉRENTE : barèmes (et contrats) déjà supprimés,
 // société encore présente.
 // Maintenant :
 //   1. TOUTES les dépendances bloquantes sont comptées AVANT (dossiers,
-//      assurés, contrats, courriels, sessions bot, mode de calcul) — la
+//      assurés, contrats, sessions bot, mode de calcul) — la
 //      traçabilité (dossiers, paiements, historiques) est préservée : une
 //      société référencée n'est JAMAIS supprimée en cascade ;
 //   2. les suppressions (barèmes + contrats + société) s'exécutent dans UNE
@@ -177,20 +177,18 @@ export async function DELETE(request: NextRequest) {
     // ─── 1. Dépendances bloquantes (traçabilité préservée) ──────────────────
     // Une société référencée par l'un de ces éléments n'est PAS supprimable :
     // ses données historiques (dossiers, paiements, contrats, appels de
-    // fonds, courriels) doivent rester consultables. La voie propre est la
+    // fonds) doivent rester consultables. La voie propre est la
     // désactivation (Societe.actif) — déjà supportée par le schéma et l'UI.
     const [
       dossierCount,
       assureCount,
       contratCount,
-      courrielCount,
       botSessionCount,
       modeCalculCount,
     ] = await Promise.all([
       db.dossier.count({ where: { societeId: id } }),
       db.assure.count({ where: { societeId: id } }),
       db.contrat.count({ where: { societeId: id } }),
-      db.courriel.count({ where: { societeId: id } }),
       db.botSession.count({ where: { societeId: id } }),
       db.modeCalculAppelFonds.count({ where: { societeId: id } }),
     ]);
@@ -199,7 +197,6 @@ export async function DELETE(request: NextRequest) {
     if (dossierCount > 0) bloqueurs.push(`${dossierCount} dossier(s)`);
     if (assureCount > 0) bloqueurs.push(`${assureCount} assuré(s)`);
     if (contratCount > 0) bloqueurs.push(`${contratCount} contrat(s)`);
-    if (courrielCount > 0) bloqueurs.push(`${courrielCount} courriel(s)`);
     if (botSessionCount > 0) bloqueurs.push(`${botSessionCount} session(s) bot`);
     if (modeCalculCount > 0) bloqueurs.push(`${modeCalculCount} configuration(s) d'appels de fonds`);
     if (bloqueurs.length > 0) {

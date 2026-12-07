@@ -14,7 +14,6 @@ import {
   CATEGORIES_DOSSIER,
   TYPES_JUSTIFICATIF,
   TYPES_PRESTATAIRE,
-  TYPES_COURRIEL,
   TYPES_BENEFICIAIRE,
   normaliserTypeBeneficiaire,
   CANAUX_BOT,
@@ -81,7 +80,6 @@ describe('Autres référentiels', () => {
     expect(referentielValide(CATEGORIES_DOSSIER)).toBe(true);
     expect(referentielValide(TYPES_JUSTIFICATIF)).toBe(true);
     expect(referentielValide(TYPES_PRESTATAIRE)).toBe(true);
-    expect(referentielValide(TYPES_COURRIEL)).toBe(true);
     expect(referentielValide(TYPES_BENEFICIAIRE)).toBe(true);
     expect(referentielValide(CANAUX_BOT)).toBe(true);
     expect(referentielValide(SOURCES_DOSSIER)).toBe(true);

@@ -96,8 +96,7 @@ export interface BlocageSuppression {
  *                      explicitement d'abord.
  *
  * Les conventions prestataires (PrestataireSociete) et les contacts
- * (EntrepriseContact) sont en CASCADE et ne bloquent pas ; les courriels
- * (Courriel) passent en SET NULL.
+ * (EntrepriseContact) sont en CASCADE et ne bloquent pas.
  */
 export function motifsBlocageSuppression(
   comptes: ComptesSuppressionSociete

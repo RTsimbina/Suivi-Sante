@@ -18,7 +18,7 @@ Next.js 16 (App Router) · React 19 · TypeScript · Prisma 6 · PostgreSQL (Neo
 | Service technique | Barèmes par société (taux de couverture, plafonds), exclusions, calcul du ticket modérateur, imports ISA |
 | Comptabilité | Imports Sage, import de suivi, vérification et paiement des dossiers |
 | Santé | Vérification d'assuré, consultation des actes, simulation de remboursement |
-| Messagerie | Service d'envoi centralisé (file d'attente en base), réception de courriels, rapports mensuels |
+| Messagerie | Service d'envoi centralisé (file d'attente en base), rapports mensuels |
 | Reporting / tableaux de bord | KPI, rapports par société, exports, journal d'activité |
 | Assistant IA | Questions prédéfinies par rôle, analyse prédictive, bot multi-canaux — voir « Rôle de l'IA dans la plateforme » |
 | Sécurité / comptes utilisateurs | Utilisateurs, rôles, verrouillage de session, historique des paramètres, audit |

@@ -18,7 +18,6 @@
  *    Absence de periodeMode (ou TOUTES) ⇒ aucun filtrage.
  * 4. Dates de référence par module (définies ici pour toute la plateforme) :
  *      - Dossiers / KPIs / IA / Portail : Dossier.dateReception
- *      - Réception (courriels)                   : Courriel.dateCourriel
  *      - Reporting — contrats                    : Contrat.dateDebut
  *      - Reporting — appels de fonds             : AppelDeFonds.dateAppel
  *      - Journal de bord                         : HistoriqueParametre.dateModification

@@ -58,7 +58,6 @@ export const ENTITE_MODULE_MAP: Record<string, string> = {
   Gestionnaire: 'Gestionnaires',
   EntrepriseContact: 'Contacts Entreprise',
   Dossier: 'Dossiers',
-  Courriel: 'Courriels',
   AppelDeFonds: 'Appels de fonds',
   Justificatif: 'Justificatifs',
 };

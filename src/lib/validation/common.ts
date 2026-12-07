@@ -271,12 +271,6 @@ export const statutContratSchema = z.enum(STATUTS_CONTRAT);
 const STATUTS_APPEL_FONDS = ["EN_ATTENTE", "REGLE", "ANNULE"] as const;
 export const statutAppelFondsSchema = z.enum(STATUTS_APPEL_FONDS);
 
-const STATUTS_COURRIEL = ["RECU", "TRAITE", "REJETE"] as const;
-export const statutCourrielSchema = z.enum(STATUTS_COURRIEL);
-
-const TYPES_COURRIEL = ["FACTURE_PRESTATAIRE", "DOSSIER_REMBOURSEMENT"] as const;
-export const typeCourrielSchema = z.enum(TYPES_COURRIEL);
-
 const SOURCES_DOSSIER = ["MANUEL", "ISA", "SAGE", "EXCEL"] as const;
 export const sourceDossierSchema = z.enum(SOURCES_DOSSIER);
 

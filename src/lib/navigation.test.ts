@@ -10,7 +10,7 @@ import {
 /** Clés autorisées d'un rôle SANTE (vues du cahier de navigation). */
 const SANTE = ['dossiers', 'assures', 'prestataires', 'societes', 'sante', 'ia', 'chat', 'portail'];
 const ADMIN = ['direction', 'import', 'dossiers', 'technique', 'comptabilite', 'reporting'];
-const ACCUEIL = ['import', 'reception', 'dossiers', 'kanban', 'assures'];
+const ACCUEIL = ['import', 'dossiers', 'kanban', 'assures'];
 
 describe('vueParDefaut', () => {
   it('ACCUEIL démarre sur « Accueil » (import)', () => {

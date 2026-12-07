@@ -5,7 +5,6 @@
  * voies de consultation et de changement de statut) :
  * une erreur API (401/403/500, réseau) doit afficher un état d'erreur
  * distinct avec relance — JAMAIS « Aucun dossier trouvé ».
- * Modèle de stub : reception-view.test.tsx.
  */
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';

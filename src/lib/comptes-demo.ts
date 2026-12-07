@@ -84,7 +84,7 @@ export const COMPTES_INTERNES_DEMO: CompteDemo[] = [
     role: 'ACCUEIL',
     categorie: 'INTERNE',
     service: 'Accueil',
-    usage: 'Réception, import, transmission, table des dossiers, Ma Performance',
+    usage: 'Import, transmission, table des dossiers, Ma Performance',
     existant: true,
   },
   {

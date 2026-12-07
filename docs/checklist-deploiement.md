@@ -48,7 +48,7 @@
 
 ## 2. Données (CRUD et consultation)
 
-Pour chaque entité principale — sociétés, assurés/bénéficiaires, prestataires, dossiers, contrats, courriels :
+Pour chaque entité principale — sociétés, assurés/bénéficiaires, prestataires, dossiers, contrats :
 
 - [ ] **Création** d'un enregistrement complet → enregistré et affiché dans la liste
 - [ ] **Rejet des données invalides** : champs requis vides, `typeBeneficiaire` inconnu, statut inconnu → erreur 400 explicite (validation Zod), rien n'est enregistré

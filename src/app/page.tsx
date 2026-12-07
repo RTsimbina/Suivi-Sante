@@ -6,7 +6,7 @@ import Link from 'next/link';
 import {
   LayoutDashboard, Inbox, Wrench, Calculator, Brain, MessageCircle,
   FileText, Menu, X, Sparkles, Globe, Upload, FileBarChart, Plus,
-  Heart, Stethoscope, Building2, Zap, HeartPulse, Mail, Shield, Users,
+  Heart, Stethoscope, Building2, Zap, HeartPulse, Shield, Users,
   TrendingUp, Gauge,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -36,13 +36,12 @@ import PrestatairesView from '@/components/suivisante/prestataires-view';
 import ConfigurationView from '@/components/suivisante/configuration-view';
 import SocietesView from '@/components/suivisante/societes-view';
 import SanteView from '@/components/suivisante/sante-view';
-import ReceptionView from '@/components/suivisante/reception-view';
 import JournalView from '@/components/suivisante/journal-view';
 import ProfilView from '@/components/suivisante/profil-view';
 import KpiCollaborateursView from '@/components/suivisante/kpi-collaborateurs/kpi-collaborateurs-view';
 import MaPerformanceView from '@/components/suivisante/kpi-collaborateurs/ma-performance-view';
 
-type View = 'direction' | 'dossiers' | 'technique' | 'comptabilite' | 'import' | 'reception' | 'reporting' | 'ia' | 'chat' | 'portail' | 'assures' | 'prestataires' | 'societes' | 'utilisateurs' | 'profil' | 'configuration' | 'sante' | 'journal' | 'kpi-collaborateurs' | 'ma-performance';
+type View = 'direction' | 'dossiers' | 'technique' | 'comptabilite' | 'import' | 'reporting' | 'ia' | 'chat' | 'portail' | 'assures' | 'prestataires' | 'societes' | 'utilisateurs' | 'profil' | 'configuration' | 'sante' | 'journal' | 'kpi-collaborateurs' | 'ma-performance';
 
 interface Kpis {
   direction: { totalRecus: number; totalTraites: number; totalPayes: number; totalRejetes: number; delaiMoyenGlobal: number; montantTotalReclame: number; montantTotalPaye: number; tauxRejet: number };
@@ -56,7 +55,6 @@ interface Kpis {
 const allNavItems: { key: View; label: string; icon: typeof LayoutDashboard; badge?: string; section?: string; roles: string[] }[] = [
   { key: 'direction', label: 'Direction Générale', icon: LayoutDashboard, section: 'PILOTAGE', roles: ['ADMINISTRATEUR'] },
   { key: 'import', label: 'Accueil', icon: Inbox, section: 'TRAITEMENT', roles: ['ADMINISTRATEUR', 'ACCUEIL'] },
-  { key: 'reception', label: 'Réception Courriels', icon: Mail, section: 'TRAITEMENT', roles: ['ADMINISTRATEUR', 'ACCUEIL'] },
   { key: 'dossiers', label: 'Table des Dossiers', icon: FileText, section: 'PILOTAGE', roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
   // Vue Kanban SUPPRIMÉE (circuit cible) — la vue Liste + le détail dossier
   // sont les seules voies de consultation et de changement de statut.
@@ -84,7 +82,7 @@ const allNavItems: { key: View; label: string; icon: typeof LayoutDashboard; bad
 ];
 
 /** Vues concernées par le filtre de période (la barre n'y est affichée que pour elles). */
-const VUES_AVEC_PERIODE: View[] = ['direction', 'dossiers', 'technique', 'comptabilite', 'reception', 'reporting', 'ia', 'journal', 'sante', 'kpi-collaborateurs', 'ma-performance'];
+const VUES_AVEC_PERIODE: View[] = ['direction', 'dossiers', 'technique', 'comptabilite', 'reporting', 'ia', 'journal', 'sante', 'kpi-collaborateurs', 'ma-performance'];
 
 /** Date de référence du filtre de période, définie explicitement par module. */
 const DATE_REFERENCE_PAR_VUE: Partial<Record<View, string>> = {
@@ -94,7 +92,6 @@ const DATE_REFERENCE_PAR_VUE: Partial<Record<View, string>> = {
   comptabilite: 'Date de réception des dossiers',
   ia: 'Date de réception des dossiers',
   sante: 'Date de réception des dossiers',
-  reception: 'Date du courriel',
   reporting: 'Date de début des contrats',
   journal: 'Date de modification',
   'kpi-collaborateurs': "Date d'affectation des dossiers",
@@ -349,7 +346,6 @@ function ContenuSante() {
           {isViewAllowed && view === 'technique' && <TechniqueView kpis={kpis} loading={loadingKpis} />}
           {isViewAllowed && view === 'comptabilite' && <ComptabiliteView kpis={kpis} loading={loadingKpis} />}
           {isViewAllowed && view === 'import' && <ImportView />}
-          {isViewAllowed && view === 'reception' && <ReceptionView kpis={kpis as Record<string, unknown> | null} loading={loadingKpis} />}
           {isViewAllowed && view === 'reporting' && <ReportingView />}
           {isViewAllowed && view === 'ia' && <IaView />}
           {isViewAllowed && view === 'chat' && <div className="h-[calc(100vh-8rem)] rounded-xl border bg-card overflow-hidden shadow-sm"><AssistantView /></div>}
