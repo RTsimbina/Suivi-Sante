@@ -81,9 +81,17 @@ jobs:
           echo "API Vercel /env?decrypt=true → HTTP ${HTTP}"
           [ "$HTTP" = "200" ] || { head -c 500 /tmp/vercel-env.json; echo; exit 1; }
           echo "── Variables (clé | cibles | type | mise à jour | forme masquée) :"
-          jq -r '.envs[] | [ .key, ((.target // ["toutes"]) | join(",")), (.type // "?"), (.updatedAt // "?"),
-                 ((.value // "(non décryptable)") | sub("://([^:@/]+):[^@]+@"; "://\1:***@")) ] | "  \(.[0]) | \(.[1]) | \(.[2]) | \(.[3]) | \(.[4])"' \
-            /tmp/vercel-env.json | sort
+          python3 - <<'PY'
+          import json, re
+          d = json.load(open('/tmp/vercel-env.json'))
+          def forme(v):
+              if not v:
+                  return "(non décryptable)"
+              return re.sub(r'://([^:@/]+):[^@]+@', r'://\1:***@', v)
+          for e in sorted(d.get('envs', []), key=lambda x: x['key']):
+              cible = ','.join(e.get('target') or ['toutes'])
+              print(f"  {e['key']:32s} | {cible:24s} | {e.get('type','?'):10s} | {str(e.get('updatedAt','?'))[:19]} | {forme(e.get('value'))}")
+          PY
 
       - name: Comparaison des mots de passe Vercel vs secret GitHub (jamais affichés)
         run: |
