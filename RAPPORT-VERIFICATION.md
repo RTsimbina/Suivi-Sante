@@ -2,9 +2,9 @@
 
 Généré par le workflow « Vérifier migrations (lecture seule) ». Vérification STRICTEMENT en lecture : `pg_dump`, `prisma migrate status` et `SELECT` sur `information_schema` / `_prisma_migrations` — aucune écriture en base, aucune donnée métier lue (métadonnées de schéma uniquement).
 
-- **Date (UTC)** : 2026-12-07 07:24:41
-- **Run** : [`47771332533`](https://github.com/RTsimbina/Suivi-Sante/actions/runs/47771332533)
-- **Branche / commit vérifié** : `hotfix/migrations-neon-20261204` / `f4f3371b7d1269cac024aac2c7b94319e6416f49`
+- **Date (UTC)** : 2026-12-07 08:15:19
+- **Run** : [`47778466984`](https://github.com/RTsimbina/Suivi-Sante/actions/runs/47778466984)
+- **Branche / commit vérifié** : `hotfix/migrations-neon-20261204` / `55ed68123ddf0a38119ed50d2150b540dc8c29e4`
 - **Tables attendues trouvées** : 7 / 7
 - **Colonnes « Dossier » attendues trouvées** : 20 / 20
 - **Journal `_prisma_migrations`** : 22 appliquée(s), 0 échec(s) NON résolu(s) (les entrées ANNULEE sont des artefacts historiques résolus)
@@ -15,10 +15,10 @@ Produite AVANT toute vérification par `scripts/backup-db.sh` (contrôles intég
 
 ```
 total 66M
--rw-r--r-- 1 runner runner 66M Dec  7 07:24 suivi-sante-20261207-072424.dump
--rw-r--r-- 1 runner runner 107 Dec  7 07:24 suivi-sante-20261207-072424.dump.sha256
+-rw-r--r-- 1 runner runner 66M Dec  7 08:15 suivi-sante-20261207-081501.dump
+-rw-r--r-- 1 runner runner 107 Dec  7 08:15 suivi-sante-20261207-081501.dump.sha256
 
-d36475c9ee49f25cb34013042d88932df830cc1c35a46928a0905c8bd95b6649  backups/suivi-sante-20261207-072424.dump
+f6194cd472f3d7f2eebd439c6575186b4cd4d7283c7404d5e7f464e4e495395f  backups/suivi-sante-20261207-081501.dump
 ```
 
 ## 2. prisma migrate status (code de sortie : 0)
