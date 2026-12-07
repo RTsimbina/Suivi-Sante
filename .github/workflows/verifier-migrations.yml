@@ -1,0 +1,298 @@
+# ─── Vérification LECTURE SEULE de la chaîne de migrations Neon ──────────────
+#
+# But : PROUVER, sans rien modifier dans la base, que la chaîne de migrations
+# Prisma est complète et à jour sur la base de production Neon :
+#   1. sauvegarde pg_dump VÉRIFIÉE (scripts/backup-db.sh) : elle PROUVE qu'une
+#      restauration est possible. Le dump reste sur le runner et N'EST PAS
+#      publié en artifact (dépôt PUBLIC → aucune donnée métier ne doit en
+#      sortir) ; seuls nom, taille et empreinte SHA-256 figurent au rapport ;
+#   2. `prisma migrate status` strict : aucune migration en attente ni en échec ;
+#   3. introspection information_schema (SELECT uniquement) : les objets créés
+#      par les dernières migrations additives existent bien :
+#      • 20261123054021_kpi_collaborateurs → EtapeTraitement, EtapeSuspension,
+#        ObjectifDelai, SeuilAlerteKpi ;
+#      • 20261203100000_circuit_dic_exclusion_priorite_rapprochement →
+#        DicDemande, DicEchange, RapprochementLigne + 17 colonnes « Dossier » ;
+#      • 20261204100000_saisie_reglement_champs_facture → 3 colonnes
+#        « Dossier » (numeroTP, numeroFacture, nombreFactures) ;
+#      soit 7 tables et 20 colonnes « Dossier » attendues ;
+#   4. journal `_prisma_migrations` : état détaillé de chaque migration.
+#
+# Preuve consultable : le rapport complet est COMMITTÉ sur la branche
+# (RAPPORT-VERIFICATION.md) et publié en artifact (métadonnées de schéma
+# uniquement, aucune donnée métier). Si le verdict n'est pas OK, le run est
+# rouge — mais le rapport reste committé comme élément de preuve.
+#
+# AUCUNE opération d'écriture en base : pg_dump (lecture), SELECT et
+# information_schema uniquement. Aucun `migrate deploy`, aucun `migrate resolve`.
+#
+# Lancer : GitHub → Actions → « Vérifier migrations (lecture seule) » →
+# Run workflow (branche hotfix/migrations-neon-20261204). Ou via API :
+# POST /repos/RTsimbina/Suivi-Sante/actions/workflows/verifier-migrations.yml/dispatches
+
+name: Vérifier migrations (lecture seule)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: verifier-migrations
+  cancel-in-progress: false
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      # ── Étape identique à migrate.yml : DATABASE_URL si le secret est défini,
+      #    sinon construction via l'API Neon. Connexion DIRECTE (sans -pooler),
+      #    URI normalisée (sslmode=require, channel_binding retiré) et masquée.
+      - name: Récupérer l'URL de connexion directe depuis l'API Neon
+        id: neon
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          # SI LE SECRET DATABASE_URL EST DÉFINI → il est utilisé directement
+          # (mot de passe non récupérable via l'API Neon, route supprimée).
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NEON_PROJECT_ID: spring-mud-40589280
+        run: |
+          set -euo pipefail
+          if [ -n "${DATABASE_URL:-}" ]; then
+            echo "Secret DATABASE_URL détecté — utilisation directe (masquée)."
+            URI="$DATABASE_URL"
+            # Connexion DIRECTE requise pour les migrations (Neon : jamais -pooler)
+            # + normalisation des paramètres hérités de Vercel traduits en français
+            #   (channel_binding=exiger, sslmode=exiger → rejetés par libpq/pg_dump) :
+            #   channel_binding est retiré, sslmode est ramené à require.
+            URI=$(echo "$URI" | sed -E -e 's/-pooler\././' -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g' -e 's/([?&])sslmode=[^&]*/\1sslmode=require/')
+            # Diagnostic structurel (NOMS des paramètres uniquement, jamais les valeurs)
+            echo "Paramètres URI : $(printf '%s' "$URI" | sed -E 's/^[^?]*\??//' | tr '&' '\n' | sed 's/=.*$/=*/' | tr '\n' ' ')"
+            echo "::add-mask::$URI"
+            echo "DATABASE_URL=$URI" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          API="https://console.neon.tech/api/v2"
+          AUTH="Authorization: Bearer ${NEON_API_KEY}"
+
+          # Projet ciblé (clé scopée) — GET /projects/{id}
+          PROJET=$(curl -sS --retry 5 --retry-delay 3 --retry-all-errors \
+            -H "$AUTH" -H "Accept: application/json" \
+            -w '\n%{http_code}' "$API/projects/${NEON_PROJECT_ID}")
+          CODE_PROJET=$(echo "$PROJET" | tail -n1)
+          if [ "$CODE_PROJET" != "200" ]; then
+            echo "::error::API Neon /projects/${NEON_PROJECT_ID} → HTTP $CODE_PROJET. Réponse :"
+            echo "$PROJET" | head -n -1 | head -c 500
+            echo ""
+            exit 1
+          fi
+          PROJECT_ID=$(echo "$PROJET" | head -n -1 | jq -r '.project.id')
+          BRANCH_ID=$(echo "$PROJET" | head -n -1 | jq -r '.project.default_branch_id // ""')
+          if [ -z "$BRANCH_ID" ] || [ "$BRANCH_ID" = "null" ]; then
+            # Repli : branche primaire via GET /branches
+            BRANCH_ID=$(curl -sS --retry 5 --retry-delay 3 --retry-all-errors \
+              -H "$AUTH" -H "Accept: application/json" \
+              "$API/projects/$PROJECT_ID/branches" \
+              | jq -r '[.branches[] | select(.primary == true)][0].id // .branches[0].id')
+          fi
+          if [ -z "$PROJECT_ID" ] || [ "$PROJECT_ID" = "null" ]; then
+            echo "::error::Projet Neon ${NEON_PROJECT_ID} inaccessible avec NEON_API_KEY."
+            exit 1
+          fi
+          echo "Projet Neon : $PROJECT_ID / branche : $BRANCH_ID"
+
+          # Base + rôle propriétaire de la branche (par défaut : la première)
+          BASES=$(curl -sS --retry 5 --retry-delay 3 --retry-all-errors \
+            -H "$AUTH" -H "Accept: application/json" \
+            -w '\n%{http_code}' "$API/projects/$PROJECT_ID/branches/$BRANCH_ID/databases")
+          CODE_BASES=$(echo "$BASES" | tail -n1)
+          if [ "$CODE_BASES" != "200" ]; then
+            echo "::error::API Neon /databases → HTTP $CODE_BASES. Réponse :"
+            echo "$BASES" | head -n -1 | head -c 500
+            echo ""
+            exit 1
+          fi
+          BASE=$(echo "$BASES" | head -n -1 | jq -r '.databases[0].name')
+          ROLE=$(echo "$BASES" | head -n -1 | jq -r '.databases[0].owner_name')
+          if [ -z "$BASE" ] || [ "$BASE" = "null" ]; then
+            echo "::error::Aucune base trouvée sur la branche $BRANCH_ID."
+            exit 1
+          fi
+          echo "Base : $BASE (rôle : $ROLE)"
+
+          # URI de connexion — connexion DIRECTE requise pour les migrations.
+          # L'ancien endpoint /connection_uri n'existe plus (« this route does
+          # not exist ») : on construit l'URI depuis l'endpoint direct de la
+          # branche + le mot de passe du rôle (API reveal-password).
+          ENDPOINTS=$(curl -sS --retry 5 --retry-delay 3 --retry-all-errors \
+            -H "$AUTH" -H "Accept: application/json" \
+            "$API/projects/$PROJECT_ID/branches/$BRANCH_ID/endpoints")
+          HOST=$(echo "$ENDPOINTS" | jq -r '([.endpoints[] | select(.type == "read_write") | select(.host | contains("pooler") | not)][0].host) // ([.endpoints[] | select(.type == "read_write")][0].host) // ""')
+          if [ -z "$HOST" ]; then
+            echo "::error::Aucun endpoint Neon trouvé sur la branche $BRANCH_ID."
+            exit 1
+          fi
+          MDP_REPONSE=$(curl -sS --retry 5 --retry-delay 3 --retry-all-errors \
+            -H "$AUTH" -H "Accept: application/json" \
+            -w '\n%{http_code}' \
+            "$API/projects/$PROJECT_ID/branches/$BRANCH_ID/roles/${ROLE}/reveal_password")
+          CODE_MDP=$(echo "$MDP_REPONSE" | tail -n1)
+          if [ "$CODE_MDP" != "200" ]; then
+            echo "::error::reveal-password → HTTP $CODE_MDP. Réponse :"
+            echo "$MDP_REPONSE" | head -n -1 | head -c 300
+            echo ""
+            echo "::error::Si la clé n'a pas le droit « reveal password », ajoutez un secret GitHub DATABASE_URL (postgresql://…/neondb?sslmode=require) et remplacez l'étape « Récupérer l'URL » par : DATABASE_URL=${DATABASE_URL:-}."
+            exit 1
+          fi
+          MDP=$(echo "$MDP_REPONSE" | head -n -1 | jq -r '.password')
+          if [ -z "$MDP" ] || [ "$MDP" = "null" ]; then
+            echo "::error::Le mot de passe du rôle ${ROLE} n'a pas été renvoyé."
+            exit 1
+          fi
+          echo "::add-mask::$MDP"
+          URI="postgresql://${ROLE}:${MDP}@${HOST}/${BASE}?sslmode=require"
+          echo "::add-mask::$URI"
+          echo "DATABASE_URL=$URI" >> "$GITHUB_ENV"
+          echo "URL de connexion construite et masquée (connexion directe, host : ${HOST})."
+
+      - name: Sauvegarde pg_dump VÉRIFIÉE (lecture seule, reste sur le runner)
+        env:
+          BACKUP_DIR: backups
+        run: |
+          set -euo pipefail
+          bash scripts/backup-db.sh
+          ls -lh backups/
+
+      - name: État des migrations (prisma migrate status)
+        run: |
+          set -euo pipefail
+          mkdir -p verification
+          set +e
+          npx prisma migrate status 2>&1 | sed -E 's#(postgres(ql)?://)[^@ ]+@#\1***@#g' > verification/migrate-status.txt
+          echo "MIGRATE_EXIT=${PIPESTATUS[0]}" > verification/migrate-status.exit
+          set -e
+          cat verification/migrate-status.txt
+
+      - name: Introspection information_schema (SELECT uniquement)
+        run: |
+          set -euo pipefail
+          TABLES="'DicDemande','DicEchange','RapprochementLigne','EtapeTraitement','EtapeSuspension','ObjectifDelai','SeuilAlerteKpi'"
+          COLONNES="'priorite','motifPriorite','prioriteParId','prioriteLe','montantExclu','montantEligible','typeExclusion','motifExclusion','excluParId','excluLe','montantISA','referenceISA','montantCompta','referenceCompta','dateRapprochement','rapprochementPar','ecartRapprochement','numeroTP','numeroFacture','nombreFactures'"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -c "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_name IN ($TABLES) ORDER BY table_name;" > verification/tables-presentes.txt
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -c "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='Dossier' AND column_name IN ($COLONNES) ORDER BY column_name;" > verification/colonnes-dossier-presentes.txt
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -F'|' -c "SELECT migration_name, CASE WHEN finished_at IS NULL THEN 'EN_COURS' WHEN rolled_back_at IS NOT NULL THEN 'ANNULEE' ELSE 'APPLIQUEE' END FROM _prisma_migrations ORDER BY migration_name;" > verification/journal-migrations.txt
+          echo "Tables attendues trouvées : $(wc -l < verification/tables-presentes.txt)/7"
+          echo "Colonnes Dossier attendues trouvées : $(wc -l < verification/colonnes-dossier-presentes.txt)/20"
+
+      - name: Construire le rapport RAPPORT-VERIFICATION.md
+        run: |
+          set -euo pipefail
+          MIGRATE_EXIT=$(cut -d= -f2 verification/migrate-status.exit)
+          N_TABLES=$(wc -l < verification/tables-presentes.txt)
+          N_COLONNES=$(wc -l < verification/colonnes-dossier-presentes.txt)
+          N_APPLIQUEES=$(grep -c '|APPLIQUEE$' verification/journal-migrations.txt || true)
+          N_PROBLEMES=$(grep -cv '|APPLIQUEE$' verification/journal-migrations.txt || true)
+          TABLES_ATTENDUES=(DicDemande DicEchange RapprochementLigne EtapeTraitement EtapeSuspension ObjectifDelai SeuilAlerteKpi)
+          COLONNES_ATTENDUES=(priorite motifPriorite prioriteParId prioriteLe montantExclu montantEligible typeExclusion motifExclusion excluParId excluLe montantISA referenceISA montantCompta referenceCompta dateRapprochement rapprochementPar ecartRapprochement numeroTP numeroFacture nombreFactures)
+          VERDICT="OK"
+          [ "$MIGRATE_EXIT" = "0" ] || VERDICT="ECHEC"
+          if grep -qiE "not yet been applied|have failed" verification/migrate-status.txt; then VERDICT="ECHEC"; fi
+          [ "$N_TABLES" = "7" ] || VERDICT="ECHEC"
+          [ "$N_COLONNES" = "20" ] || VERDICT="ECHEC"
+          [ "$N_PROBLEMES" = "0" ] || VERDICT="ECHEC"
+          echo "VERDICT=$VERDICT" > verification/verdict.txt
+          {
+            echo "# Rapport de vérification des migrations — base Neon production"
+            echo ""
+            echo "Généré par le workflow « Vérifier migrations (lecture seule) ». Vérification STRICTEMENT en lecture : \`pg_dump\`, \`prisma migrate status\` et \`SELECT\` sur \`information_schema\` / \`_prisma_migrations\` — aucune écriture en base, aucune donnée métier lue (métadonnées de schéma uniquement)."
+            echo ""
+            echo "- **Date (UTC)** : $(date -u '+%Y-%m-%d %H:%M:%S')"
+            echo "- **Run** : [\`$GITHUB_RUN_ID\`](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+            echo "- **Branche / commit vérifié** : \`$GITHUB_REF_NAME\` / \`$GITHUB_SHA\`"
+            echo "- **Tables attendues trouvées** : $N_TABLES / 7"
+            echo "- **Colonnes « Dossier » attendues trouvées** : $N_COLONNES / 20"
+            echo "- **Journal \`_prisma_migrations\`** : $N_APPLIQUEES appliquée(s), $N_PROBLEMES en anomalie"
+            echo ""
+            echo "## 1. Sauvegarde préalable (pg_dump vérifié)"
+            echo ""
+            echo "Produite AVANT toute vérification par \`scripts/backup-db.sh\` (contrôles intégrés : lisibilité via \`pg_restore --list\`, taille non nulle, empreinte SHA-256). Le dump reste sur le runner et N'EST PAS publié en artifact (dépôt public) ; seuls nom, taille et empreinte figurent ci-dessous."
+            echo ""
+            echo '```'
+            ls -lh backups/
+            echo ""
+            cat backups/*.sha256 2>/dev/null || echo "(fichier d'empreinte non trouvé)"
+            echo '```'
+            echo ""
+            echo "## 2. prisma migrate status (code de sortie : $MIGRATE_EXIT)"
+            echo ""
+            echo '```'
+            cat verification/migrate-status.txt
+            echo '```'
+            echo ""
+            echo "## 3. Tables attendues (migrations additives récentes)"
+            echo ""
+            for t in "${TABLES_ATTENDUES[@]}"; do
+              if grep -qx "$t" verification/tables-presentes.txt; then echo "- ✅ \`$t\`"; else echo "- ❌ \`$t\` ABSENTE"; fi
+            done
+            echo ""
+            echo "## 4. Colonnes « Dossier » attendues (migrations additives récentes)"
+            echo ""
+            for c in "${COLONNES_ATTENDUES[@]}"; do
+              if grep -qx "$c" verification/colonnes-dossier-presentes.txt; then echo "- ✅ \`$c\`"; else echo "- ❌ \`$c\` ABSENTE"; fi
+            done
+            echo ""
+            echo "## 5. Journal _prisma_migrations"
+            echo ""
+            awk -F'|' '{ if ($2 == "APPLIQUEE") printf "- ✅ `%s`\n", $1; else printf "- ❌ `%s` — %s\n", $1, $2 }' verification/journal-migrations.txt
+            echo ""
+            echo "## Verdict global"
+            echo ""
+            if [ "$VERDICT" = "OK" ]; then
+              echo "✅ **CONFORME** — la chaîne de migrations Prisma est complète et à jour sur la base de production Neon : aucune migration en attente ni en échec, les 7 tables et les 20 colonnes attendues existent, sauvegarde vérifiée."
+            else
+              echo "❌ **NON CONFORME** — au moins un contrôle a échoué (migration en attente ou en échec et/ou objet manquant) : voir les sections ci-dessus et \`verification/verdict.txt\` dans l'artifact du run."
+            fi
+          } > RAPPORT-VERIFICATION.md
+          echo "Rapport écrit :"
+          cat RAPPORT-VERIFICATION.md
+
+      - name: Publier les éléments de preuve (métadonnées uniquement, 7 jours)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-migrations-${{ github.run_id }}
+          path: |
+            verification/
+            RAPPORT-VERIFICATION.md
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: Committer le rapport sur la branche
+        run: |
+          set -euo pipefail
+          git config user.name "Z User"
+          git config user.email "z@container"
+          git add RAPPORT-VERIFICATION.md
+          if git diff --cached --quiet; then
+            echo "Rapport identique au précédent — rien à committer."
+          else
+            git commit -m "docs: rapport de vérification migrations (lecture seule) — run $GITHUB_RUN_ID"
+            git push
+          fi
+
+      - name: Verdict final (échoue si non conforme)
+        run: |
+          cat verification/verdict.txt
+          grep -q "^VERDICT=OK$" verification/verdict.txt
