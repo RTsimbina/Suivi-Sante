@@ -1,105 +1,96 @@
-# Rapport de vérification des migrations — base de production Neon
+# Rapport de vérification des migrations — base Neon production
 
-*Date : 2026-12-07 · Dépôt : RTsimbina/Suivi-Sante · Branche : `hotfix/migrations-neon-20261204`*
-*Méthode : API Data Neon (REST), lecture seule — remède provisoire au secret `DATABASE_URL` invalide*
+Généré par le workflow « Vérifier migrations (lecture seule) ». Vérification STRICTEMENT en lecture : `pg_dump`, `prisma migrate status` et `SELECT` sur `information_schema` / `_prisma_migrations` — aucune écriture en base, aucune donnée métier lue (métadonnées de schéma uniquement).
 
-## 1. Contexte
+- **Date (UTC)** : 2026-12-07 07:12:38
+- **Run** : [`47769781490`](https://github.com/RTsimbina/Suivi-Sante/actions/runs/47769781490)
+- **Branche / commit vérifié** : `hotfix/migrations-neon-20261204` / `85c0d97d34a9844795da2b93cd0d2bbd5857e4c7`
+- **Tables attendues trouvées** : 7 / 7
+- **Colonnes « Dossier » attendues trouvées** : 20 / 20
+- **Journal `_prisma_migrations`** : 22 appliquée(s), 1 en anomalie
 
-Le workflow « Vérifier migrations (lecture seule) » (`verifier-migrations.yml`, commit `9f4df87`)
-est prêt mais **impossible à exécuter** : le secret GitHub `DATABASE_URL` contient une URI sans
-identifiants (diagnostic structurel : 102 caractères, aucun « @ »), la variable Vercel
-`DATABASE_URL` est « sensitive » (illisible par API, par conception) et `NEON_API_KEY` est absente
-du dépôt (détail : `DIAGNOSTIC-SECRET-DATABASE_URL.md`).
+## 1. Sauvegarde préalable (pg_dump vérifié)
 
-L'exploitant a fourni l'URL de l'**API Data Neon** du projet :
-`https://ep-jolly-truth-atmkj7hc.apirest.c-9.us-east-1.aws.neon.tech/neondb/rest/v1`.
-Le présent rapport expose la vérification obtenue par cette voie, **sans jamais lire, exporter ni
-afficher de donnée métier**.
+Produite AVANT toute vérification par `scripts/backup-db.sh` (contrôles intégrés : lisibilité via `pg_restore --list`, taille non nulle, empreinte SHA-256). Le dump reste sur le runner et N'EST PAS publié en artifact (dépôt public) ; seuls nom, taille et empreinte figurent ci-dessous.
 
-## 2. Méthode (lecture seule, contrôlée par tests négatifs)
+```
+total 66M
+-rw-r--r-- 1 runner runner 66M Dec  7 07:12 suivi-sante-20261207-071220.dump
+-rw-r--r-- 1 runner runner 107 Dec  7 07:12 suivi-sante-20261207-071220.dump.sha256
 
-1. **Authentification** via Neon Auth (Better Auth), hébergé sur le même endpoint
-   (`ep-jolly-truth-atmkj7hc.neonauth…/neondb/auth`) : création d'un compte de vérification
-   jetable (`verification-migrations@verif-neon.local`), obtention d'un JWT d'environ 15 minutes
-   (rôle `authenticated`), jamais affiché ni journalisé.
-2. **Sondes REST** sur `/rest/v1` avec jeton `Bearer` :
-   - un objet (table) est **présent** si la requête renvoie **HTTP 403** — l'objet est résolu par
-     le cache de schéma et Postgres répond « permission denied » (le rôle `authenticated` ne
-     possède aucun GRANT sur le schéma public) — et **absent** si **HTTP 404** (absent du cache) ;
-   - une colonne est **présente** si le champ `select` passe la validation et atteint Postgres
-     (→ 403), et **absente** si Postgres répond **42703 « column does not exist »** (→ HTTP 400).
-3. **Contrôles négatifs systématiques** : table inventée → 404 ✓ ; colonne inventée →
-   400 / 42703 ✓ ; contrôle positif colonne `id` → 403 ✓.
+9817be554f271bcf597b4551fb28d7c6252a3196d7c5c881d03ea4b0fd53033d  backups/suivi-sante-20261207-071220.dump
+```
 
-## 3. Résultats
+## 2. prisma migrate status (code de sortie : 0)
 
-### 3.1 Objets du schéma : 9/9 présents
+```
+Prisma schema loaded from prisma/schema.prisma
+Datasource "db": PostgreSQL database "neondb", schema "public" at "ep-jolly-truth-atmkj7hc.c-9.us-east-1.aws.neon.tech"
 
-| Objet | Introduit par | Code HTTP | Conclusion |
-|---|---|---|---|
-| EtapeTraitement | 20261123054021_kpi_collaborateurs | 403 | présent |
-| EtapeSuspension | 20261123054021_kpi_collaborateurs | 403 | présent |
-| ObjectifDelai | 20261123054021_kpi_collaborateurs | 403 | présent |
-| SeuilAlerteKpi | 20261123054021_kpi_collaborateurs | 403 | présent |
-| DicDemande | 20261203100000_circuit_dic_exclusion_priorite_rapprochement | 403 | présent |
-| DicEchange | 20261203100000_circuit_dic_exclusion_priorite_rapprochement | 403 | présent |
-| RapprochementLigne | 20261203100000_circuit_dic_exclusion_priorite_rapprochement | 403 | présent |
-| Dossier (référence) | — | 403 | présent |
-| _prisma_migrations | Prisma | 403 | présent |
+22 migrations found in prisma/migrations
 
-Contrôle négatif : `zzz_table_inventee_controle` → **404** ✓
+Database schema is up to date!
+```
 
-### 3.2 Colonnes « Dossier » : 20/20 présentes
+## 3. Tables attendues (migrations additives récentes)
 
-`priorite`, `motifPriorite`, `prioriteParId`, `prioriteLe`, `montantExclu`, `montantEligible`,
-`typeExclusion`, `motifExclusion`, `excluParId`, `excluLe`, `montantISA`, `referenceISA`,
-`montantCompta`, `referenceCompta`, `dateRapprochement`, `rapprochementPar`,
-`ecartRapprochement`, `numeroTP`, `numeroFacture`, `nombreFactures` — les 20 colonnes attendues
-des migrations 20261203100000 (17 colonnes) et 20261204100000 (3 colonnes) sont validées par le
-discriminateur 403 / 42703.
+- ✅ `DicDemande`
+- ✅ `DicEchange`
+- ✅ `RapprochementLigne`
+- ✅ `EtapeTraitement`
+- ✅ `EtapeSuspension`
+- ✅ `ObjectifDelai`
+- ✅ `SeuilAlerteKpi`
 
-Contrôle négatif : `zzz_colonne_inventee_controle` → **400 / 42703** ✓ ; contrôle positif :
-`id` → 403 ✓.
+## 4. Colonnes « Dossier » attendues (migrations additives récentes)
 
-### 3.3 Journal `_prisma_migrations` : présent mais illisible
+- ✅ `priorite`
+- ✅ `motifPriorite`
+- ✅ `prioriteParId`
+- ✅ `prioriteLe`
+- ✅ `montantExclu`
+- ✅ `montantEligible`
+- ✅ `typeExclusion`
+- ✅ `motifExclusion`
+- ✅ `excluParId`
+- ✅ `excluLe`
+- ✅ `montantISA`
+- ✅ `referenceISA`
+- ✅ `montantCompta`
+- ✅ `referenceCompta`
+- ✅ `dateRapprochement`
+- ✅ `rapprochementPar`
+- ✅ `ecartRapprochement`
+- ✅ `numeroTP`
+- ✅ `numeroFacture`
+- ✅ `nombreFactures`
 
-Le rôle `authenticated` ne possède aucun privilège de lecture : le contenu du journal (migrations
-appliquées, horodatages `finished_at`, éventuels échecs) n'est **pas vérifiable par cette voie**.
-L'équivalent de `prisma migrate status` reste donc à confirmer par accès direct.
+## 5. Journal _prisma_migrations
 
-### 3.4 Sauvegarde `pg_dump` : non réalisable via l'API Data
+- ✅ `20260904000000_baseline_postgresql`
+- ✅ `20260904100000_courriel_sortant`
+- ✅ `20260909100000_courriel_evenement`
+- ✅ `20260911100000_montants_decimal_18_2`
+- ✅ `20260911101000_bot_sessions`
+- ✅ `20260916120000_email_contact_principal`
+- ✅ `20260917100000_prestataire_stat_statut_juridique`
+- ✅ `20260923090000_audit_operation_id`
+- ✅ `20260924110000_prestataires_exception_doublons`
+- ❌ `20260924110000_prestataires_exception_doublons` — EN_COURS
+- ✅ `20261029100000_societes_consolidation`
+- ✅ `20261029110000_bareme_validite_datee`
+- ✅ `20261030090000_session_revocation`
+- ✅ `20261117090000_audit_journal_immutabilite_truncate`
+- ✅ `20261120090000_index_coeur`
+- ✅ `20261123054021_kpi_collaborateurs`
+- ✅ `20261123110000_utilisateur_service_responsable`
+- ✅ `20261123120000_dossier_controle_medical_assignation`
+- ✅ `20261124130000_index_performance`
+- ✅ `20261201100000_renommage_expediteur`
+- ✅ `20261201110000_role_par_defaut_supprime`
+- ✅ `20261203100000_circuit_dic_exclusion_priorite_rapprochement`
+- ✅ `20261204100000_saisie_reglement_champs_facture`
 
-Une sauvegarde vérifiée (empreinte SHA-256, preuve de restaurabilité) exige une connexion
-directe : elle sera produite par le workflow dès que le secret `DATABASE_URL` sera corrigé.
+## Verdict global
 
-## 4. Verdict : PARTIEL — structure conforme
-
-- Les trois dernières migrations (20261123054021, 20261203100000, 20261204100000) ont bien créé
-  leurs objets structurels : **7/7 tables** attendues et **20/20 colonnes « Dossier »** existent
-  dans la base joignable derrière cet endpoint.
-- Ce qui reste à vérifier par la voie directe (mot de passe `neondb_owner`) : l'état du journal
-  des migrations (aucune migration en attente ni en échec), les compteurs de lignes et la
-  sauvegarde `pg_dump` vérifiée.
-
-## 5. Identité de la base et réserves
-
-- L'endpoint vérifié est celui communiqué par l'exploitant ; il est **présumé** appartenir au
-  projet de production `spring-mud-40589280`. La lecture directe (compteurs + journal)
-  confirmera définitivement cette identité.
-- La sonde prouve l'**existence** des objets, pas leur intégrité complète (types, contraintes,
-  index) : cette vérification fine reste du ressort du workflow complet.
-
-## 6. Nettoyage
-
-- Le compte jetable `verification-migrations@verif-neon.local` a été créé dans Neon Auth
-  (Better Auth) pour obtenir le JWT : à supprimer depuis la console Neon après usage.
-- Aucune donnée métier n'a été lue, exportée ou affichée pendant toute la vérification.
-
-## 7. Reste à faire (une seule pièce manquante : le mot de passe)
-
-1. Neon console → projet `spring-mud-40589280` → **Connect** → **Direct connection** → copier
-   l'URI complète avec mot de passe :
-   `postgresql://neondb_owner:…@ep-jolly-truth-atmkj7hc.c-9.us-east-1.aws.neon.tech/neondb?sslmode=require` ;
-2. mettre à jour le secret GitHub `DATABASE_URL` (Settings → Secrets and variables → Actions) ;
-3. relancer « Vérifier migrations (lecture seule) » : le rapport complet (journal, compteurs,
-   sauvegarde `pg_dump` vérifiée SHA-256) remplacera le présent rapport sur la branche.
+❌ **NON CONFORME** — au moins un contrôle a échoué (migration en attente ou en échec et/ou objet manquant) : voir les sections ci-dessus et `verification/verdict.txt` dans l'artifact du run.
