@@ -154,25 +154,27 @@ jobs:
           echo "URI corrigées construites (hôte pooled : $HOTE_POOLED — mot de passe masqué)."
           export URI_POOLED URI_DIRECT
           python3 - <<'PY'
-          import json, os, urllib.request
+          import json, os, urllib.request, re
           uri_pooled = os.environ['URI_POOLED']
           uri_direct = os.environ['URI_DIRECT']
+          mdp = re.search(r'://([^:@/]+):([^@]+)@', uri_pooled).group(2)
           d = json.load(open('/tmp/vercel-env.json'))
           existants = {}
           for e in d.get('envs', []):
               existants.setdefault(e['key'], e.get('target') or ['production'])
+          couples = {
+              'POSTGRES_PRISMA_URL': uri_pooled,
+              'DATABASE_URL': uri_pooled,
+              'POSTGRES_URL': uri_pooled,
+              'POSTGRES_URL_NON_POOLING': uri_direct,
+              'DATABASE_URL_UNPOOLED': uri_direct,
+              'POSTGRES_PASSWORD': mdp,
+              'PGPASSWORD': mdp,
+          }
           corps = []
-          for k in ['POSTGRES_PRISMA_URL', 'DATABASE_URL', 'POSTGRES_URL']:
-              corps.append({'key': k, 'value': uri_pooled,
-                            'target': existants.get(k, ['production']), 'type': 'encrypted'})
-          if 'POSTGRES_URL_NON_POOLING' in existants:
-              corps.append({'key': 'POSTGRES_URL_NON_POOLING', 'value': uri_direct,
-                            'target': existants['POSTGRES_URL_NON_POOLING'], 'type': 'encrypted'})
-          if 'POSTGRES_PASSWORD' in existants:
-              import re
-              m = re.search(r'://([^:@/]+):([^@]+)@', uri_pooled)
-              corps.append({'key': 'POSTGRES_PASSWORD', 'value': m.group(2),
-                            'target': existants['POSTGRES_PASSWORD'], 'type': 'encrypted'})
+          for k, v in couples.items():
+              if k in existants:
+                  corps.append({'key': k, 'value': v, 'target': existants[k], 'type': 'encrypted'})
           proj = open('/tmp/proj_id.txt').read().strip()
           tok = open('/tmp/vtoken.txt').read().strip()
           req = urllib.request.Request(
