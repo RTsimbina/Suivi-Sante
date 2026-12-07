@@ -2,12 +2,12 @@
 
 Généré par le workflow « Vérifier migrations (lecture seule) ». Vérification STRICTEMENT en lecture : `pg_dump`, `prisma migrate status` et `SELECT` sur `information_schema` / `_prisma_migrations` — aucune écriture en base, aucune donnée métier lue (métadonnées de schéma uniquement).
 
-- **Date (UTC)** : 2026-12-07 07:18:31
-- **Run** : [`47770616437`](https://github.com/RTsimbina/Suivi-Sante/actions/runs/47770616437)
-- **Branche / commit vérifié** : `hotfix/migrations-neon-20261204` / `207b05312b8618eb46d9b521f036d3f6d24377d4`
+- **Date (UTC)** : 2026-12-07 07:24:41
+- **Run** : [`47771332533`](https://github.com/RTsimbina/Suivi-Sante/actions/runs/47771332533)
+- **Branche / commit vérifié** : `hotfix/migrations-neon-20261204` / `f4f3371b7d1269cac024aac2c7b94319e6416f49`
 - **Tables attendues trouvées** : 7 / 7
 - **Colonnes « Dossier » attendues trouvées** : 20 / 20
-- **Journal `_prisma_migrations`** : 22 appliquée(s), 1 échec(s) NON résolu(s) (les entrées ANNULEE sont des artefacts historiques résolus)
+- **Journal `_prisma_migrations`** : 22 appliquée(s), 0 échec(s) NON résolu(s) (les entrées ANNULEE sont des artefacts historiques résolus)
 
 ## 1. Sauvegarde préalable (pg_dump vérifié)
 
@@ -15,10 +15,10 @@ Produite AVANT toute vérification par `scripts/backup-db.sh` (contrôles intég
 
 ```
 total 66M
--rw-r--r-- 1 runner runner 66M Dec  7 07:18 suivi-sante-20261207-071822.dump
--rw-r--r-- 1 runner runner 107 Dec  7 07:18 suivi-sante-20261207-071822.dump.sha256
+-rw-r--r-- 1 runner runner 66M Dec  7 07:24 suivi-sante-20261207-072424.dump
+-rw-r--r-- 1 runner runner 107 Dec  7 07:24 suivi-sante-20261207-072424.dump.sha256
 
-d185a814d3ba85291dfc9877b05b20d0d653779f73a26ecd4f0b96be477302f7  backups/suivi-sante-20261207-071822.dump
+d36475c9ee49f25cb34013042d88932df830cc1c35a46928a0905c8bd95b6649  backups/suivi-sante-20261207-072424.dump
 ```
 
 ## 2. prisma migrate status (code de sortie : 0)
@@ -76,7 +76,7 @@ Database schema is up to date!
 - ✅ `20260917100000_prestataire_stat_statut_juridique`
 - ✅ `20260923090000_audit_operation_id`
 - ✅ `20260924110000_prestataires_exception_doublons`
-- ❌ `20260924110000_prestataires_exception_doublons` — EN_COURS
+- ❌ `20260924110000_prestataires_exception_doublons` — ANNULEE
 - ✅ `20261029100000_societes_consolidation`
 - ✅ `20261029110000_bareme_validite_datee`
 - ✅ `20261030090000_session_revocation`
@@ -93,4 +93,4 @@ Database schema is up to date!
 
 ## Verdict global
 
-❌ **NON CONFORME** — au moins un contrôle a échoué (migration en attente ou en échec et/ou objet manquant) : voir les sections ci-dessus et `verification/verdict.txt` dans l'artifact du run.
+✅ **CONFORME** — la chaîne de migrations Prisma est complète et à jour sur la base de production Neon : aucune migration en attente ni en échec, les 7 tables et les 20 colonnes attendues existent, sauvegarde vérifiée.
