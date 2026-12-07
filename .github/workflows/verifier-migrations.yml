@@ -309,7 +309,10 @@ jobs:
           N_TABLES=$(wc -l < verification/tables-presentes.txt)
           N_COLONNES=$(wc -l < verification/colonnes-dossier-presentes.txt)
           N_APPLIQUEES=$(grep -c '|APPLIQUEE$' verification/journal-migrations.txt || true)
-          N_PROBLEMES=$(grep -cv '|APPLIQUEE$' verification/journal-migrations.txt || true)
+          # Échecs NON résolus uniquement : une entrée ANNULEE (rolled_back_at renseigné,
+          # migration retirée du dépôt) est un artefact historique résolu — même sémantique
+          # que prisma migrate status (« up to date »), pas un échec.
+          N_PROBLEMES=$(grep -c '|EN_COURS$' verification/journal-migrations.txt || true)
           TABLES_ATTENDUES=(DicDemande DicEchange RapprochementLigne EtapeTraitement EtapeSuspension ObjectifDelai SeuilAlerteKpi)
           COLONNES_ATTENDUES=(priorite motifPriorite prioriteParId prioriteLe montantExclu montantEligible typeExclusion motifExclusion excluParId excluLe montantISA referenceISA montantCompta referenceCompta dateRapprochement rapprochementPar ecartRapprochement numeroTP numeroFacture nombreFactures)
           VERDICT="OK"
@@ -329,7 +332,7 @@ jobs:
             echo "- **Branche / commit vérifié** : \`$GITHUB_REF_NAME\` / \`$GITHUB_SHA\`"
             echo "- **Tables attendues trouvées** : $N_TABLES / 7"
             echo "- **Colonnes « Dossier » attendues trouvées** : $N_COLONNES / 20"
-            echo "- **Journal \`_prisma_migrations\`** : $N_APPLIQUEES appliquée(s), $N_PROBLEMES en anomalie"
+            echo "- **Journal \`_prisma_migrations\`** : $N_APPLIQUEES appliquée(s), $N_PROBLEMES échec(s) NON résolu(s) (les entrées ANNULEE sont des artefacts historiques résolus)"
             echo ""
             echo "## 1. Sauvegarde préalable (pg_dump vérifié)"
             echo ""
