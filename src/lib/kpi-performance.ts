@@ -223,11 +223,18 @@ export function seuilPour(seuils: SeuilLigne[], service: string, typeAlerte: key
  * Volume maximal d'étapes chargées en mémoire par une période du moteur KPI.
  * Le moteur agrège en JavaScript (multi-passes) : au-delà de ce seuil, la
  * requête est refusée AVANT le chargement (comptage SQL) avec une erreur
- * explicite au lieu d'épuiser la mémoire du processus (crash OOM constaté
- * sur /api/kpis avec 1 000 000 de dossiers). ~150 k étapes ≈ un mois
- * d'activité sur le jeu de démonstration ; le seuil laisse une large marge.
+ * explicite au lieu d'épuiser la mémoire du processus. Historique : crash OOM
+ * constaté sur /api/kpis avec 1 000 000 de dossiers, puis sur
+ * /api/kpi/performance dont l'instance est tuée (Erreur 500 sans message)
+ * dès qu'une fenêtre trimestrielle du jeu de démonstration est demandée —
+ * l'ancien seuil de 500 000 dépassait largement la mémoire réelle d'une
+ * fonction serverless (1024 Mo). À ~2-4 ko par ligne chargée (étape +
+ * suspensions + dossier inclus), ~150 k lignes ≈ un mois d'activité de
+ * démonstration tiennent en mémoire avec une marge confortable ; relever ce
+ * seuil suppose d'augmenter la mémoire de la fonction (dashboard Vercel,
+ * plan Pro) ou de basculer l'agrégation du moteur en SQL (GROUP BY).
  */
-export const LIMITE_ETAPES_PERIODE = 500_000;
+export const LIMITE_ETAPES_PERIODE = 150_000;
 
 export class KpiVolumeEtapesDepasse extends Error {
   constructor(readonly total: number, readonly limite: number = LIMITE_ETAPES_PERIODE) {
