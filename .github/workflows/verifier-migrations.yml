@@ -298,7 +298,9 @@ jobs:
           COLONNES="'priorite','motifPriorite','prioriteParId','prioriteLe','montantExclu','montantEligible','typeExclusion','motifExclusion','excluParId','excluLe','montantISA','referenceISA','montantCompta','referenceCompta','dateRapprochement','rapprochementPar','ecartRapprochement','numeroTP','numeroFacture','nombreFactures'"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -c "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_name IN ($TABLES) ORDER BY table_name;" > verification/tables-presentes.txt
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -c "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='Dossier' AND column_name IN ($COLONNES) ORDER BY column_name;" > verification/colonnes-dossier-presentes.txt
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -F'|' -c "SELECT migration_name, CASE WHEN finished_at IS NULL THEN 'EN_COURS' WHEN rolled_back_at IS NOT NULL THEN 'ANNULEE' ELSE 'APPLIQUEE' END FROM _prisma_migrations ORDER BY migration_name;" > verification/journal-migrations.txt
+          # rolled_back_at testé EN PREMIER : une entrée avec finished_at NULL mais
+          # rolled_back_at renseigné est un échec résolu (ANNULEE), pas un échec courant.
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -F'|' -c "SELECT migration_name, CASE WHEN rolled_back_at IS NOT NULL THEN 'ANNULEE' WHEN finished_at IS NULL THEN 'EN_COURS' ELSE 'APPLIQUEE' END FROM _prisma_migrations ORDER BY migration_name;" > verification/journal-migrations.txt
           echo "Tables attendues trouvées : $(wc -l < verification/tables-presentes.txt)/7"
           echo "Colonnes Dossier attendues trouvées : $(wc -l < verification/colonnes-dossier-presentes.txt)/20"
 
