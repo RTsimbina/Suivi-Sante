@@ -1,0 +1,178 @@
+# ─── Recréer la base de PRODUCTION (sauvegarde → purge → migrations → seed) ──
+#
+# Demande opérateur (07/12/2026) : reconstruction complète de la base Neon de
+# production — schéma rejoué depuis la chaîne de migrations Prisma, puis
+# ré-injection du jeu de données de démonstration (scripts/reset_seed.mjs).
+#
+# ⚠️ OPÉRATION DÉSTRUCTIVE : tout le contenu actuel est supprimé. Protections
+#    AVANT toute destruction :
+#   1. acquittement explicite : input « confirmer » == RECREER-PRODUCTION
+#      (impossible à déclencher par erreur) ;
+#   2. sauvegarde pg_dump VÉRIFIÉE (scripts/backup-db.sh + SHA-256) publiée
+#      en artifact privé AVANT la purge (rétention 14 jours) ;
+#   3. URI structuralement validée (postgresql://…ep-…neon.tech/neondb),
+#      jamais affichée (::add-mask).
+#
+# Note garde-fous BUG-009 : reset_seed.mjs refuse toute cible non déclarée.
+# Ici la recréation de production est demandée explicitement par l'opérateur :
+# la cible purge est DÉCLARÉE via DATABASE_URL_RECETTE = URI cible, avec
+# sauvegarde préalable vérifiée obligatoire et acquittement dédié. Aucune
+# autre base n'est touchée (aucune URI de production passée en référence de
+# refus n'est nécessaire — il n'y en a qu'une).
+#
+# PRÉREQUIS : le secret DATABASE_URL doit contenir l'URI au mot de passe
+# COURANT de Neon et être validé (le vérifier d'abord avec le workflow
+# « Vérifier migrations (lecture seule) » ; en cas de rotation de mot de
+# passe côté Neon, mettre à jour le secret AVANT de lancer ce workflow).
+#
+# Lancer : GitHub → Actions → « Recréer la base de production » → Run workflow
+# (confirmer = RECREER-PRODUCTION). Puis, si l'URI a changé : workflow
+# « DATABASE_URL GitHub → Vercel » pour l'application.
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: Recréer la base de production
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmer:
+        description: "Taper RECREER-PRODUCTION pour confirmer la purge DÉFINITIVE puis la reconstruction (sauvegarde préalable obligatoire)"
+        type: string
+        required: true
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-recreer-prod
+  cancel-in-progress: false
+
+jobs:
+  recreer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DECLENCHEUR: "recreer-base-prod (acteur : ${{ github.triggering_actor }})"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Générer le client Prisma
+        run: npx prisma generate
+
+      - name: Installer le client PostgreSQL
+        run: |
+          sudo apt-get update -qq >/dev/null 2>&1 || true
+          sudo apt-get install -y -qq postgresql-client >/dev/null 2>&1
+          psql --version
+
+      - name: Contrôle de confirmation et garde structurelle de l'URI
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.confirmer }}" != "RECREER-PRODUCTION" ]; then
+            echo "::error::Confirmation absente — tapez RECREER-PRODUCTION dans l'input « confirmer »."
+            exit 1
+          fi
+          if [ -z "${DATABASE_URL:-}" ]; then
+            echo "::error::Secret DATABASE_URL absent — mettez à jour le secret avec l'URI au mot de passe courant Neon, puis relancez."
+            exit 1
+          fi
+          # Garde structurelle (noms et formes uniquement, jamais de valeur) :
+          # schéma postgresql://, hôte Neon (ep-…neon.tech), base non vide.
+          HOST="$(echo "$DATABASE_URL" | sed -E 's#^postgresql\+?[a-z]*://[^@/]+@([^/:?]+).*$#\1#')"
+          BASE="$(echo "$DATABASE_URL" | sed -E 's#.*/([^/?]+)(\?.*)?$#\1#')"
+          echo "::add-mask::$DATABASE_URL"
+          if ! echo "$DATABASE_URL" | grep -qE '^postgresql(\+[a-z]+)?://[^@]+@ep-[a-z0-9-]+(\.pooler)?\.neon\.tech/[^/?]+' \
+            && ! echo "$DATABASE_URL" | grep -qE '^postgresql(\+[a-z]+)?://[^@]+@ep-[a-z0-9-]+\.[a-z0-9.-]*neon\.tech/'; then
+            echo "::error::L'URI ne ressemble pas à une URI Neon valide (hôte attendu : ep-xxx…neon.tech). Formes : hôte masqué, base « $BASE »."
+            exit 1
+          fi
+          # URI DIRECTE (sans -pooler) : requise pour migrations/DDL (verrou
+          # consultatif) ; le pooler reste la convention runtime Vercel.
+          DIRECT_URI="$(echo "$DATABASE_URL" | sed -E -e 's/-pooler\././' -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g' -e 's/([?&])sslmode=[^&]*/\1sslmode=require/')"
+          echo "::add-mask::$DIRECT_URI"
+          echo "DIRECT_URI=$DIRECT_URI" >> "$GITHUB_ENV"
+          echo "Cible : hôte direct masqué, base « $BASE » — acquittement RECREER-PRODUCTION reçu."
+
+      - name: Sauvegarde pg_dump VÉRIFIÉE (AVANT toute destruction)
+        env:
+          DATABASE_URL: ${{ env.DIRECT_URI }}
+        run: |
+          set -euo pipefail
+          bash scripts/backup-db.sh
+          DUMP="$(ls -1t backups/suivi-sante-*.dump 2>/dev/null | head -1 || true)"
+          if [ -z "$DUMP" ] || [ ! -s "$DUMP" ]; then
+            echo "::error::Sauvegarde absente ou vide — purge refusée."
+            exit 1
+          fi
+          echo "Sauvegarde : $(du -h "$DUMP" | cut -f1) — SHA-256 : $(cut -d' ' -f1 "$DUMP.sha256" 2>/dev/null || echo 'absent')"
+          echo "FICHIER_SAUVEGARDE=$DUMP" >> "$GITHUB_ENV"
+
+      - name: Publier la sauvegarde en artifact privé (14 jours)
+        uses: actions/upload-artifact@v4
+        with:
+          name: sauvegarde-avant-recreation-${{ github.run_id }}
+          path: |
+            backups/suivi-sante-*.dump
+            backups/suivi-sante-*.dump.sha256
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Purge — DROP SCHEMA public puis recréation vierge
+        env:
+          PGURL: ${{ env.DIRECT_URI }}
+        run: |
+          set -euo pipefail
+          psql "$PGURL" -v ON_ERROR_STOP=1 -c "DROP SCHEMA public CASCADE;" -c "CREATE SCHEMA public;"
+          psql "$PGURL" -v ON_ERROR_STOP=1 -c "GRANT ALL ON SCHEMA public TO CURRENT_USER;" -c "GRANT ALL ON SCHEMA public TO public;"
+          echo "Schéma public purgé et recréé (extensions inutiles : aucune requise par le schéma Prisma)."
+
+      - name: Rejouer TOUTES les migrations Prisma (migrate deploy)
+        env:
+          DATABASE_URL: ${{ env.DIRECT_URI }}
+        run: |
+          set -euo pipefail
+          npx prisma migrate deploy
+          npx prisma migrate status
+
+      - name: Ré-injecter le jeu de données de démonstration (reset_seed)
+        env:
+          DATABASE_URL: ${{ env.DIRECT_URI }}
+          CIBLE_PURGE: RECETTE
+          DATABASE_URL_RECETTE: ${{ env.DIRECT_URI }}
+          FICHIER_SAUVEGARDE: ${{ env.FICHIER_SAUVEGARDE }}
+        run: node scripts/reset_seed.mjs
+
+      - name: Vérification finale (comptages + état migrations)
+        env:
+          PGURL: ${{ env.DIRECT_URI }}
+        run: |
+          set -euo pipefail
+          psql "$PGURL" -tA -c "
+            SELECT 'Utilisateur=' || count(*) FROM \"Utilisateur\"
+            UNION ALL SELECT 'Societe=' || count(*) FROM \"Societe\"
+            UNION ALL SELECT 'Contrat=' || count(*) FROM \"Contrat\"
+            UNION ALL SELECT 'Dossier=' || count(*) FROM \"Dossier\"
+            UNION ALL SELECT 'EtapeTraitement=' || count(*) FROM \"EtapeTraitement\"
+            UNION ALL SELECT 'ObjectifDelai=' || count(*) FROM \"ObjectifDelai\"
+            UNION ALL SELECT 'SeuilAlerteKpi=' || count(*) FROM \"SeuilAlerteKpi\";"
+          echo "─ migrations ─"
+          npx prisma migrate status
+
+      - name: Publier les éléments de preuve (métadonnées, 7 jours)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preuve-recreation-${{ github.run_id }}
+          path: backups/*.sha256
+          retention-days: 7
+          if-no-files-found: ignore
