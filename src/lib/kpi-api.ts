@@ -32,6 +32,25 @@ export async function serviceResponsableDuCompte(userId: string | null): Promise
   return u?.serviceResponsable ?? null;
 }
 
+/**
+ * Noms affichables des collaborateurs pour le moteur KPI : comptes actifs
+ * (« nom (rôle) ») ET gestionnaires du référentiel — les étapes du circuit
+ * portent TOUJOURS le gestionnaire responsable même sans compte agissant
+ * (kpi-etapes.ts), et la performance individuelle doit nommer les deux
+ * identités. En cas de collision d'identifiant (impossible en pratique),
+ * le nom du compte prime.
+ */
+export async function nomsCollaborateurs(): Promise<Map<string, string>> {
+  const [utilisateurs, gestionnaires] = await Promise.all([
+    db.utilisateur.findMany({ where: { actif: true }, select: { id: true, nom: true, role: true } }),
+    db.gestionnaire.findMany({ select: { id: true, nom: true } }),
+  ]);
+  return new Map<string, string>([
+    ...gestionnaires.map((g) => [g.id, g.nom] as const),
+    ...utilisateurs.map((u) => [u.id, `${u.nom} (${u.role})`] as const),
+  ]);
+}
+
 /** Période depuis les paramètres URL (conventions periodes.ts) ; TOUTES par défaut. */
 export function periodeKpiDepuisRequest(request: NextRequest, defautAnnees = 3): PeriodeKpi {
   const { searchParams } = new URL(request.url);

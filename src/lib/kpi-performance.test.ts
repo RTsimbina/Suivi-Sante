@@ -20,6 +20,7 @@ const MIN = 60_000;
 function etape(
   survol: Partial<EtapeChargee> & {
     id: string; dossierId: string; service: string; userId?: string | null;
+    gestionnaireId?: string | null;
     dateAffectation: Date; dateFin?: Date | null; dateDebut?: Date | null;
     suspensions?: { suspenduA: Date; reprisA: Date | null; motif: string }[];
   },
@@ -29,7 +30,7 @@ function etape(
     dossierId: survol.dossierId,
     service: survol.service,
     userId: survol.userId ?? null,
-    gestionnaireId: null,
+    gestionnaireId: survol.gestionnaireId ?? null,
     type: survol.type ?? 'TRAVAIL',
     source: 'CIRCUIT',
     statutAvant: null,
@@ -175,6 +176,49 @@ describe('KPI — collaborateurs simultanés', () => {
     expect(perf.parCollaborateur).toHaveLength(4);
     expect(perf.parCollaborateur.every((c) => c.traites === 2)).toBe(true);
     expect(perf.totalTraites).toBe(8); // 8 dossiers distincts
+  });
+});
+
+describe('KPI — identité collaborateur : repli sur le gestionnaire du référentiel', () => {
+  it('les étapes sans userId restent visibles via gestionnaireId (noms référentiel)', () => {
+    const etapes = [
+      // Étape historique posée par l'administration : gestionnaire seul, pas de compte
+      etape({ id: 'e1', dossierId: 'd1', service: 'ACCUEIL', userId: null,
+        gestionnaireId: 'gest-1',
+        dateAffectation: T0, dateDebut: T0, dateFin: new Date(T0.getTime() + 20 * MIN) }),
+      // Étape portée par un compte
+      etape({ id: 'e2', dossierId: 'd2', service: 'TECHNIQUE', userId: 'col1',
+        dateAffectation: T0, dateDebut: T0, dateFin: new Date(T0.getTime() + 30 * MIN) }),
+    ];
+    const perf = calculerPerformance(etapes, PERIODE, OBJECTIFS, {
+      noms: new Map([['gest-1', 'Rasolofo Nirina'], ['col1', 'Jean Rakoto (TECHNIQUE)']]),
+      inclureAnnuel: false,
+    });
+    const gest = perf.parCollaborateur.find((c) => c.userId === 'gest-1');
+    expect(gest).toBeDefined();
+    expect(gest!.nom).toBe('Rasolofo Nirina');
+    expect(gest!.service).toBe('ACCUEIL');
+    expect(gest!.traites).toBe(1);
+    expect(gest!.attribues).toBe(1);
+    const col = perf.parCollaborateur.find((c) => c.userId === 'col1');
+    expect(col).toBeDefined();
+    expect(col!.traites).toBe(1);
+    // Deux identités distinctes : aucune fusion ni double comptage
+    expect(perf.parCollaborateur).toHaveLength(2);
+    // Les agrégats global / par service restent inchangés
+    expect(perf.totalTraites).toBe(2);
+    expect(perf.parService.find((s) => s.service === 'ACCUEIL')!.traites).toBe(1);
+  });
+
+  it('une étape avec userId ET gestionnaireId compte une seule fois (priorité au compte)', () => {
+    const etapes = [
+      etape({ id: 'e1', dossierId: 'd1', service: 'ACCUEIL', userId: 'col1',
+        gestionnaireId: 'gest-1',
+        dateAffectation: T0, dateDebut: T0, dateFin: new Date(T0.getTime() + 20 * MIN) }),
+    ];
+    const perf = calculerPerformance(etapes, PERIODE, OBJECTIFS, { inclureAnnuel: false });
+    expect(perf.parCollaborateur).toHaveLength(1);
+    expect(perf.parCollaborateur[0].userId).toBe('col1');
   });
 });
 

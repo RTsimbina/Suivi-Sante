@@ -9,9 +9,8 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
 import { checkAuth } from '@/lib/authorize';
-import { contexteKpi, periodeKpiDepuisRequest, paramUrl, serviceResponsableDuCompte } from '@/lib/kpi-api';
+import { contexteKpi, periodeKpiDepuisRequest, paramUrl, serviceResponsableDuCompte, nomsCollaborateurs } from '@/lib/kpi-api';
 import {
   chargerEtapesPeriode, chargerObjectifs, chargerSeuils, calculerPerformance,
   calculerAlertes, resoudrePerimetreKpi, type FiltresKpi, KpiVolumeEtapesDepasse,
@@ -51,14 +50,13 @@ export async function GET(request: NextRequest) {
     if (typeDossier) filtres.typeDossier = typeDossier;
     if (statut) filtres.statut = statut;
 
-    const [etapes, objectifs, seuils, utilisateurs] = await Promise.all([
+    const [etapes, objectifs, seuils, noms] = await Promise.all([
       chargerEtapesPeriode(periode, filtres),
       chargerObjectifs(),
       chargerSeuils(),
-      db.utilisateur.findMany({ where: { actif: true }, select: { id: true, nom: true, role: true } }),
+      nomsCollaborateurs(),
     ]);
 
-    const noms = new Map(utilisateurs.map((u) => [u.id, `${u.nom} (${u.role})`]));
     const performance = calculerPerformance(etapes, periode, objectifs, { noms });
     const alertes = calculerAlertes(etapes, periode, objectifs, seuils);
 

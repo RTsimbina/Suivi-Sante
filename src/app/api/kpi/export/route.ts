@@ -8,8 +8,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkAuth } from '@/lib/authorize';
 import { getUserInfoFromRequest } from '@/lib/audit-log';
-import { db } from '@/lib/db';
-import { contexteKpi, periodeKpiDepuisRequest, paramUrl, serviceResponsableDuCompte } from '@/lib/kpi-api';
+import { contexteKpi, periodeKpiDepuisRequest, paramUrl, serviceResponsableDuCompte, nomsCollaborateurs } from '@/lib/kpi-api';
 import {
   chargerEtapesPeriode, chargerObjectifs, chargerSeuils, calculerPerformance,
   calculerAlertes, type FiltresKpi, KpiVolumeEtapesDepasse,
@@ -39,14 +38,13 @@ export async function GET(request: NextRequest) {
     }
     const filtres: FiltresKpi = service ? { service } : {};
 
-    const [etapes, objectifs, seuils, utilisateurs, auditNom] = await Promise.all([
+    const [etapes, objectifs, seuils, noms, auditNom] = await Promise.all([
       chargerEtapesPeriode(periode, filtres),
       chargerObjectifs(),
       chargerSeuils(),
-      db.utilisateur.findMany({ where: { actif: true }, select: { id: true, nom: true, role: true } }),
+      nomsCollaborateurs(),
       getUserInfoFromRequest(request).then((u) => u.nom).catch(() => ''),
     ]);
-    const noms = new Map(utilisateurs.map((u) => [u.id, `${u.nom} (${u.role})`]));
 
     const global = calculerPerformance(etapes, periode, objectifs, { noms });
     const alertes = calculerAlertes(etapes, periode, objectifs, seuils);

@@ -32,6 +32,14 @@
  *  tauxRetour          = distinct dossiers avec événement RETOUR_CORRECTION
  *                        daté dans P ÷ traités (distinct) × 100
  *
+ * Identité du collaborateur C : le compte (userId) quand l'étape en porte un,
+ * sinon le gestionnaire du référentiel (gestionnaireId). Le circuit
+ * (kpi-etapes.ts) écrit TOUJOURS le gestionnaire responsable ; le userId n'est
+ * posé que si un compte au rôle correspondant agit — sans ce repli, les étapes
+ * historiques et celles posées par l'administration resteraient invisibles de
+ * la performance individuelle. Une étape avec les deux est comptée une seule
+ * fois, sous son compte (pas de fusion des deux identités).
+ *
  * Distinction des quatre notions de délai (exigence §4) :
  *   1. délai d'attente avant prise en charge = dateDebut − dateAffectation ;
  *   2. temps de traitement actif = tempsActif ci-dessus ;
@@ -68,6 +76,7 @@ export type EtapeChargee = EtapeTraitement & {
 };
 
 export interface KpiCollaborateur {
+  /** Clé d'identité de la ligne : userId du compte, sinon gestionnaireId du référentiel. */
   userId: string;
   nom?: string;
   service?: string;
@@ -410,15 +419,19 @@ export function calculerPerformance(
     });
   }
 
-  // Par collaborateur (étapes avec un userId — identité de compte)
-  const parUser = new Map<string, EtapeChargee[]>();
+  // Par collaborateur — identité = le compte (userId) quand l'étape en porte
+  // un, sinon le gestionnaire du référentiel (gestionnaireId) : cf. règle
+  // d'identité en tête de fichier. Une étape avec les deux reste sous son
+  // compte (aucune double attribution).
+  const parCollab = new Map<string, EtapeChargee[]>();
   for (const e of etapes) {
-    if (!e.userId) continue;
-    const list = parUser.get(e.userId) ?? [];
+    const cle = e.userId ?? e.gestionnaireId;
+    if (!cle) continue;
+    const list = parCollab.get(cle) ?? [];
     list.push(e);
-    parUser.set(e.userId, list);
+    parCollab.set(cle, list);
   }
-  for (const [userId, list] of parUser) {
+  for (const [collabId, list] of parCollab) {
     const su = agreger(list, periode, finMesure, objectifs, inclureAnnuel);
     const tempsUser: { actif: number; conforme: boolean }[] = list
       .filter((e) => e.type === 'TRAVAIL' && e.dateFin
@@ -430,8 +443,8 @@ export function calculerPerformance(
       });
     const servicesUser = [...new Set(list.filter((e) => e.type === 'TRAVAIL').map((e) => e.service))];
     globalKpi.parCollaborateur.push({
-      userId,
-      nom: options.noms?.get(userId),
+      userId: collabId,
+      nom: options.noms?.get(collabId),
       service: servicesUser.length === 1 ? servicesUser[0] : servicesUser.join(', '),
       attribues: su.attribues,
       traites: su.traites,
