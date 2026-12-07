@@ -1,0 +1,210 @@
+# ─── Diagnostic / correction des variables Vercel (connexion Neon) ───────────
+#
+# Contexte : l'application déployée sur Vercel n'arrive plus à joindre la base
+# Neon de production (P1001 « Can't reach database server ») alors que :
+#   • le secret GitHub DATABASE_URL est VALIDÉ par pg_dump + prisma migrate
+#     status (run « Vérifier migrations (lecture seule) » CONFORME) ;
+#   • la base répond correctement en direct et via le pooler ;
+#   • les logins des comptes de démonstration échouent en 401 côté app.
+# Ce workflow inspecte les variables d'environnement Vercel (formes masquées,
+# jamais de secret affiché), compare les mots de passe au secret GitHub
+# (résultat IDENTIQUE/DIFFÉRENT uniquement) et, OPTIONNELLEMENT (input
+# CORRIGER), réécrit les URI utilisées par le runtime depuis le secret GitHub
+# puis redéploie la production.
+#
+# Secrets requis : VERCEL_TOKEN, VERCEL_PROJECT_ID, DATABASE_URL (existant).
+# Lancer : Actions → « Diagnostic variables Vercel (DB) » → Run workflow
+# (1er passage sans correction = lecture seule ; 2e passage avec CORRIGER).
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: Diagnostic variables Vercel (DB)
+
+on:
+  workflow_dispatch:
+    inputs:
+      corriger:
+        description: "Taper CORRIGER pour réécrire POSTGRES_PRISMA_URL / DATABASE_URL / POSTGRES_URL depuis le secret DATABASE_URL (sinon lecture seule)"
+        type: string
+        required: false
+        default: ""
+      redeployer:
+        description: "Redéployer la production après correction"
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: diag-vercel-env
+  cancel-in-progress: false
+
+env:
+  VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+  DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Installer le client PostgreSQL
+        run: |
+          sudo apt-get update -qq >/dev/null 2>&1 || true
+          sudo apt-get install -y -qq postgresql-client >/dev/null 2>&1
+          psql --version
+
+      - name: Contrôles préalables (aucune valeur affichée)
+        run: |
+          set -euo pipefail
+          [ -n "${VERCEL_TOKEN:-}" ] || { echo "::error::Secret VERCEL_TOKEN absent"; exit 1; }
+          [ -n "${VERCEL_PROJECT_ID:-}" ] || { echo "::error::Secret VERCEL_PROJECT_ID absent"; exit 1; }
+          case "${DATABASE_URL:-}" in
+            postgres://*|postgresql://*) ;;
+            *) echo "::error::Secret DATABASE_URL absent ou non PostgreSQL — rien à faire."; exit 1;;
+          esac
+          MDP_REF=$(printf '%s' "$DATABASE_URL" | sed -n 's|^[a-z]*://[^:]*:\([^@?]*\)@.*|\1|p')
+          [ -n "$MDP_REF" ] || { echo "::error::Mot de passe introuvable dans le secret DATABASE_URL."; exit 1; }
+          echo "::add-mask::$MDP_REF"
+          echo "SECRET_MDP=$MDP_REF" >> "$GITHUB_ENV"
+          HOTE=$(printf '%s' "$DATABASE_URL" | sed -E 's#^[a-z]+://[^@]+@([^/:?]+).*#\1#')
+          echo "Secret GitHub DATABASE_URL : hôte = $HOTE (mot de passe masqué)."
+
+      - name: Lire les variables Vercel (formes masquées, valeurs jamais affichées)
+        run: |
+          set -euo pipefail
+          HTTP=$(curl -sS -o /tmp/vercel-env.json -w "%{http_code}" \
+            -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v9/projects/${VERCEL_PROJECT_ID}/env?decrypt=true")
+          echo "API Vercel /env?decrypt=true → HTTP ${HTTP}"
+          [ "$HTTP" = "200" ] || { head -c 500 /tmp/vercel-env.json; echo; exit 1; }
+          echo "── Variables (clé | cibles | type | mise à jour | forme masquée) :"
+          jq -r '.envs[] | [ .key, ((.target // ["toutes"]) | join(",")), (.type // "?"), (.updatedAt // "?"),
+                 ((.value // "(non décryptable)") | sub("://([^:@/]+):[^@]+@"; "://\1:***@")) ] | "  \(.[0]) | \(.[1]) | \(.[2]) | \(.[3]) | \(.[4])"' \
+            /tmp/vercel-env.json | sort
+
+      - name: Comparaison des mots de passe Vercel vs secret GitHub (jamais affichés)
+        run: |
+          set -euo pipefail
+          for K in POSTGRES_PRISMA_URL DATABASE_URL POSTGRES_URL POSTGRES_URL_NON_POOLING POSTGRES_PASSWORD POSTGRES_HOST; do
+            V=$(jq -r "[.envs[] | select(.key==\"$K\" and (((.target // []) | length == 0) or ((.target // []) | index(\"production\"))))] | sort_by(.createdAt // 0) | last | .value // \"\"" /tmp/vercel-env.json)
+            if [ -z "$V" ]; then
+              echo "  $K : (absente ou valeur non décryptable — comparaison impossible)"
+              continue
+            fi
+            echo "::add-mask::$V"
+            if [ "$K" = "POSTGRES_HOST" ] || [ "$K" = "POSTGRES_PASSWORD" ]; then
+              echo "  $K : présente (valeur masquée)"
+              continue
+            fi
+            MDP=$(printf '%s' "$V" | sed -n 's|^[a-z]*://[^:]*:\([^@?]*\)@.*|\1|p')
+            [ -n "$MDP" ] && echo "::add-mask::$MDP"
+            if [ "$MDP" = "$SECRET_MDP" ]; then
+              echo "  $K : mot de passe IDENTIQUE au secret GitHub — OK"
+            else
+              echo "  $K : mot de passe DIFFÉRENT du secret GitHub — STALE ←←← cause probable"
+            fi
+            if printf '%s' "$V" | grep -qE 'channel_binding|sslmode=exiger'; then
+              echo "  $K : paramètres suspects (channel_binding / sslmode invalide) — à nettoyer"
+            fi
+            HOTE_V=$(printf '%s' "$V" | sed -E 's#^[a-z]+://[^@]+@([^/:?]+).*#\1#')
+            echo "       hôte : $HOTE_V"
+          done
+
+      - name: Test de connexion SQL avec les URI Vercel décryptées (masquées)
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          for K in POSTGRES_PRISMA_URL DATABASE_URL POSTGRES_URL; do
+            V=$(jq -r "[.envs[] | select(.key==\"$K\" and (((.target // []) | length == 0) or ((.target // []) | index(\"production\"))))] | sort_by(.createdAt // 0) | last | .value // \"\"" /tmp/vercel-env.json)
+            [ -n "$V" ] || { echo "  $K : pas de valeur décryptable — test ignoré"; continue; }
+            echo "::add-mask::$V"
+            if RESULTAT=$(psql "$V" -tAc "SELECT 'OK ' || current_database()" 2>&1); then
+              echo "  $K : connexion SQL OK ($RESULTAT)"
+            else
+              echo "  $K : ÉCHEC de connexion SQL : $(printf '%s' "$RESULTAT" | sed -E 's#postgres(ql)?://[^ ]+#<uri-masquée>#g' | head -c 200)"
+            fi
+          done
+
+      - name: Correction des URI Vercel depuis le secret GitHub (si CORRIGER)
+        if: inputs.corriger == 'CORRIGER'
+        run: |
+          set -euo pipefail
+          printf '%s' "$VERCEL_TOKEN" > /tmp/vtoken.txt
+          printf '%s' "$VERCEL_PROJECT_ID" > /tmp/proj_id.txt
+          # URI pooled propre : hôte direct → -pooler, paramètres canoniques
+          HOTE=$(printf '%s' "$DATABASE_URL" | sed -E 's#^[a-z]+://[^@]+@([^/:?]+).*#\1#')
+          HOTE_POOLED=$(printf '%s' "$HOTE" | sed -E 's/^([^.]+)\./\1-pooler./')
+          CHEMIN=$(printf '%s' "$DATABASE_URL" | sed -E 's#^[a-z]+://[^@]+@[^/]+(/[^?]*).*#\1#')
+          UTILISATEUR=$(printf '%s' "$DATABASE_URL" | sed -E 's#^[a-z]+://([^:@/]+):.*#\1#')
+          URI_POOLED="postgresql://${UTILISATEUR}:${SECRET_MDP}@${HOTE_POOLED}${CHEMIN}?sslmode=require&connect_timeout=30"
+          URI_DIRECT="postgresql://${UTILISATEUR}:${SECRET_MDP}@${HOTE}${CHEMIN}?sslmode=require"
+          echo "::add-mask::$URI_POOLED"
+          echo "::add-mask::$URI_DIRECT"
+          echo "URI corrigées construites (hôte pooled : $HOTE_POOLED — mot de passe masqué)."
+          export URI_POOLED URI_DIRECT
+          python3 - <<'PY'
+          import json, os, urllib.request
+          uri_pooled = os.environ['URI_POOLED']
+          uri_direct = os.environ['URI_DIRECT']
+          d = json.load(open('/tmp/vercel-env.json'))
+          existants = {}
+          for e in d.get('envs', []):
+              existants.setdefault(e['key'], e.get('target') or ['production'])
+          corps = []
+          for k in ['POSTGRES_PRISMA_URL', 'DATABASE_URL', 'POSTGRES_URL']:
+              corps.append({'key': k, 'value': uri_pooled,
+                            'target': existants.get(k, ['production']), 'type': 'encrypted'})
+          if 'POSTGRES_URL_NON_POOLING' in existants:
+              corps.append({'key': 'POSTGRES_URL_NON_POOLING', 'value': uri_direct,
+                            'target': existants['POSTGRES_URL_NON_POOLING'], 'type': 'encrypted'})
+          if 'POSTGRES_PASSWORD' in existants:
+              import re
+              m = re.search(r'://([^:@/]+):([^@]+)@', uri_pooled)
+              corps.append({'key': 'POSTGRES_PASSWORD', 'value': m.group(2),
+                            'target': existants['POSTGRES_PASSWORD'], 'type': 'encrypted'})
+          proj = open('/tmp/proj_id.txt').read().strip()
+          tok = open('/tmp/vtoken.txt').read().strip()
+          req = urllib.request.Request(
+              f"https://api.vercel.com/v10/projects/{proj}/env?upsert=true",
+              data=json.dumps(corps).encode(),
+              headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'},
+              method='POST')
+          r = urllib.request.urlopen(req)
+          print('Upsert env Vercel → HTTP', r.status)
+          for c in corps:
+              print('  écrit :', c['key'], 'cibles=', c['target'])
+          PY
+          shred -u /tmp/vtoken.txt /tmp/proj_id.txt 2>/dev/null || rm -f /tmp/vtoken.txt /tmp/proj_id.txt
+
+      - name: Redéploiement production (si CORRIGER + redeployer)
+        if: inputs.corriger == 'CORRIGER' && inputs.redeployer == true
+        run: |
+          set -euo pipefail
+          SHA=$(git ls-remote https://github.com/RTsimbina/Suivi-Sante refs/heads/main | cut -f1)
+          echo "Redéploiement production depuis main @ ${SHA:0:12}…"
+          DEP=$(curl -sS -X POST "https://api.vercel.com/v13/deployments" \
+            -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" \
+            -d "{\"name\":\"${VERCEL_PROJECT_ID}\",\"target\":\"production\",\"gitSource\":{\"type\":\"commit\",\"org\":\"RTsimbina\",\"repo\":\"Suivi-Sante\",\"ref\":\"${SHA}\"}}")
+          DPL_ID=$(printf '%s' "$DEP" | python3 -c "import json,sys; print(json.load(sys.stdin).get('id',''))")
+          [ -n "$DPL_ID" ] || { printf '%s' "$DEP" | head -c 500; echo; exit 1; }
+          echo "deployment_id=$DPL_ID"
+          for i in $(seq 1 60); do
+            ETAT=$(curl -sS -H "Authorization: Bearer $VERCEL_TOKEN" \
+              "https://api.vercel.com/v13/deployments/${DPL_ID}" \
+              | python3 -c "import json,sys; print(json.load(sys.stdin).get('readyState',''))")
+            echo "  [$i] readyState=$ETAT"
+            case "$ETAT" in READY) break;; ERROR|CANCELED) echo "::error::Déploiement $ETAT"; exit 1;; esac
+            sleep 10
+          done
+          echo "== Sonde /api/health après redéploiement =="
+          for i in 1 2 3 4 5 6; do
+            CODE=$(curl -sS --max-time 30 -o /tmp/h.json -w "%{http_code}" \
+              "https://smart-flow-ia-rtsimbinas-projects.vercel.app/api/health" || echo 000)
+            echo "  tentative $i : HTTP $CODE — $(head -c 120 /tmp/h.json)"
+            [ "$CODE" = "200" ] && { echo "Application opérationnelle (base joignable)."; exit 0; }
+            sleep 10
+          done
+          echo "::warning::Sonde health non verte après redéploiement — vérifier les logs Vercel."
