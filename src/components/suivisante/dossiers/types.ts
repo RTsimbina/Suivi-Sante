@@ -5,17 +5,42 @@
  */
 import { TYPES_JUSTIFICATIF } from '@/lib/referentiels';
 
+/**
+ * Relation Assure incluse par /api/dossiers/[id]/detail (include: { assure: true })
+ * — la réponse renvoie l'objet Prisma COMPLET, jamais une chaîne. Seuls les
+ * champs utilisés par les présentateurs sont déclarés (typage structurel).
+ */
+export interface AssureDetail {
+  id: string;
+  nom: string;
+  prenom: string | null;
+  nSS: string | null;
+  matricule: string | null;
+  typeBeneficiaire: string;
+  actif: boolean;
+}
+
+/** Relation Prestataire incluse par la même route (include: { prestataire: true }). */
+export interface PrestataireDetail {
+  id: string;
+  nom: string;
+  type: string;
+}
+
 export interface DossierDetail {
   id: string;
   numeroDossier: string;
   dateReception: string;
   beneficiaire: string;
-  assure: string | null;
+  // FIX React #31 : relations objets (include Prisma de la route de détail),
+  // pas des chaînes — rendre l'objet entier plantait la page.
+  assure: AssureDetail | null;
   nSS: string | null;
   typeDossier: string;
   statut: string;
   source: string;
-  prestataire: string | null;
+  prestataire: PrestataireDetail | null;
+  prestataireLegacy?: string | null;
   dateSoins: string | null;
   moyenPaiement: string | null;
   observations: string | null;

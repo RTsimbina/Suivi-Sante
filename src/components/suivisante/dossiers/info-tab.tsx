@@ -18,7 +18,9 @@ export default function InfoTab({ dossier }: { dossier: DossierDetail }) {
       {/* Bénéficiaire */}
       <InfoSection title="Bénéficiaire & Assuré">
         <InfoRow label="Bénéficiaire" value={dossier.beneficiaire} icon={User} />
-        <InfoRow label="Assuré" value={dossier.assure || null} />
+        {/* FIX React #31 : la relation `assure` est un OBJET (include Prisma de
+            la route de détail) — n'afficher que le nom composé. */}
+        <InfoRow label="Assuré" value={nomAssure(dossier.assure)} />
         <InfoRow label="N° SS" value={dossier.nSS} />
         <InfoRow label="Société" value={dossier.societe?.nom} icon={Building2} />
       </InfoSection>
@@ -55,7 +57,9 @@ export default function InfoTab({ dossier }: { dossier: DossierDetail }) {
       {/* Soins */}
       <InfoSection title="Soins & Paiement">
         <InfoRow label="Date des soins" value={dossier.dateSoins ? formatDate(dossier.dateSoins) : null} icon={Calendar} />
-        <InfoRow label="Prestataire" value={dossier.prestataire || null} />
+        {/* FIX React #31 : idem pour la relation `prestataire` (objet) —
+            afficher son nom avec repli sur la valeur legacy du dossier. */}
+        <InfoRow label="Prestataire" value={dossier.prestataire?.nom ?? dossier.prestataireLegacy ?? null} />
         <InfoRow label="Moyen de paiement" value={dossier.moyenPaiement} />
         {dossier.referencePaiement && (
           <InfoRow label="Réf. paiement" value={dossier.referencePaiement} />
@@ -78,6 +82,16 @@ export default function InfoTab({ dossier }: { dossier: DossierDetail }) {
       )}
     </div>
   );
+}
+
+/**
+ * Nom composé de l'assuré rattaché (« prénom nom ») — null si aucun assuré.
+ * Ne JAMAIS rendre l'objet assure lui-même comme enfant React (erreur #31).
+ */
+function nomAssure(assure: DossierDetail['assure']): string | null {
+  if (!assure) return null;
+  const nom = [assure.prenom, assure.nom].filter(Boolean).join(' ').trim();
+  return nom || null;
 }
 
 function InfoSection({ title, children }: { title: string; children: React.ReactNode }) {
@@ -106,7 +120,11 @@ function InfoRow({
       <div className="min-w-0">
         <p className="text-xs text-muted-foreground">{label}</p>
         <p className={cn('text-sm', highlight ? 'font-semibold text-brand-700 dark:text-brand-300' : 'font-medium')}>
-          {value || <span className="text-muted-foreground font-normal">—</span>}
+          {/* Garde-fou runtime : seule une chaîne non vide est rendue —
+              protège d'une nouvelle dérive de type de l'API (cf. React #31). */}
+          {typeof value === 'string' && value
+            ? value
+            : <span className="text-muted-foreground font-normal">—</span>}
         </p>
       </div>
     </div>
