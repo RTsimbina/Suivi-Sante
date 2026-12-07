@@ -26,6 +26,13 @@
 # AUCUNE opération d'écriture en base : pg_dump (lecture), SELECT et
 # information_schema uniquement. Aucun `migrate deploy`, aucun `migrate resolve`.
 #
+# Robustesse URL : si le secret DATABASE_URL n'est pas une URI postgresql://
+# valide (ex. percent-encodée, guillemets ou retours à la ligne parasites —
+# symptôme : pg_dump tente le socket local), la valeur est nettoyée puis
+# décodée automatiquement ; si elle reste inexploitable, bascule sur l'API
+# Neon (NEON_API_KEY). Diagnostic STRICTEMENT structurel : aucune valeur
+# ni aucun fragment de valeur n'est affiché.
+#
 # Lancer : GitHub → Actions → « Vérifier migrations (lecture seule) » →
 # Run workflow (branche hotfix/migrations-neon-20261204). Ou via API :
 # POST /repos/RTsimbina/Suivi-Sante/actions/workflows/verifier-migrations.yml/dispatches
@@ -70,9 +77,34 @@ jobs:
           NEON_PROJECT_ID: spring-mud-40589280
         run: |
           set -euo pipefail
+          URI=""
           if [ -n "${DATABASE_URL:-}" ]; then
-            echo "Secret DATABASE_URL détecté — utilisation directe (masquée)."
+            # Diagnostic STRUCTUREL uniquement (jamais la valeur, jamais le host)
+            printf 'Diagnostic secret : longueur=%s, newline=%s, guillemets=%s, percent-encodé=%s, schéma postgres=%s\n' \
+              "$(printf '%s' "$DATABASE_URL" | wc -c)" \
+              "$([[ "$DATABASE_URL" == *$'\n'* || "$DATABASE_URL" == *$'\r'* ]] && echo oui || echo non)" \
+              "$([[ "$DATABASE_URL" == *\"* || "$DATABASE_URL" == *\'* ]] && echo oui || echo non)" \
+              "$(printf '%s' "$DATABASE_URL" | grep -q '%' && echo oui || echo non)" \
+              "$([[ "$DATABASE_URL" == postgres://* || "$DATABASE_URL" == postgresql://* ]] && echo oui || echo non)"
+            # Nettoyage : newline/CR/tabs terminaux + guillemets englobants
             URI="$DATABASE_URL"
+            URI="${URI%$'\n'}"; URI="${URI%$'\r'}"; URI="${URI%$'\t'}"
+            URI="${URI%\"}"; URI="${URI#\"}"; URI="${URI%\'}"; URI="${URI#\'}"
+          fi
+          if [ -n "$URI" ] && printf '%s' "$URI" | grep -qE '^postgres(ql)?://'; then
+            echo "Secret DATABASE_URL détecté — utilisation directe (masquée)."
+          elif [ -n "$URI" ]; then
+            echo "::warning::Le secret DATABASE_URL n'a pas de schéma postgresql:// valide (valeur jamais affichée) — tentative de décodage percent-encoding."
+            DECODE=$(printf '%s' "$URI" | python3 -c 'import sys, urllib.parse; sys.stdout.write(urllib.parse.unquote(sys.stdin.read().strip()))' 2>/dev/null || true)
+            if [ -n "$DECODE" ] && printf '%s' "$DECODE" | grep -qE '^postgres(ql)?://'; then
+              echo "Le secret était percent-encodé — décodé avec succès (jamais affiché)."
+              URI="$DECODE"
+            else
+              echo "::warning::Décodage insuffisant — bascule sur l'API Neon (NEON_API_KEY)."
+              URI=""
+            fi
+          fi
+          if [ -n "$URI" ]; then
             # Connexion DIRECTE requise pour les migrations (Neon : jamais -pooler)
             # + normalisation des paramètres hérités de Vercel traduits en français
             #   (channel_binding=exiger, sslmode=exiger → rejetés par libpq/pg_dump) :
@@ -166,6 +198,25 @@ jobs:
           echo "::add-mask::$URI"
           echo "DATABASE_URL=$URI" >> "$GITHUB_ENV"
           echo "URL de connexion construite et masquée (connexion directe, host : ${HOST})."
+
+      - name: Vérifier la compatibilité pg_dump avec la version du serveur
+        run: |
+          set -euo pipefail
+          SRV_NUM=$(psql "$DATABASE_URL" -Atqc "SHOW server_version_num;" | tr -d '[:space:]')
+          SRV_MAJOR=${SRV_NUM:0:2}
+          CLI_MAJOR=$(pg_dump --version | grep -oE '[0-9]+' | head -1)
+          echo "Serveur PostgreSQL (major) : $SRV_MAJOR — pg_dump du runner (major) : $CLI_MAJOR"
+          if [ "$SRV_MAJOR" -gt "$CLI_MAJOR" ]; then
+            echo "pg_dump trop ancien pour ce serveur — installation de postgresql-client-$SRV_MAJOR (repo PGDG)."
+            CODENAME=$(. /etc/os-release && printf '%s' "$VERSION_CODENAME")
+            sudo install -d /usr/share/postgresql-common/pgdg
+            sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+            echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq "postgresql-client-$SRV_MAJOR"
+            echo "PATH=/usr/lib/postgresql/$SRV_MAJOR/bin:$PATH" >> "$GITHUB_ENV"
+            /usr/lib/postgresql/$SRV_MAJOR/bin/pg_dump --version
+          fi
 
       - name: Sauvegarde pg_dump VÉRIFIÉE (lecture seule, reste sur le runner)
         env:
