@@ -71,53 +71,108 @@ jobs:
         id: neon
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          # SI LE SECRET DATABASE_URL EST DÉFINI → il est utilisé directement
-          # (mot de passe non récupérable via l'API Neon, route supprimée).
+          # SI LE SECRET DATABASE_URL EST DÉFINI ET VALIDE → il est utilisé
+          # directement (mot de passe non récupérable via l'API Neon).
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          NEON_PROJECT_ID: spring-mud-40589280
+          NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
         run: |
           set -euo pipefail
+
+          # Connexion DIRECTE requise (Neon : jamais -pooler) + normalisation des
+          # paramètres hérités de Vercel (channel_binding retiré, sslmode=require).
+          normalise_uri() {
+            echo "$1" | sed -E -e 's/-pooler\././' -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g' -e 's/([?&])sslmode=[^&]*/\1sslmode=require/'
+          }
+
+          # Validation par connexion RÉELLE : la forme retenue est celle qui
+          # répond à « SELECT 1 » (aucune valeur ni message d'erreur affiché).
+          valider_uri() {
+            psql "$1" -Atqc 'SELECT 1' >/dev/null 2>&1
+          }
+
           URI=""
           if [ -n "${DATABASE_URL:-}" ]; then
+            # Nettoyage sans lecture de valeur : BOM, espaces d'extrémité, guillemets
+            S=$(printf '%s' "$DATABASE_URL" | sed -E '1s/^\xEF\xBB\xBF//; s/^[[:space:]]+//; s/[[:space:]]+$//')
+            S="${S%\"}"; S="${S#\"}"; S="${S%\'}"; S="${S#\'}"
+            if [[ "$S" == DATABASE_URL=* ]]; then S="${S#DATABASE_URL=}"; fi
+            S=$(printf '%s' "$S" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
+
             # Diagnostic STRUCTUREL uniquement (jamais la valeur, jamais le host)
-            printf 'Diagnostic secret : longueur=%s, newline=%s, guillemets=%s, percent-encodé=%s, schéma postgres=%s\n' \
-              "$(printf '%s' "$DATABASE_URL" | wc -c)" \
-              "$([[ "$DATABASE_URL" == *$'\n'* || "$DATABASE_URL" == *$'\r'* ]] && echo oui || echo non)" \
-              "$([[ "$DATABASE_URL" == *\"* || "$DATABASE_URL" == *\'* ]] && echo oui || echo non)" \
-              "$(printf '%s' "$DATABASE_URL" | grep -q '%' && echo oui || echo non)" \
-              "$([[ "$DATABASE_URL" == postgres://* || "$DATABASE_URL" == postgresql://* ]] && echo oui || echo non)"
-            # Nettoyage : newline/CR/tabs terminaux + guillemets englobants
-            URI="$DATABASE_URL"
-            URI="${URI%$'\n'}"; URI="${URI%$'\r'}"; URI="${URI%$'\t'}"
-            URI="${URI%\"}"; URI="${URI#\"}"; URI="${URI%\'}"; URI="${URI#\'}"
-          fi
-          if [ -n "$URI" ] && printf '%s' "$URI" | grep -qE '^postgres(ql)?://'; then
-            echo "Secret DATABASE_URL détecté — utilisation directe (masquée)."
-          elif [ -n "$URI" ]; then
-            echo "::warning::Le secret DATABASE_URL n'a pas de schéma postgresql:// valide (valeur jamais affichée) — tentative de décodage percent-encoding."
-            DECODE=$(printf '%s' "$URI" | python3 -c 'import sys, urllib.parse; sys.stdout.write(urllib.parse.unquote(sys.stdin.read().strip()))' 2>/dev/null || true)
-            if [ -n "$DECODE" ] && printf '%s' "$DECODE" | grep -qE '^postgres(ql)?://'; then
-              echo "Le secret était percent-encodé — décodé avec succès (jamais affiché)."
-              URI="$DECODE"
+            case "${S:0:1}" in
+              [a-z]) PREMIER="minuscule" ;;
+              [A-Z]) PREMIER="MAJUSCULE" ;;
+              [0-9]) PREMIER="chiffre" ;;
+              *) PREMIER="autre" ;;
+            esac
+            printf 'Diagnostic secret : longueur=%s, 1er caractère=%s, "://"=%s, nb "@"=%s, nb "="=%s, espace interne=%s\n' \
+              "$(printf '%s' "$S" | wc -c)" \
+              "$PREMIER" \
+              "$(printf '%s' "$S" | grep -q '://' && echo oui || echo non)" \
+              "$(printf '%s' "$S" | tr -cd '@' | wc -c)" \
+              "$(printf '%s' "$S" | tr -cd '=' | wc -c)" \
+              "$([[ "$S" == *" "* ]] && echo oui || echo non)"
+
+            # Candidats corrigés (jamais affichés), testés un à un par connexion :
+            CANDS=()
+            TYPES=()
+            if printf '%s' "$S" | grep -qE '^postgres(ql)?://'; then
+              CANDS+=("$S"); TYPES+=("valeur nettoyée telle quelle")
             else
-              echo "::warning::Décodage insuffisant — bascule sur l'API Neon (NEON_API_KEY)."
-              URI=""
+              if [[ "$S" == *":://"* ]]; then
+                SCHEME="${S%%://*}"; REST="${S#*://}"
+                CANDS+=("$(printf '%s' "$SCHEME" | tr 'A-Z' 'a-z')://$REST")
+                TYPES+=("schéma remis en minuscules")
+              fi
+              if [[ "$S" == *@* && "$S" == */* && "$S" != *" "* ]]; then
+                CANDS+=("postgresql://$S")
+                TYPES+=("préfixe postgresql:// ajouté")
+              fi
+              DECODE=$(printf '%s' "$S" | python3 -c 'import sys, urllib.parse; sys.stdout.write(urllib.parse.unquote(sys.stdin.read().strip()))' 2>/dev/null || true)
+              if [ -n "$DECODE" ] && printf '%s' "$DECODE" | grep -qE '^postgres(ql)?://'; then
+                CANDS+=("$DECODE"); TYPES+=("percent-décodée")
+              fi
             fi
+
+            for i in "${!CANDS[@]}"; do
+              NORM=$(normalise_uri "${CANDS[$i]}")
+              for j in 1 2; do
+                V="$NORM"; SUF="normalisée"
+                if [ "$j" = 2 ]; then V="${CANDS[$i]}"; SUF="brute"; fi
+                if valider_uri "$V"; then
+                  URI="$V"
+                  TYPE_GAGNANT="${TYPES[$i]} — variante $SUF"
+                  break 2
+                fi
+              done
+            done
           fi
+
           if [ -n "$URI" ]; then
-            # Connexion DIRECTE requise pour les migrations (Neon : jamais -pooler)
-            # + normalisation des paramètres hérités de Vercel traduits en français
-            #   (channel_binding=exiger, sslmode=exiger → rejetés par libpq/pg_dump) :
-            #   channel_binding est retiré, sslmode est ramené à require.
-            URI=$(echo "$URI" | sed -E -e 's/-pooler\././' -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g' -e 's/([?&])sslmode=[^&]*/\1sslmode=require/')
-            # Diagnostic structurel (NOMS des paramètres uniquement, jamais les valeurs)
-            echo "Paramètres URI : $(printf '%s' "$URI" | sed -E 's/^[^?]*\??//' | tr '&' '\n' | sed 's/=.*$/=*/' | tr '\n' ' ')"
+            HOST_VERIF=$(printf '%s' "$URI" | sed -E 's#^postgres(ql)?://[^@]*@([^/?]+).*#\2#')
+            if printf '%s' "$HOST_VERIF" | grep -qE '^[^@]*\.[^@]*$' && ! printf '%s' "$HOST_VERIF" | grep -q 'postgres'; then
+              echo "URI du secret validée par connexion réelle (psql « SELECT 1 ») — host : $HOST_VERIF"
+            else
+              echo "URI du secret validée par connexion réelle (psql « SELECT 1 ») — host non affiché (structure inattendue)."
+            fi
+            echo "Forme retenue : $TYPE_GAGNANT"
             echo "::add-mask::$URI"
             echo "DATABASE_URL=$URI" >> "$GITHUB_ENV"
             exit 0
           fi
+
+          if [ -n "${NEON_API_KEY:-}" ]; then ETAT_CLE="définie"; else ETAT_CLE="ABSENTE"; fi
+          if [ -n "${DATABASE_URL:-}" ]; then
+            echo "::error::Le secret DATABASE_URL existe mais AUCUNE forme corrigée n'a pu être VALIDÉE par connexion réelle (valeur jamais affichée). NEON_API_KEY : $ETAT_CLE — bascule API Neon impossible sans elle. Corriger la valeur du secret : une URI complète postgresql://utilisateur:motdepasse@ep-xxx.neon.tech/neondb?sslmode=require"
+          else
+            echo "::error::Le secret DATABASE_URL n'est pas défini et NEON_API_KEY est $ETAT_CLE. Définir DATABASE_URL ou NEON_API_KEY."
+          fi
+          if [ -z "${NEON_API_KEY:-}" ]; then
+            exit 1
+          fi
           API="https://console.neon.tech/api/v2"
           AUTH="Authorization: Bearer ${NEON_API_KEY}"
+          if [ -z "${NEON_PROJECT_ID:-}" ]; then NEON_PROJECT_ID="spring-mud-40589280"; fi
 
           # Projet ciblé (clé scopée) — GET /projects/{id}
           PROJET=$(curl -sS --retry 5 --retry-delay 3 --retry-all-errors \
