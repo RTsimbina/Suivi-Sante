@@ -55,6 +55,7 @@ jobs:
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       NOM_PROJET: ${{ inputs.nom_projet }}
       URL_APP: ${{ inputs.url_app }}
@@ -79,15 +80,31 @@ jobs:
             echo "TEAM_Q=" >> "$GITHUB_ENV"
           fi
 
-      - name: Résoudre le projet par nom
+      - name: Résoudre le projet (par nom, repli par ID)
         run: |
           set -euo pipefail
           HTTP=$(curl -sS -o /tmp/projet.json -w '%{http_code}' \
             -H "Authorization: Bearer ${VERCEL_TOKEN}" \
             "https://api.vercel.com/v9/projects/${NOM_PROJET}${TEAM_Q}")
           echo "GET /v9/projects/${NOM_PROJET} → HTTP ${HTTP}"
-          [ "${HTTP}" = "200" ] || { head -c 300 /tmp/projet.json; echo; exit 1; }
+          if [ "${HTTP}" != "200" ]; then
+            # 404 fréquent : le projet vit dans une équipe Vercel différente de
+            # l'équipe par défaut du token (VERCEL_TEAM_ID non configuré).
+            # Repli fiable : l'ID de projet est globalement unique et le secret
+            # VERCEL_PROJECT_ID (déjà utilisé par le diagnostic) le désigne.
+            if [ -z "${VERCEL_PROJECT_ID:-}" ]; then
+              echo "::error::Résolution par nom échouée (HTTP ${HTTP}) et VERCEL_PROJECT_ID absent — configurer le secret VERCEL_TEAM_ID."
+              head -c 300 /tmp/projet.json; echo; exit 1
+            fi
+            echo "Repli : résolution par VERCEL_PROJECT_ID (ID globalement unique)."
+            HTTP=$(curl -sS -o /tmp/projet.json -w '%{http_code}' \
+              -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+              "https://api.vercel.com/v9/projects/${VERCEL_PROJECT_ID}${TEAM_Q}")
+            echo "GET /v9/projects/\${VERCEL_PROJECT_ID} → HTTP ${HTTP}"
+            [ "${HTTP}" = "200" ] || { head -c 300 /tmp/projet.json; echo; exit 1; }
+          fi
           PID=$(jq -r '.id' /tmp/projet.json)
+          echo "Projet résolu : $(jq -r '.name' /tmp/projet.json)"
           echo "PROJECT_ID=${PID}" >> "$GITHUB_ENV"
 
       - name: Normaliser l'URI (channel_binding, sslmode, pooler, timeout)
