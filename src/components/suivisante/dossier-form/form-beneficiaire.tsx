@@ -41,6 +41,9 @@ export default function FormBeneficiaire({
 }: FormBeneficiaireProps) {
   // Flux Règlement Prestataire : le prestataire est l'émetteur de la facture.
   const estReglement = categorieDossier === 'REGLEMENT_PRESTATAIRE';
+  // Cartographie RD : matricule du patient sélectionné (assuré principal ou
+  // bénéficiaire rattaché) — dérivé de la sélection, jamais saisi à la main.
+  const matriculePatient = assuresList.find(a => a.id === assure)?.matricule ?? '';
   return (
     <div className="space-y-1">
       <h4 className="text-sm font-semibold text-foreground">Informations du bénéficiaire</h4>
@@ -57,6 +60,14 @@ export default function FormBeneficiaire({
               <option key={a.id} value={a.id}>{a.prenom ? `${a.prenom} ${a.nom}` : a.nom}{a.matricule ? ` [${a.matricule}]` : ''}{a.nSS ? ` (${a.nSS})` : ''}</option>
             ))}
           </select>
+          {/* Cartographie RD : identification secondaire — le matricule patient
+              est dérivé de l'assuré sélectionné (assuré principal ou
+              bénéficiaire rattaché), pas de saisie libre. */}
+          {matriculePatient && (
+            <p className="text-xs text-muted-foreground">
+              Matricule patient : <span className="font-medium text-foreground">{matriculePatient}</span> — assuré principal ou bénéficiaire rattaché
+            </p>
+          )}
         </div>
         <div className="space-y-1.5">
           <Label>N° Sécurité Sociale</Label>
@@ -74,8 +85,13 @@ export default function FormBeneficiaire({
           <Input type="date" value={dateSoins} onChange={e => onDateSoinsChange(e.target.value)} />
         </div>
         <div className="space-y-1.5">
-          <Label>{estReglement ? 'Prestataire' : 'Prestataire médical'}</Label>
-          <select value={prestataire} onChange={e => onPrestataireChange(e.target.value)} className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors">
+          <Label>{estReglement ? 'Prestataire (facturé) *' : 'Prestataire médical'}</Label>
+          <select
+            value={prestataire}
+            onChange={e => onPrestataireChange(e.target.value)}
+            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors"
+            title="Clinique, pharmacie, laboratoire… — vérifié dans le référentiel des prestataires"
+          >
             <option value="">Sélectionner...</option>
             {prestatairesList.filter(p => p.actif !== false).map(p => (
               <option key={p.id} value={p.id}>{p.nom} ({p.type})</option>

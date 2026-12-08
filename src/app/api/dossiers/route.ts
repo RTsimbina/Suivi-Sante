@@ -22,6 +22,11 @@ import {
 } from "@/lib/numero-dossier";
 import { plageDepuisParams, filtreDateChamp } from "@/lib/periodes";
 import { masquerDossierPourRole } from "@/lib/services/serialisation-dossier";
+import {
+  verifierFacturesTp,
+  verifierAffiliationPatient,
+  sommeFactures,
+} from "@/lib/services/creation-factures";
 
 export async function GET(request: NextRequest) {
   try {
@@ -175,6 +180,8 @@ export async function POST(request: NextRequest) {
       numeroTP,
       numeroFacture,
       nombreFactures,
+      factures,
+      nombrePiecesDeclare,
     } = parsed.data;
     // numeroDossier du client volontairement ignoré : généré côté serveur
     // (voir numéro-dossier.ts — avant : total+1 calculé sur la liste du
@@ -228,6 +235,41 @@ export async function POST(request: NextRequest) {
         { erreur: `La société « ${societeCible.nom} » est inactive : elle n'accepte plus de nouveaux dossiers.` },
         { status: 422 }
       );
+    }
+
+    // ─── Cartographie réception RD — affiliation du patient au souscripteur ─
+    // Le patient (assuré principal ou bénéficiaire rattaché) doit appartenir
+    // à la société souscriptrice du dossier et avoir des droits actifs. Le
+    // matricule patient est DÉRIVÉ de l'assuré sélectionné (pas de saisie
+    // libre : source unique Assure.matricule).
+    if (assureId) {
+      const erreurAffiliation = await verifierAffiliationPatient(db, { assureId, societeId });
+      if (erreurAffiliation) {
+        return NextResponse.json({ erreur: erreurAffiliation }, { status: 422 });
+      }
+    }
+
+    // ─── Cartographie réception TP — factures individuelles regroupées ──────
+    // Un numéro TP peut contenir 1..N factures : contrôles d'unicité (numéro
+    // TP, facture/prestataire, référentiel prestataire) + cohérence du
+    // montant global (le montant réclamé EST la somme des factures).
+    const facturesTp = factures ?? [];
+    const totalFacturesTp = facturesTp.length > 0 ? sommeFactures(facturesTp) : null;
+    if (facturesTp.length > 0) {
+      const erreurFactures = await verifierFacturesTp(db, {
+        factures: facturesTp,
+        prestataireId: prestataireId ?? null,
+        numeroTP: numeroTP ?? null,
+      });
+      if (erreurFactures) {
+        return NextResponse.json({ erreur: erreurFactures }, { status: 422 });
+      }
+      if (totalFacturesTp !== null && Math.abs(totalFacturesTp - montantReclame) > 0.009) {
+        return NextResponse.json(
+          { erreur: `Le montant global (${montantReclame} Ar) doit correspondre à la somme des factures individuelles (${totalFacturesTp} Ar).` },
+          { status: 422 }
+        );
+      }
     }
 
     // ─── Historique initial ────────────────────────────────────────────────
@@ -376,8 +418,14 @@ export async function POST(request: NextRequest) {
         observations: observations ?? null,
         // ─── Saisie manuelle Règlement — données facture prestataire ────────
         numeroTP: numeroTP ?? null,
-        numeroFacture: numeroFacture ?? null,
-        nombreFactures: nombreFactures ?? null,
+        // Compatibilité des affichages/imports existants : quand les factures
+        // individuelles structurées sont fournies, dériver les anciens champs
+        // (1ère facture + nombre) — la source de vérité est la table
+        // FactureDossier.
+        numeroFacture: facturesTp.length > 0 ? facturesTp[0].numeroFacture : (numeroFacture ?? null),
+        nombreFactures: facturesTp.length > 0 ? facturesTp.length : (nombreFactures ?? null),
+        // Cartographie RD : nombre de pièces déclarées par l'assuré.
+        nombrePiecesDeclare: nombrePiecesDeclare ?? null,
         statut: "RECU",
         source,
         montantValide: finalMontantValide,
@@ -392,6 +440,21 @@ export async function POST(request: NextRequest) {
         gestionnaireCompta: true,
       },
     });
+
+      // ─── Cartographie réception TP : création des factures individuelles ──
+      // Dans la MÊME transaction que le dossier — le dossier TP n'existe pas
+      // sans ses factures (règle de gestion : 1..N factures par numéro TP).
+      if (facturesTp.length > 0) {
+        await tx.factureDossier.createMany({
+          data: facturesTp.map((facture) => ({
+            dossierId: dossierCree.id,
+            numeroFacture: facture.numeroFacture.trim(),
+            montant: facture.montant,
+            statut: 'EN_ATTENTE',
+            commentaire: facture.commentaire ?? null,
+          })),
+        });
+      }
 
       // ─── KPI : ouverture de la période de responsabilité ACCUEIL ─────────
       // Traçabilité serveur dans la même transaction que la création.

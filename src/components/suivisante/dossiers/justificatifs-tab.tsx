@@ -24,6 +24,8 @@ interface JustificatifsTabProps {
   onSelectFichier: (fichier: File | null) => void;
   uploading: boolean;
   onEnvoyer: () => void;
+  /** Cartographie RD : nombre de pièces déclarées par l'assuré (concordance). */
+  nombrePiecesDeclare?: number | null;
 }
 
 export default function JustificatifsTab({
@@ -34,9 +36,33 @@ export default function JustificatifsTab({
   onSelectFichier,
   uploading,
   onEnvoyer,
+  nombrePiecesDeclare,
 }: JustificatifsTabProps) {
+  // Cartographie RD : « Vérifier la concordance avec les pièces enregistrées ».
+  const nbEnregistrees = justificatifs?.length ?? 0;
+  const concordanceOk = nbEnregistrees === nombrePiecesDeclare;
   return (
     <div className="space-y-3">
+      {/* Concordance pièces déclarées / enregistrées (demandes RD) */}
+      {nombrePiecesDeclare != null && (
+        <div
+          data-testid="concordance-pieces"
+          className={
+            concordanceOk
+              ? 'flex items-start gap-2 p-3 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-xs text-emerald-700 dark:text-emerald-300'
+              : 'flex items-start gap-2 p-3 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-xs text-amber-700 dark:text-amber-300'
+          }
+        >
+          <Paperclip className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+          <span>
+            Pièces justificatives : <strong>{nbEnregistrees}</strong> enregistrée(s) pour{' '}
+            <strong>{nombrePiecesDeclare}</strong> déclarée(s) —{' '}
+            {concordanceOk
+              ? 'concordance vérifiée.'
+              : 'écart à vérifier : vérifier la présence, la lisibilité et la conformité des pièces.'}
+          </span>
+        </div>
+      )}
       {/* Upload form */}
       <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-end p-3 rounded-lg border border-dashed bg-muted/30">
         <div className="flex-1 space-y-1">

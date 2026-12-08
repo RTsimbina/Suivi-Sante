@@ -321,6 +321,45 @@ export function transitionDossierAutorisee(de: string, vers: string): boolean {
   return (DOSSIER_TRANSITIONS[de] || []).includes(vers);
 }
 
+// ─── Cartographie réception TP — factures individuelles d'un dossier TP ─────
+// Un numéro TP regroupe 1..N factures individuelles ; la validation et le
+// règlement sont suivis FACTURE PAR FACTURE (modèle FactureDossier).
+
+/** Statuts de traitement d'une facture individuelle d'un dossier TP. */
+export const FACTURE_STATUTS: StatutConfig[] = [
+  {
+    valeur: 'EN_ATTENTE',
+    label: 'En attente',
+    badge: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+    hex: '#f59e0b',
+  },
+  {
+    valeur: 'VALIDE',
+    label: 'Validée',
+    badge: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+    hex: '#10b981',
+  },
+  {
+    valeur: 'REGLEE',
+    label: 'Réglée',
+    badge: 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800',
+    hex: '#0ea5e9',
+  },
+];
+
+/** Libellé français d'un statut de facture (fallback : valeur brute). */
+export function factureStatutLabel(statut: string): string {
+  return getStatutConfig(FACTURE_STATUTS, statut)?.label ?? statut;
+}
+
+/** Classes de badge d'un statut de facture (fallback : muted). */
+export function factureStatutBadge(statut: string): string {
+  return (
+    getStatutConfig(FACTURE_STATUTS, statut)?.badge ??
+    'bg-muted text-muted-foreground border-border'
+  );
+}
+
 /**
  * Vérifie que le rôle est habilité à effectuer la transition DE→VERS.
  * Si aucune règle de rôle n'existe pour cette transition, l'accès est permis

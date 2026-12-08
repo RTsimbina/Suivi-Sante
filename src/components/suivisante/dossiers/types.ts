@@ -66,6 +66,10 @@ export interface DossierDetail {
   priorite?: string;
   /** DIC en attente (compteur renvoyé par GET /api/dossiers/[id]/detail). */
   dicEnAttente?: number;
+  /** Cartographie RD : nombre de pièces déclarées par l'assuré (concordance). */
+  nombrePiecesDeclare?: number | null;
+  /** Cartographie TP : factures individuelles regroupées sous le numéro TP. */
+  factures?: FactureDossierDetail[];
   montantExclu?: number | null;
   montantEligible?: number | null;
   typeExclusion?: string | null;
@@ -80,6 +84,18 @@ export interface DossierDetail {
   createur: { id: string; nom: string; email: string; role: string } | null;
   commentaires: CommentaireWithAuteur[];
   justificatifs: JustificatifDossier[];
+}
+
+/** Cartographie réception TP — facture individuelle d'un numéro TP. */
+export interface FactureDossierDetail {
+  id: string;
+  numeroFacture: string;
+  /** Decimal(18,2) sérialisé en chaîne par le JSON Prisma. */
+  montant: string | number;
+  /** EN_ATTENTE | VALIDE | REGLEE (statuts.ts FACTURE_STATUTS). */
+  statut: string;
+  commentaire?: string | null;
+  createdAt: string;
 }
 
 export interface CommentaireWithAuteur {

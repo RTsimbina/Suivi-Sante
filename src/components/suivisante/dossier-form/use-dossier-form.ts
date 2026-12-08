@@ -43,12 +43,18 @@ export function useDossierForm({ onSuccess, defaultCategorie }: UseDossierFormOp
   const [moyenPaiement, setMoyenPaiement] = useState('');
   const [observations, setObservations] = useState('');
   const [categorieDossier, setCategorieDossier] = useState(defaultCategorie || '');
-  // ─── Saisie manuelle Règlement — données facture prestataire ──────────────
-  // Date de réception saisissable (défaut : aujourd'hui — comportement
-  // identique à l'ancien envoi automatique pour le flux Remboursement).
+  // ─── Cartographie réception TP — factures individuelles regroupées ────────
+  // Un même numéro TP peut regrouper PLUSIEURS factures individuelles :
+  // chacune garde son numéro et son montant ; le montant global du dossier
+  // EST la somme de ses factures (calculée ici, contrôlée côté serveur).
   const [numeroTP, setNumeroTP] = useState('');
-  const [numeroFacture, setNumeroFacture] = useState('');
-  const [nombreFactures, setNombreFactures] = useState('');
+  const [factures, setFactures] = useState<{ numeroFacture: string; montant: string }[]>([
+    { numeroFacture: '', montant: '' },
+  ]);
+  // ─── Cartographie réception RD — pièces justificatives déclarées ──────────
+  // Nombre de pièces déclarées par l'assuré (concordance contrôlée avec les
+  // justificatifs réellement enregistrés).
+  const [nombrePiecesDeclare, setNombrePiecesDeclare] = useState('');
   const [dateReception, setDateReception] = useState(new Date().toISOString().split('T')[0]);
   const [files, setFiles] = useState<UploadedFile[]>([]);
 
@@ -135,18 +141,75 @@ export function useDossierForm({ onSuccess, defaultCategorie }: UseDossierFormOp
   function removeFile(id: string) { setFiles(prev => prev.filter(f => f.id !== id)); }
   function updateFileType(id: string, type: string) { setFiles(prev => prev.map(f => f.id === id ? { ...f, type } : f)); }
 
+  // ─── Factures individuelles du numéro TP (flux Règlement Prestataire) ─────
+  // Montant global du dossier = somme des factures ; propager automatiquement
+  // au champ « montant réclamé » (le calcul du ticket modérateur suit).
+  function majFacture(index: number, champ: 'numeroFacture' | 'montant', valeur: string) {
+    setFactures(prev => {
+      const next = prev.map((f, i) => (i === index ? { ...f, [champ]: valeur } : f));
+      if (categorieDossier === 'REGLEMENT_PRESTATAIRE') {
+        const total = sommeFacturesSaisies(next);
+        setMontantReclame(total > 0 ? String(total) : '');
+      }
+      return next;
+    });
+  }
+  function ajouterFacture() {
+    setFactures(prev => [...prev, { numeroFacture: '', montant: '' }]);
+  }
+  function supprimerFacture(index: number) {
+    setFactures(prev => {
+      const next = prev.filter((_, i) => i !== index);
+      const final = next.length > 0 ? next : [{ numeroFacture: '', montant: '' }];
+      if (categorieDossier === 'REGLEMENT_PRESTATAIRE') {
+        const total = sommeFacturesSaisies(final);
+        setMontantReclame(total > 0 ? String(total) : '');
+      }
+      return final;
+    });
+  }
+  function sommeFacturesSaisies(lignes: { montant: string }[]): number {
+    return Math.round(lignes.reduce((t, f) => t + (parseFloat(f.montant) || 0), 0) * 100) / 100;
+  }
+  const totalFactures = sommeFacturesSaisies(factures);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!beneficiaire || !societeId || !typeDossier || !montantReclame || !dateReception) {
+    const estReglement = categorieDossier === 'REGLEMENT_PRESTATAIRE';
+    const montantFinal = estReglement ? totalFactures : parseFloat(montantReclame);
+    if (!beneficiaire || !societeId || !typeDossier || !dateReception || !(montantFinal > 0)) {
       toast.error('Veuillez remplir les champs obligatoires (*)');
       return;
     }
-    // Nombre de factures : entier ≥ 1 si renseigné
-    let nbFactures: number | undefined;
-    if (nombreFactures) {
-      nbFactures = parseInt(nombreFactures, 10);
-      if (Number.isNaN(nbFactures) || nbFactures < 1) {
-        toast.error('Le nombre de factures doit être un entier supérieur ou égal à 1');
+    // Cartographie TP : le prestataire est la contrepartie du règlement — il
+    // doit être sélectionné dans le référentiel (contrôle serveur en doublon).
+    if (estReglement && !prestataire) {
+      toast.error('Le prestataire est obligatoire pour un règlement prestataire (TP)');
+      return;
+    }
+    // Cartographie TP : chaque facture individuelle garde son numéro et son
+    // montant — aucune ligne incomplète n'est envoyée au serveur.
+    const facturesTp: { numeroFacture: string; montant: number }[] = [];
+    if (estReglement) {
+      for (const ligne of factures) {
+        if (!ligne.numeroFacture.trim()) {
+          toast.error('Chaque facture individuelle doit porter son numéro');
+          return;
+        }
+        const montant = parseFloat(ligne.montant);
+        if (!(montant > 0)) {
+          toast.error(`La facture « ${ligne.numeroFacture.trim()} » doit avoir un montant positif`);
+          return;
+        }
+        facturesTp.push({ numeroFacture: ligne.numeroFacture.trim(), montant });
+      }
+    }
+    // Cartographie RD : nombre de pièces déclaré (entier ≥ 0 si renseigné).
+    let nbPieces: number | undefined;
+    if (nombrePiecesDeclare) {
+      nbPieces = parseInt(nombrePiecesDeclare, 10);
+      if (Number.isNaN(nbPieces) || nbPieces < 0) {
+        toast.error('Le nombre de pièces doit être un entier supérieur ou égal à 0');
         return;
       }
     }
@@ -161,14 +224,15 @@ export function useDossierForm({ onSuccess, defaultCategorie }: UseDossierFormOp
         beneficiaire,
         typeDossier,
         categorieDossier: categorieDossier || undefined,
-        montantReclame: parseFloat(montantReclame),
+        montantReclame: montantFinal,
         gestionnaireAccueilId: gestionnaires[0]?.id || null,
         assureId: assure || undefined,
         prestataireId: prestataire || undefined,
-        // ─── Saisie manuelle Règlement — données facture prestataire ────────
+        // ─── Cartographie TP — factures individuelles regroupées ────────────
         numeroTP: numeroTP || undefined,
-        numeroFacture: numeroFacture || undefined,
-        nombreFactures: nbFactures,
+        factures: facturesTp.length > 0 ? facturesTp : undefined,
+        // ─── Cartographie RD — pièces déclarées ─────────────────────────────
+        nombrePiecesDeclare: nbPieces,
       };
 
       // Auto-fill ticket modérateur fields if calculation is available
@@ -238,7 +302,9 @@ export function useDossierForm({ onSuccess, defaultCategorie }: UseDossierFormOp
       // Reset
       setBeneficiaire(''); setAssure(''); setNSS(''); setSocieteId(''); setDateSoins('');
       setPrestataire(''); setTypeDossier(''); setCategorieDossier(''); setMontantReclame(''); setMoyenPaiement(''); setObservations('');
-      setNumeroTP(''); setNumeroFacture(''); setNombreFactures('');
+      setNumeroTP('');
+      setFactures([{ numeroFacture: '', montant: '' }]);
+      setNombrePiecesDeclare('');
       setDateReception(new Date().toISOString().split('T')[0]);
       setFiles([]);
       setCalculResult(null);
@@ -265,10 +331,11 @@ export function useDossierForm({ onSuccess, defaultCategorie }: UseDossierFormOp
     moyenPaiement, setMoyenPaiement,
     observations, setObservations,
     categorieDossier, setCategorieDossier,
-    // saisie manuelle règlement — facture prestataire
+    // cartographie TP — factures individuelles regroupées sous le numéro TP
     numeroTP, setNumeroTP,
-    numeroFacture, setNumeroFacture,
-    nombreFactures, setNombreFactures,
+    factures, ajouterFacture, supprimerFacture, majFacture, totalFactures,
+    // cartographie RD — pièces justificatives déclarées
+    nombrePiecesDeclare, setNombrePiecesDeclare,
     dateReception, setDateReception,
     // calcul
     calculResult, calculLoading,

@@ -11,6 +11,7 @@ import {
 import { formatDate, formatMontant, typeDossierLabel } from '../format';
 import { cn } from '@/lib/utils';
 import type { DossierDetail } from './types';
+import FacturesDossier from './factures-dossier';
 
 export default function InfoTab({ dossier }: { dossier: DossierDetail }) {
   return (
@@ -53,6 +54,12 @@ export default function InfoTab({ dossier }: { dossier: DossierDetail }) {
           </div>
         )}
       </InfoSection>
+
+      {/* Cartographie réception TP : factures individuelles regroupées sous
+          le numéro TP — total = somme, statuts suivi facture par facture. */}
+      {dossier.factures && dossier.factures.length > 0 && (
+        <FacturesDossier factures={dossier.factures} />
+      )}
 
       {/* Soins */}
       <InfoSection title="Soins & Paiement">

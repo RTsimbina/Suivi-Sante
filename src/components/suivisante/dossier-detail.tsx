@@ -111,6 +111,7 @@ export default function DossierDetail({ dossierId, onClose }: DossierDetailProps
                 onSelectFichier={justificatifs.setUploadFile}
                 uploading={justificatifs.uploading}
                 onEnvoyer={justificatifs.envoyer}
+                nombrePiecesDeclare={dossier.nombrePiecesDeclare}
               />
             )}
             {activeTab === 'traitement' && <OngletTraitement dossierId={dossierId} statut={dossier.statut} />}

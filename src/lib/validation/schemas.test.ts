@@ -68,6 +68,49 @@ describe("dossierCreateSchema", () => {
     const r = dossierCreateSchema.safeParse({ ...VALID_DOSSIER, dateReception: "n'importe quoi" });
     expect(r.success).toBe(false);
   });
+
+  // ─── Cartographie réception TP — factures individuelles regroupées ────────
+  it("accepte 1..N factures individuelles (cartographie réception TP)", () => {
+    const r = dossierCreateSchema.safeParse({
+      ...VALID_DOSSIER,
+      categorieDossier: "REGLEMENT_PRESTATAIRE",
+      montantReclame: 500000,
+      numeroTP: "TP-2026-001",
+      factures: [
+        { numeroFacture: "FAC-001", montant: 150000 },
+        { numeroFacture: "FAC-002", montant: 250000 },
+        { numeroFacture: "FAC-003", montant: 100000 },
+      ],
+    });
+    expect(r.success).toBe(true);
+    if (r.success) {
+      expect(r.data.factures).toHaveLength(3);
+      expect(r.data.factures?.[1].numeroFacture).toBe("FAC-002");
+    }
+  });
+
+  it("refuse une facture sans numéro ou à montant nul (chaque facture garde son numéro et son montant)", () => {
+    const sansNumero = dossierCreateSchema.safeParse({
+      ...VALID_DOSSIER,
+      factures: [{ numeroFacture: "", montant: 1000 }],
+    });
+    expect(sansNumero.success).toBe(false);
+
+    const montantNul = dossierCreateSchema.safeParse({
+      ...VALID_DOSSIER,
+      factures: [{ numeroFacture: "FAC-001", montant: 0 }],
+    });
+    expect(montantNul.success).toBe(false);
+  });
+
+  it("accepte nombrePiecesDeclare (cartographie réception RD) et refuse un entier négatif", () => {
+    const ok = dossierCreateSchema.safeParse({ ...VALID_DOSSIER, nombrePiecesDeclare: 3 });
+    expect(ok.success).toBe(true);
+    if (ok.success) expect(ok.data.nombrePiecesDeclare).toBe(3);
+
+    const ko = dossierCreateSchema.safeParse({ ...VALID_DOSSIER, nombrePiecesDeclare: -1 });
+    expect(ko.success).toBe(false);
+  });
 });
 
 describe("dossierUpdateSchema (PATCH)", () => {

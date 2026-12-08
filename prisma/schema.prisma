@@ -192,6 +192,11 @@ model Dossier {
   numeroTP                  String?
   numeroFacture             String?
   nombreFactures            Int?
+  // ─── Cartographie réception RD — pièces justificatives déclarées ──────────
+  // Nombre de pièces déclarées par l'assuré à la dépose de sa demande de
+  // remboursement (RD). Sert au contrôle de concordance avec les pièces
+  // réellement enregistrées (Justificatif) — écart signalé dans le détail.
+  nombrePiecesDeclare       Int?
   gestionnaireComptaId      String?
   gestionnaireCompta        Gestionnaire? @relation("GestionnaireCompta", fields: [gestionnaireComptaId], references: [id])
   // ─── Circuit cible §3 — PRIORITÉ (URGENT ≠ type de dossier) ───────────────
@@ -232,6 +237,7 @@ model Dossier {
   commentaires              Commentaire[]
   justificatifs             Justificatif[]
   importations              ImportDossier[]
+  factures                  FactureDossier[]
 
   // ─── ARC-02 : index cœur — listes/KPI/exports et contrôle de plafond ─────
   // (societeId, statut, dateReception) : listes isolées par société + filtre
@@ -314,6 +320,34 @@ model DicEchange {
 // lignes CONFIRME sont immuables (historique des rapprochements préservé) ;
 // une ré-exécution met à jour la ligne PROPOSE existante (aucun doublon, pas
 // de double rapprochement — verrou advisory par dossier).
+// ─── Cartographie réception TP — factures individuelles d'un dossier TP ─────
+// Un numéro TP (dossier de tiers payant) peut regrouper PLUSIEURS factures
+// individuelles du prestataire : chacune conserve son numéro, son montant et
+// son statut de traitement. Le montant réclamé du dossier correspond à la
+// SOMME de ses factures (contrôlé à la création — voir POST /api/dossiers et
+// src/lib/services/creation-factures.ts). La validation et le règlement sont
+// suivis facture par facture ; les champs dénormalisés Dossier.numeroFacture
+// /nombreFactures restent alimentés (compatibilité imports et affichages).
+model FactureDossier {
+  id            String   @id @default(cuid())
+  dossierId     String
+  dossier       Dossier  @relation(fields: [dossierId], references: [id], onDelete: Cascade)
+  // Référence propre à la facture — unique DANS le dossier ; l'unicité pour
+  // le prestataire concerné est contrôlée applicativement (une facture du
+  // même prestataire ne peut pas apparaître dans deux dossiers TP).
+  numeroFacture String
+  montant       Decimal  @db.Decimal(18, 2)
+  // EN_ATTENTE | VALIDE | REGLEE (statuts.ts FACTURE_STATUTS) — suivi
+  // facture par facture de la validation et du règlement.
+  statut        String   @default("EN_ATTENTE")
+  commentaire   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([dossierId, numeroFacture])
+  @@index([dossierId])
+}
+
 model RapprochementLigne {
   id                  String   @id @default(cuid())
   dossierId           String

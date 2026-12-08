@@ -50,6 +50,25 @@ export const dossierCreateSchema = z.object({
   numeroTP: texteOptionnel(100),
   numeroFacture: texteOptionnel(100),
   nombreFactures: z.number().int().min(1).max(10000).nullish(),
+  // ─── Cartographie réception TP — factures individuelles regroupées ────────
+  // Un numéro TP (dossier de tiers payant) peut contenir une ou PLUSIEURS
+  // factures individuelles : chacune garde son propre numéro et son propre
+  // montant. Le montant réclamé du dossier EST la somme de ses factures —
+  // cohérence contrôlée par la route POST (creation-factures.ts).
+  factures: z
+    .array(
+      z.object({
+        numeroFacture: texteCourt(100, "Le numéro de facture"),
+        montant: montantNonNegatif.refine((v) => v > 0, "Le montant de chaque facture doit être strictement positif"),
+        commentaire: texteOptionnel(500).optional(),
+      })
+    )
+    .max(200)
+    .optional(),
+  // ─── Cartographie réception RD — pièces justificatives déclarées ──────────
+  // Nombre de pièces déclarées par l'assuré à la dépose de sa demande —
+  // concordance contrôlée avec les Justificatifs réellement enregistrés.
+  nombrePiecesDeclare: z.number().int().min(0).max(10000).nullish(),
 });
 
 export type DossierCreateInput = z.infer<typeof dossierCreateSchema>;

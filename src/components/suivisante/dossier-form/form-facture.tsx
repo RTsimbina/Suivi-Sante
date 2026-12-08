@@ -1,53 +1,148 @@
 'use client';
 
 /**
- * Présentateur de la section « Facture prestataire » du formulaire de
- * création (flux 2 — Règlement Prestataire uniquement) : numéro TP,
- * numéro de facture, nombre de factures et date de réception.
- * La date de réception est préremplie à aujourd'hui par le hook mais reste
- * saisissable — c'est elle qui alimente Dossier.dateReception (référence des
- * fenêtres de consommation et de la période de responsabilité ACCUEIL).
+ * Présentateur de la section TP du formulaire de réception (cartographie :
+ * « Formulaire de réception – TP (Tiers payant / Règlement prestataire) ») —
+ * règlement DIRECT du prestataire.
+ *
+ * Structure de gestion (règle métier) : un même numéro TP peut regrouper
+ * PLUSIEURS factures individuelles — le numéro TP représente le dossier
+ * (regroupement), chaque facture conserve sa propre identification et son
+ * propre montant. Le montant global du dossier est la SOMME des factures
+ * (calculée automatiquement et contrôlée par le serveur).
  */
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
+import { Plus, Trash2 } from 'lucide-react';
+import { formatAr } from './types';
+
+export interface LigneFacture {
+  numeroFacture: string;
+  montant: string;
+}
 
 interface FormFactureProps {
   numeroTP: string;
   onNumeroTPChange: (valeur: string) => void;
-  numeroFacture: string;
-  onNumeroFactureChange: (valeur: string) => void;
-  nombreFactures: string;
-  onNombreFacturesChange: (valeur: string) => void;
   dateReception: string;
   onDateReceptionChange: (valeur: string) => void;
+  factures: LigneFacture[];
+  onAjouterFacture: () => void;
+  onSupprimerFacture: (index: number) => void;
+  onMajFacture: (index: number, champ: 'numeroFacture' | 'montant', valeur: string) => void;
+  totalFactures: number;
 }
 
 export default function FormFacture({
   numeroTP, onNumeroTPChange,
-  numeroFacture, onNumeroFactureChange,
-  nombreFactures, onNombreFacturesChange,
   dateReception, onDateReceptionChange,
+  factures, onAjouterFacture, onSupprimerFacture, onMajFacture,
+  totalFactures,
 }: FormFactureProps) {
   return (
-    <div className="space-y-1">
-      <h4 className="text-sm font-semibold text-foreground">Facture prestataire</h4>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div className="space-y-3">
+      <h4 className="text-sm font-semibold text-foreground">
+        Réception TP — Factures du prestataire
+      </h4>
+      <p className="text-xs text-muted-foreground">
+        Un même numéro TP peut regrouper plusieurs factures individuelles :
+        chaque facture garde son numéro et son montant, et le montant global du
+        dossier est la somme automatique de ses factures.
+      </p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-1.5">
           <Label>Numéro TP</Label>
-          <Input value={numeroTP} onChange={e => onNumeroTPChange(e.target.value)} placeholder="Numéro tiers payant" />
-        </div>
-        <div className="space-y-1.5">
-          <Label>Numéro de facture</Label>
-          <Input value={numeroFacture} onChange={e => onNumeroFactureChange(e.target.value)} placeholder="Référence de la facture" />
-        </div>
-        <div className="space-y-1.5">
-          <Label>Nombre de factures</Label>
-          <Input type="number" min="1" step="1" value={nombreFactures} onChange={e => onNombreFacturesChange(e.target.value)} placeholder="1" />
+          <Input
+            value={numeroTP}
+            onChange={e => onNumeroTPChange(e.target.value)}
+            placeholder="Référence du dossier de tiers payant"
+            title="Référence du dossier de tiers payant — vérifiée pour éviter les doublons"
+          />
         </div>
         <div className="space-y-1.5">
           <Label>Date de réception *</Label>
-          <Input type="date" value={dateReception} onChange={e => onDateReceptionChange(e.target.value)} required />
+          <Input
+            type="date"
+            value={dateReception}
+            onChange={e => onDateReceptionChange(e.target.value)}
+            required
+          />
         </div>
+      </div>
+
+      {/* Factures individuelles regroupées sous ce numéro TP */}
+      <div className="rounded-md border overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-muted/50">
+            <tr className="text-left text-muted-foreground">
+              <th className="px-3 py-2 font-medium text-xs">N° facture individuel</th>
+              <th className="px-3 py-2 font-medium text-xs text-right">Montant facture (Ar)</th>
+              <th className="px-3 py-2 w-10"><span className="sr-only">Supprimer</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {factures.map((ligne, i) => (
+              <tr key={i} className="border-t">
+                <td className="px-3 py-1.5">
+                  <Input
+                    value={ligne.numeroFacture}
+                    onChange={e => onMajFacture(i, 'numeroFacture', e.target.value)}
+                    placeholder={`FAC-00${i + 1}`}
+                    aria-label={`Numéro de la facture ${i + 1}`}
+                    className="h-8"
+                  />
+                </td>
+                <td className="px-3 py-1.5">
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={ligne.montant}
+                    onChange={e => onMajFacture(i, 'montant', e.target.value)}
+                    placeholder="0.00"
+                    aria-label={`Montant de la facture ${i + 1}`}
+                    className="h-8 text-right"
+                  />
+                </td>
+                <td className="px-3 py-1.5">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Supprimer la facture ${i + 1}`}
+                    onClick={() => onSupprimerFacture(i)}
+                    title="Retirer cette facture du numéro TP"
+                  >
+                    <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="border-t bg-muted/50">
+              <td className="px-3 py-2 text-xs font-medium" colSpan={2}>
+                Montant global du numéro TP (somme des factures) :{' '}
+                <span className="font-semibold text-foreground" data-testid="total-factures">
+                  {formatAr(totalFactures)}
+                </span>
+              </td>
+              <td className="px-3 py-2 text-right">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={onAjouterFacture}
+                  title="Ajouter une facture individuelle sous ce numéro TP"
+                >
+                  <Plus className="h-3 w-3 mr-1" />Ajouter une facture
+                </Button>
+              </td>
+            </tr>
+          </tfoot>
+        </table>
       </div>
     </div>
   );

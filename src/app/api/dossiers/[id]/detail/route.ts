@@ -63,6 +63,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           where: { statut: 'EN_ATTENTE' },
           select: { id: true },
         },
+        // Cartographie réception TP : factures individuelles regroupées sous
+        // le numéro TP — validation et règlement suivis facture par facture.
+        factures: {
+          orderBy: { createdAt: "asc" },
+        },
       },
     });
 

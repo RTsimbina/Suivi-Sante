@@ -20,6 +20,10 @@ interface FormDetailsProps {
   onMontantChange: (valeur: string) => void;
   moyenPaiement: string;
   onMoyenPaiementChange: (valeur: string) => void;
+  // Cartographie RD : nombre de pièces justificatives déclarées par l'assuré
+  // (concordance contrôlée avec les pièces réellement enregistrées).
+  nombrePiecesDeclare: string;
+  onNombrePiecesChange: (valeur: string) => void;
 }
 
 export default function FormDetails({
@@ -27,10 +31,13 @@ export default function FormDetails({
   categorieDossier, onCategorieChange,
   montantReclame, onMontantChange,
   moyenPaiement, onMoyenPaiementChange,
+  nombrePiecesDeclare, onNombrePiecesChange,
 }: FormDetailsProps) {
-  // Flux Règlement Prestataire : libellés métier « facture » (le montant
-  // réclamé EST le montant de la facture prestataire dans ce flux).
+  // Flux Règlement Prestataire : libellés métier « factures » — le montant
+  // global EST la somme des factures individuelles saisies dans la section TP
+  // (calcul automatique, champ en lecture seule).
   const estReglement = categorieDossier === 'REGLEMENT_PRESTATAIRE';
+  const estRemboursement = categorieDossier === 'REMBOURSEMENT_ASSURE';
   return (
     <div className="space-y-1">
       <h4 className="text-sm font-semibold text-foreground">Détails du dossier</h4>
@@ -56,9 +63,39 @@ export default function FormDetails({
           </select>
         </div>
         <div className="space-y-1.5">
-          <Label>{estReglement ? 'Montant de la facture (Ar) *' : 'Montant réclamé (Ar) *'}</Label>
-          <Input type="number" step="0.01" value={montantReclame} onChange={e => onMontantChange(e.target.value)} placeholder="0.00" required />
+          <Label>{estReglement ? 'Montant global (Ar) *' : 'Montant réclamé (Ar) *'}</Label>
+          {estReglement ? (
+            <Input
+              type="number"
+              step="0.01"
+              value={montantReclame}
+              readOnly
+              aria-readonly="true"
+              title="Somme automatique des factures individuelles du numéro TP (section Réception TP)"
+              placeholder="0.00"
+              required
+            />
+          ) : (
+            <Input type="number" step="0.01" value={montantReclame} onChange={e => onMontantChange(e.target.value)} placeholder="0.00" required />
+          )}
         </div>
+        {/* Cartographie RD : « Nombre pièce — concordance avec les pièces
+            enregistrées » (écart signalé dans le détail du dossier). */}
+        {estRemboursement && (
+          <div className="space-y-1.5">
+            <Label>Nombre de pièces justificatives</Label>
+            <Input
+              type="number"
+              min="0"
+              step="1"
+              value={nombrePiecesDeclare}
+              onChange={e => onNombrePiecesChange(e.target.value)}
+              placeholder="0"
+              aria-label="Nombre de pièces justificatives déclarées"
+              title="Nombre de pièces déclarées par l'assuré — vérifier la concordance avec les pièces enregistrées"
+            />
+          </div>
+        )}
         <div className="space-y-1.5">
           <Label>Moyen de paiement</Label>
           <select value={moyenPaiement} onChange={e => onMoyenPaiementChange(e.target.value)} className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors">

@@ -78,22 +78,26 @@ export default function DossierForm({ onSuccess, defaultCategorie }: DossierForm
           onMontantChange={form.setMontantReclame}
           moyenPaiement={form.moyenPaiement}
           onMoyenPaiementChange={form.setMoyenPaiement}
+          nombrePiecesDeclare={form.nombrePiecesDeclare}
+          onNombrePiecesChange={form.setNombrePiecesDeclare}
         />
 
         {/* Auto-calculation: Ticket modérateur */}
         <FormCalcul calculResult={form.calculResult} calculLoading={form.calculLoading} />
 
-        {/* Section 2 bis: Facture prestataire (flux Règlement uniquement) */}
+        {/* Section 2 bis: Réception TP — factures individuelles regroupées
+            sous le numéro TP (flux Règlement Prestataire uniquement) */}
         {form.categorieDossier === 'REGLEMENT_PRESTATAIRE' && (
           <FormFacture
             numeroTP={form.numeroTP}
             onNumeroTPChange={form.setNumeroTP}
-            numeroFacture={form.numeroFacture}
-            onNumeroFactureChange={form.setNumeroFacture}
-            nombreFactures={form.nombreFactures}
-            onNombreFacturesChange={form.setNombreFactures}
             dateReception={form.dateReception}
             onDateReceptionChange={form.setDateReception}
+            factures={form.factures}
+            onAjouterFacture={form.ajouterFacture}
+            onSupprimerFacture={form.supprimerFacture}
+            onMajFacture={form.majFacture}
+            totalFactures={form.totalFactures}
           />
         )}
 
