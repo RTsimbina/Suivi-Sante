@@ -62,6 +62,12 @@ const run = async (label, cmd, { env = {}, timeoutMs = 40000 } = {}) => {
 try {
   let hostSecret = '';
   if (DB_URL) { try { hostSecret = urlsplit(DB_URL).hostname; } catch {} }
+  // État des sections API : exécutées avec succès (apiOk) ou raison explicite
+  // de l'absence (clé manquante / rejetée) — jamais de valeur de secret dans
+  // ces messages.
+  let apiOk = false;
+  let motifApi = '';
+  let cibleTrouvee = null; // projet qui porte l'endpoint du secret DATABASE_URL
 
   if (!KEY) {
     // Dégradation gracieuse : sans clé API, le diagnostic reste utile (tests
@@ -69,39 +75,54 @@ try {
     // 401 sur le premier appel. La vérification côté API (projets, endpoints,
     // rôle propriétaire, appartenance du projet NEON_PROJECT_ID) est sautée
     // avec un message explicite et actionnable.
+    motifApi = 'NEON_API_KEY absente';
     console.log('══ NEON_API_KEY absente — sections API sautées (projets, endpoints, rôles).');
     console.log('   Pour vérifier aussi le projet référencé par NEON_PROJECT_ID (appartenance');
     console.log("   de l'endpoint du secret, rôle propriétaire), définir le secret NEON_API_KEY.");
   } else {
-    // 1. Tous les projets
-    const { projects } = await get('/projects');
-    console.log('══ Projets accessibles à cette clé API:');
-    for (const p of projects) console.log(`  - id=${p.id} nom="${p.name}" créé=${p.created_at} branche_défaut=${p.default_branch_id || '?'}`);
+    try {
+      // 1. Tous les projets
+      const { projects } = await get('/projects');
+      console.log('══ Projets accessibles à cette clé API:');
+      for (const p of projects) console.log(`  - id=${p.id} nom="${p.name}" créé=${p.created_at} branche_défaut=${p.default_branch_id || '?'}`);
 
-    // 2. Endpoints par projet
-    let cibleTrouvee = null;
-    for (const p of projects) {
-      const { endpoints } = await get(`/projects/${p.id}/endpoints`);
-      console.log(`\n══ Endpoints du projet ${p.id} (${p.name}):`);
-      for (const e of endpoints) {
-        const marque = hostSecret && e.host === hostSecret ? '  ← ← ← CIBLE DU SECRET DATABASE_URL' : '';
-        if (hostSecret && e.host === hostSecret) cibleTrouvee = p.id;
-        console.log(`  - ${e.id} host=${e.host} branche=${e.branch_id}${marque}`);
+      // 2. Endpoints par projet
+      for (const p of projects) {
+        const { endpoints } = await get(`/projects/${p.id}/endpoints`);
+        console.log(`\n══ Endpoints du projet ${p.id} (${p.name}):`);
+        for (const e of endpoints) {
+          const marque = hostSecret && e.host === hostSecret ? '  ← ← ← CIBLE DU SECRET DATABASE_URL' : '';
+          if (hostSecret && e.host === hostSecret) cibleTrouvee = p.id;
+          console.log(`  - ${e.id} host=${e.host} branche=${e.branch_id}${marque}`);
+        }
       }
-    }
-    if (hostSecret && !cibleTrouvee) {
-      console.log(`\n⚠️  L'hôte du secret (${hostSecret}) n'appartient à AUCUN projet accessible à cette clé API.`);
-    }
+      if (hostSecret && !cibleTrouvee) {
+        console.log(`\n⚠️  L'hôte du secret (${hostSecret}) n'appartient à AUCUN projet accessible à cette clé API.`);
+      }
 
-    // 3. Rôle propriétaire (branche par défaut de chaque projet)
-    for (const p of projects) {
-      const bid = p.default_branch_id || p.branch_id;
-      if (!bid) continue;
-      try {
-        const roles = await get(`/projects/${p.id}/branches/${bid}/roles`);
-        const owner = roles.roles.find((r) => r.name === 'neondb_owner') || roles.roles[0];
-        if (owner) console.log(`\n══ Rôle « ${owner.name} » du projet ${p.id}: updated_at=${owner.updated_at} protected=${owner.protected}`);
-      } catch (e) { console.log(`  (rôles illisibles pour ${p.id}: ${e.message})`); }
+      // 3. Rôle propriétaire (branche par défaut de chaque projet)
+      for (const p of projects) {
+        const bid = p.default_branch_id || p.branch_id;
+        if (!bid) continue;
+        try {
+          const roles = await get(`/projects/${p.id}/branches/${bid}/roles`);
+          const owner = roles.roles.find((r) => r.name === 'neondb_owner') || roles.roles[0];
+          if (owner) console.log(`\n══ Rôle « ${owner.name} » du projet ${p.id}: updated_at=${owner.updated_at} protected=${owner.protected}`);
+        } catch (e) { console.log(`  (rôles illisibles pour ${p.id}: ${e.message})`); }
+      }
+      apiOk = true;
+    } catch (e) {
+      // Clé présente mais rejetée (401/403) : dégradation gracieuse ici aussi —
+      // les tests SQL restent exécutés, l'anomalie d'authentification est
+      // signalée explicitement. Les autres erreurs API restent fatales.
+      if (/HTTP 40[13]\b/.test(e.message)) {
+        motifApi = "NEON_API_KEY présente mais rejetée par l'API Neon (authentification)";
+        console.log('⚠️  ' + motifApi + '.');
+        console.log('   Section API sautée — régénérer la clé (console.neon.tech → Account');
+        console.log('   settings → API keys) et mettre à jour le secret GitHub NEON_API_KEY.');
+      } else {
+        throw e;
+      }
     }
   }
 
@@ -118,10 +139,22 @@ try {
   const uriPooled = `${u.protocol}//${u.username}:${encodeURIComponent(decodeURIComponent(u.password))}@${pooledHost}:${u.port || 5432}${u.pathname}${u.search || '?sslmode=require'}`;
   await run('POOLED (hôte corrigé)', `${PGBIN} "$URI_POOLED" --timeout=25`, { env: { URI_POOLED: uriPooled } });
 
+  // Verdict sur la cohérence du projet référencé par NEON_PROJECT_ID
+  // (jamais de valeur affichée : le secret est masqué par Actions).
+  if (apiOk && PROJECT_REF) {
+    if (cibleTrouvee === PROJECT_REF) {
+      console.log('\n✅ NEON_PROJECT_ID : le projet référencé porte bien l\'endpoint du secret DATABASE_URL.');
+    } else if (cibleTrouvee) {
+      console.log('\n⚠️  NEON_PROJECT_ID ne désigne PAS le projet qui porte l\'endpoint du secret DATABASE_URL (hôte trouvé sur un AUTRE projet) : corriger le secret.');
+    } else if (hostSecret) {
+      console.log('\n⚠️  Aucun projet accessible ne porte l\'hôte du secret DATABASE_URL.');
+    }
+  }
+
   // Test du mot de passe du secret contre les endpoints du projet référencé
-  // par NEON_PROJECT_ID (nécessite la clé API — sauté avec rappel sinon).
-  // La valeur de NEON_PROJECT_ID n'est jamais affichée (secret).
-  if (PROJECT_REF && KEY) {
+  // par NEON_PROJECT_ID (nécessite une clé API acceptée — sauté avec rappel
+  // sinon). La valeur de NEON_PROJECT_ID n'est jamais affichée (secret).
+  if (PROJECT_REF && apiOk) {
     try {
       const { endpoints } = await get(`/projects/${PROJECT_REF}/endpoints`);
       for (const e of endpoints) {
@@ -129,9 +162,17 @@ try {
         const uriAlt = `${u.protocol}//${u.username}:${encodeURIComponent(decodeURIComponent(u.password))}@${e.host}:${u.port || 5432}${u.pathname}${u.search || '?sslmode=require'}`;
         await run(`SECRET vs endpoint du projet référencé (${e.id})`, `psql "$URI_ALT" -t -c "SELECT 'CONNECTE ' || current_database();"`, { env: { URI_ALT: uriAlt }, timeoutMs: 45000 });
       }
-    } catch (e) { console.log(`  (endpoints du projet référencé illisibles: ${e.message})`); }
-  } else if (PROJECT_REF) {
-    console.log('  (vérification croisée SECRET vs endpoints du projet référencé impossible sans NEON_API_KEY)');
+    } catch (e) {
+      if (/HTTP 404\b/.test(e.message)) {
+        console.log('⚠️  Projet référencé par NEON_PROJECT_ID INTROUVABLE (HTTP 404) :');
+        console.log('   la valeur du secret ne correspond à aucun projet accessible par');
+        console.log("   cette clé API — vérifier l'ID dans l'URL console.neon.tech/app/projects/<id>.");
+      } else {
+        console.log(`  (endpoints du projet référencé illisibles: ${e.message})`);
+      }
+    }
+  } else if (PROJECT_REF && motifApi) {
+    console.log(`  (vérification croisée SECRET vs endpoints du projet référencé impossible — ${motifApi})`);
   }
 } catch (e) {
   console.error('DIAGNOSTIC EN ÉCHEC:', e.message);
