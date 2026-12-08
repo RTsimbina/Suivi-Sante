@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { RefreshCw, Search, AlertTriangle } from 'lucide-react';
+import { RefreshCw, Search, AlertTriangle, X } from 'lucide-react';
 import { DOSSIER_STATUT_VALEURS } from '@/lib/statuts';
 import { formatDate, formatMontant, statutLabel, statutColor, typeDossierLabel } from './format';
 import { SharedPagination, PAGE_SIZE, type PaginationState } from '@/components/ui/shared-pagination';
@@ -35,6 +35,10 @@ export default function DossiersView() {
   const [dossiers, setDossiers] = useState<Dossier[]>([]);
   const [pagination, setPagination] = useState<PaginationState>({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 0 });
   const [search, setSearch] = useState('');
+  // Debounce de la recherche : `search` alimente le champ de saisie, la
+  // requête API part sur `recherche` 300 ms après la dernière frappe — une
+  // requête par saisie au lieu d'une par caractère (latence, courses 200).
+  const [recherche, setRecherche] = useState('');
   const [statutFilter, setStatutFilter] = useState('');
   // Circuit cible §3.2 : filtre « urgents uniquement » (priorité transversale
   // TP/RD — jamais un type de dossier).
@@ -52,7 +56,7 @@ export default function DossiersView() {
     setErreur(null);
     try {
       const params = new URLSearchParams({ page: String(pagination.page), limit: String(pagination.limit) });
-      if (search) params.set('search', search);
+      if (recherche) params.set('search', recherche);
       if (statutFilter) params.set('statut', statutFilter);
       if (urgentsSeuls) params.set('priorite', 'URGENTE');
       // Filtre de période partagé (date de référence : date de réception)
@@ -80,12 +84,18 @@ export default function DossiersView() {
     } finally {
       setLoading(false);
     }
-  }, [pagination.page, pagination.limit, search, statutFilter, urgentsSeuls, qsPeriode]);
+  }, [pagination.page, pagination.limit, recherche, statutFilter, urgentsSeuls, qsPeriode]);
 
   // Changement de période : revenir à la première page
   useEffect(() => {
     setPagination(p => (p.page === 1 ? p : { ...p, page: 1 }));
   }, [qsPeriode]);
+
+  // Propagation différée (300 ms) de la saisie vers la requête
+  useEffect(() => {
+    const t = setTimeout(() => setRecherche(search), 300);
+    return () => clearTimeout(t);
+  }, [search]);
 
   useEffect(() => { fetchDossiers(); }, [fetchDossiers]);
 
@@ -97,6 +107,17 @@ export default function DossiersView() {
     setDetailDossierId(null);
     // Rafraîchir la liste : le détail peut avoir changé le statut du dossier
     fetchDossiers();
+  };
+
+  // Filtres actifs (recherche propagée + statut + urgents) : l'état vide
+  // propose alors leur réinitialisation au lieu d'un simple constat.
+  const filtresActifs = Boolean(recherche || statutFilter || urgentsSeuls);
+
+  const reinitialiserFiltres = () => {
+    setSearch('');
+    setStatutFilter('');
+    setUrgentsSeuls(false);
+    setPagination(p => (p.page === 1 ? p : { ...p, page: 1 }));
   };
 
   // Filtres statut — liste complète issue de la source de vérité (statuts.ts)
@@ -176,12 +197,36 @@ export default function DossiersView() {
                     </thead>
                     <tbody>
                       {dossiers.length === 0 ? (
-                        <tr><td colSpan={9} className="py-8 text-center text-muted-foreground">Aucun dossier trouvé</td></tr>
+                        // État vide guidé : quand des filtres/recherches sont
+                        // actifs, proposer la réinitialisation au lieu de
+                        // laisser l'utilisateur bloqué sans issue.
+                        filtresActifs ? (
+                          <tr>
+                            <td colSpan={9} className="py-8 text-center">
+                              <p className="text-sm text-muted-foreground">Aucun dossier ne correspond à vos filtres</p>
+                              <Button variant="outline" size="sm" className="mt-3" onClick={reinitialiserFiltres}>
+                                <X className="h-4 w-4 mr-1" />Réinitialiser les filtres
+                              </Button>
+                            </td>
+                          </tr>
+                        ) : (
+                          <tr><td colSpan={9} className="py-8 text-center text-muted-foreground">Aucun dossier trouvé</td></tr>
+                        )
                       ) : dossiers.map((d) => (
                         <tr
                           key={d.id}
-                          className="border-b last:border-0 hover:bg-muted/50 cursor-pointer"
+                          className="border-b last:border-0 hover:bg-muted/50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-suivi-brand"
+                          tabIndex={0}
+                          aria-label={`Voir le détail du dossier ${d.numeroDossier}`}
                           onClick={() => setDetailDossierId(d.id)}
+                          onKeyDown={(e) => {
+                            // Ouverture du détail au clavier (Entrée ou Espace) :
+                            // la ligne cliquable était inatteignable sans souris.
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setDetailDossierId(d.id);
+                            }
+                          }}
                           title="Voir le détail du dossier"
                         >
                           <td className="py-2 font-mono text-xs font-medium">{d.numeroDossier}</td>

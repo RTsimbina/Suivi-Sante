@@ -6,9 +6,10 @@
  * une erreur API (401/403/500, réseau) doit afficher un état d'erreur
  * distinct avec relance — JAMAIS « Aucun dossier trouvé ».
  */
+// @testing-library/jest-dom/vitest
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { PeriodeProvider } from '@/lib/periode-context';
 import DossiersView from './dossiers-view';
@@ -22,8 +23,15 @@ vi.mock('next/navigation', () => {
   };
 });
 
-// Le dialog de détail est hors périmètre : seul l'état de liste est testé ici.
-vi.mock('./dossier-detail', () => ({ default: () => null }));
+// Le dialog de détail est hors périmètre : on capture l'identifiant transmis
+// (ouverture de détail) sans rendre le composant réel.
+let detailOuvert: string | null = null;
+vi.mock('./dossier-detail', () => ({
+  default: ({ dossierId }: { dossierId: string }) => {
+    detailOuvert = dossierId;
+    return null;
+  },
+}));
 
 beforeAll(() => {
   // Stubs jsdom requis par Radix / dnd-kit
@@ -65,6 +73,8 @@ function jsonErreur(status: number, body: unknown) {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+  vi.useRealTimers();
+  detailOuvert = null;
 });
 
 function renderDossiers() {
@@ -102,5 +112,70 @@ describe('Table des Dossiers — distinction erreur API / liste vide (A-01)', ()
     renderDossiers();
     expect(await screen.findByText('Network failure')).toBeInTheDocument();
     expect(screen.queryByText('Aucun dossier trouvé')).not.toBeInTheDocument();
+  });
+});
+
+describe('Table des Dossiers — ergonomie (UX)', () => {
+  it('ouvre le détail d\'un dossier au clavier (Entrée) — ligne focusable et nommée', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => jsonOk({ dossiers, pagination })));
+    renderDossiers();
+    const ligne = await screen.findByLabelText('Voir le détail du dossier DOS-2026-001');
+    expect(ligne).toHaveAttribute('tabindex', '0');
+
+    // Entrée sur la ligne focus → le détail est ouvert (mock capture l'id)
+    fireEvent.keyDown(ligne, { key: 'Enter' });
+    expect(detailOuvert).toBe('d1');
+
+    // Espace également
+    fireEvent.keyDown(ligne, { key: ' ' });
+    expect(detailOuvert).toBe('d1');
+  });
+
+  it('ne déclenche la recherche qu\'après le debounce (300 ms) — pas une requête par frappe', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn((_url: string) => jsonOk({ dossiers, pagination }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderDossiers();
+
+    // Fetch initial au montage
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Saisie de 3 caractères : aucune requête supplémentaire immédiate
+    // (fireEvent : synchrone, compatible fake timers)
+    const champ = screen.getByPlaceholderText('Rechercher...');
+    fireEvent.change(champ, { target: { value: 'rak' } });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Après 300 ms de pause, une seule requête consolidée avec la valeur finale
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const url = String(fetchMock.mock.calls[1][0]);
+    expect(url).toContain('search=rak');
+  });
+
+  it('propose « Réinitialiser les filtres » sur un état vide filtré et rétablit la liste', async () => {
+    const fetchMock = vi.fn((_url: string) => jsonOk({ dossiers: [], pagination: { ...pagination, total: 0, totalPages: 0 } }));
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    renderDossiers();
+
+    // Filtre statut actif → état vide guidé (pas le simple « Aucun dossier trouvé »)
+    await screen.findByPlaceholderText('Rechercher...');
+    await user.click(screen.getByRole('button', { name: 'Reçu' }));
+    expect(await screen.findByText('Aucun dossier ne correspond à vos filtres')).toBeInTheDocument();
+    expect(screen.queryByText('Aucun dossier trouvé')).not.toBeInTheDocument();
+
+    // Réinitialisation : filtres remis à zéro, requête relancée sans statut
+    await user.click(screen.getByRole('button', { name: /Réinitialiser les filtres/ }));
+    await waitFor(() => {
+      const dernier = String(fetchMock.mock.calls.at(-1)?.[0] ?? '');
+      expect(dernier).not.toContain('statut=');
+    });
+    // La saisie recherche est vidée après le debounce
+    await waitFor(() => {
+      const dernier = String(fetchMock.mock.calls.at(-1)?.[0] ?? '');
+      expect(dernier).not.toContain('search=');
+    }, { timeout: 1500 });
   });
 });

@@ -11,6 +11,7 @@ import {
 } from 'recharts';
 import { serviceGestionnaireLabel } from '@/lib/referentiels';
 import { formatMontantCourt } from './format';
+import ErreurKpis from './erreur-kpis';
 
 interface DirectionViewProps {
   kpis: {
@@ -20,6 +21,9 @@ interface DirectionViewProps {
     productivite: { gestionnaireNom: string; service: string; nbDossiers: number; montantTraite: number; tempsMoyenTraitement: number }[];
   } | null;
   loading: boolean;
+  /** Échec du chargement des KPIs côté shell — bandeau + relance, pas de squelette infini. */
+  erreur?: boolean;
+  onReessayer?: () => void;
 }
 
 const kpiDefs = [
@@ -39,7 +43,16 @@ const serviceColors: Record<string, string> = {
   COMPTABILITE: 'bg-brand-100 text-brand-700 dark:text-brand-300 dark:bg-brand-900/50 dark:text-brand-300',
 };
 
-export default function DirectionView({ kpis, loading }: DirectionViewProps) {
+export default function DirectionView({ kpis, loading, erreur, onReessayer }: DirectionViewProps) {
+  // Échec du chargement des indicateurs : bandeau explicatif + relance —
+  // jamais un squelette bloqué à l'infini (kpis resterait null).
+  if (erreur) {
+    return (
+      <div className="space-y-6">
+        <Card><CardContent className="py-4"><ErreurKpis onReessayer={onReessayer} /></CardContent></Card>
+      </div>
+    );
+  }
   if (loading || !kpis) {
     return (
       <div className="space-y-6">
@@ -134,7 +147,9 @@ export default function DirectionView({ kpis, loading }: DirectionViewProps) {
                 </tr>
               </thead>
               <tbody>
-                {kpis.productivite.map((p, i) => (
+                {kpis.productivite.length === 0 ? (
+                  <tr><td colSpan={5} className="py-6 text-center text-muted-foreground text-sm">Aucune activité sur la période sélectionnée</td></tr>
+                ) : kpis.productivite.map((p, i) => (
                   <tr key={i} className="border-b last:border-0">
                     <td className="py-2 font-medium">{p.gestionnaireNom}</td>
                     <td className="py-2"><Badge variant="outline" className={serviceColors[p.service] || ''}>{serviceGestionnaireLabel(p.service)}</Badge></td>

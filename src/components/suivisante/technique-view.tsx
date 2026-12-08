@@ -23,6 +23,7 @@ import {
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
 
 import { formatMontantCourt } from './format';
+import ErreurKpis from './erreur-kpis';
 import {
   kpiDefs,
   PIE_COLORS,
@@ -41,12 +42,15 @@ import ExclusionsTab from './technique/exclusions-tab';
 interface TechniqueViewProps {
   kpis: TechniqueKpis | null;
   loading: boolean;
+  /** Échec du chargement des KPIs côté shell — bandeau + relance, pas de squelette infini. */
+  erreur?: boolean;
+  onReessayer?: () => void;
 }
 
 /** Onglets de la vue Technique, adressables par URL : /?vue=technique&onglet=<key> */
 const ONGLETS_TECHNIQUE = ['societes', 'calcul', 'import', 'exclusions'] as const;
 
-export default function TechniqueView({ kpis, loading }: TechniqueViewProps) {
+export default function TechniqueView({ kpis, loading, erreur, onReessayer }: TechniqueViewProps) {
   // ─── État des onglets (hooks conteneur) ───
   // L'onglet actif vit dans l'URL (/?vue=technique&onglet=calcul) : restauré
   // après actualisation, partagé par lien.
@@ -55,6 +59,15 @@ export default function TechniqueView({ kpis, loading }: TechniqueViewProps) {
   const calculTM = useCalculTM(societesBaremes.societes);
   const importISA = useImportISA();
   const exclusions = useExclusions();
+
+  // ─── Render: KPI error state (après les hooks — règles des hooks) ───
+  if (erreur) {
+    return (
+      <div className="space-y-6">
+        <Card><CardContent className="py-4"><ErreurKpis onReessayer={onReessayer} /></CardContent></Card>
+      </div>
+    );
+  }
 
   // ─── Render: Loading state ───
   if (loading || !kpis) {

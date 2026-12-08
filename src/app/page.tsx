@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, Suspense } from 'react';
+import { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -116,6 +116,9 @@ function ContenuSante() {
   const searchParams = useSearchParams();
   const [kpis, setKpis] = useState<Kpis | null>(null);
   const [loadingKpis, setLoadingKpis] = useState(true);
+  // État d'erreur du chargement des KPIs : sans lui, un échec de /api/kpis
+  // laissait les tableaux de bord bloqués en squelette à l'infini (kpis null).
+  const [erreurKpis, setErreurKpis] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [formKey, setFormKey] = useState(0);
@@ -162,31 +165,40 @@ function ContenuSante() {
   // (le rôle SANTE ne doit jamais voir les vues financières : reporting, comptabilite, direction)
   const isViewAllowed = navItems.some(n => n.key === view);
 
-  useEffect(() => {
-    async function fetchKpis() {
-      try {
-        // Le filtre de période est transmis à l'API : les indicateurs, graphiques
-        // et tableaux de bord reflètent automatiquement la période sélectionnée.
-        const url = qsPeriode ? `/api/kpis?${qsPeriode}` : '/api/kpis';
-        const res = await fetch(url);
-        if (!res.ok) return; // Le proxy gère déjà la redirection 401
-        const data = await res.json();
-        setKpis(data);
-      } catch {
-        // silent
-      } finally {
-        setLoadingKpis(false);
-      }
+  // Chargement (et relance) des KPIs — extrait en callback pour que les vues
+  // de tableau de bord puissent proposer un bouton « Réessayer » (ErreurKpis).
+  const fetchKpis = useCallback(async () => {
+    try {
+      // Le filtre de période est transmis à l'API : les indicateurs, graphiques
+      // et tableaux de bord reflètent automatiquement la période sélectionnée.
+      const url = qsPeriode ? `/api/kpis?${qsPeriode}` : '/api/kpis';
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Erreur ${res.status} de l'API kpis`);
+      const data = await res.json();
+      setKpis(data);
+      setErreurKpis(false);
+    } catch {
+      // Échec HTTP ou réseau : état d'erreur dédié (bandeau + Réessayer dans
+      // les vues Direction / Technique / Comptabilité), jamais un squelette
+      // éternel. Le proxy gère déjà la redirection 401.
+      console.error('[KPIS] Chargement impossible');
+      setKpis(null);
+      setErreurKpis(true);
+    } finally {
+      setLoadingKpis(false);
     }
+  }, [qsPeriode]);
+
+  useEffect(() => {
     if (isAuthenticated) fetchKpis();
-  }, [isAuthenticated, qsPeriode]);
+  }, [isAuthenticated, fetchKpis]);
 
   function handleDossierCreated() {
     setFormOpen(false);
     setFormKey(k => k + 1);
-    // Re-fetch KPIs (avec la période sélectionnée)
-    const url = qsPeriode ? `/api/kpis?${qsPeriode}` : '/api/kpis';
-    fetch(url).then(r => r.json()).then(setKpis).catch(() => {});
+    // Re-fetch KPIs (avec la période sélectionnée) via le même chemin
+    // d'état (succès / erreur) que le chargement initial.
+    fetchKpis();
   }
 
   // Group nav items by section
@@ -232,7 +244,7 @@ function ContenuSante() {
               <p className="text-[10px] text-muted-foreground">Suivi des Dossiers Santé</p>
             </div>
           </div>
-          <Button variant="ghost" size="icon" className="lg:hidden h-7 w-7" onClick={() => setSidebarOpen(false)}>
+          <Button variant="ghost" size="icon" className="lg:hidden h-7 w-7" aria-label="Fermer le menu de navigation" onClick={() => setSidebarOpen(false)}>
             <X className="h-4 w-4" />
           </Button>
         </div>
@@ -308,7 +320,7 @@ function ContenuSante() {
         {/* Top bar — figée : le shell est en hauteur bornée (h-screen +
             overflow-hidden) et le défilement se fait DANS <main> ci-dessous */}
         <header className="h-14 border-b bg-card flex items-center px-4 gap-3 shrink-0">
-          <Button variant="ghost" size="icon" className="lg:hidden h-8 w-8" onClick={() => setSidebarOpen(true)}>
+          <Button variant="ghost" size="icon" className="lg:hidden h-8 w-8" aria-label="Ouvrir le menu de navigation" onClick={() => setSidebarOpen(true)}>
             <Menu className="h-5 w-5" />
           </Button>
           <div className="flex items-center gap-2">
@@ -341,10 +353,10 @@ function ContenuSante() {
 
         {/* Page content — garde : ne rien rendre si la vue n'est pas autorisée */}
         <main className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
-          {isViewAllowed && view === 'direction' && <DirectionView kpis={kpis} loading={loadingKpis} />}
+          {isViewAllowed && view === 'direction' && <DirectionView kpis={kpis} loading={loadingKpis} erreur={erreurKpis} onReessayer={fetchKpis} />}
           {isViewAllowed && view === 'dossiers' && <DossiersView />}
-          {isViewAllowed && view === 'technique' && <TechniqueView kpis={kpis} loading={loadingKpis} />}
-          {isViewAllowed && view === 'comptabilite' && <ComptabiliteView kpis={kpis} loading={loadingKpis} />}
+          {isViewAllowed && view === 'technique' && <TechniqueView kpis={kpis} loading={loadingKpis} erreur={erreurKpis} onReessayer={fetchKpis} />}
+          {isViewAllowed && view === 'comptabilite' && <ComptabiliteView kpis={kpis} loading={loadingKpis} erreur={erreurKpis} onReessayer={fetchKpis} />}
           {isViewAllowed && view === 'import' && <ImportView />}
           {isViewAllowed && view === 'reporting' && <ReportingView />}
           {isViewAllowed && view === 'ia' && <IaView />}

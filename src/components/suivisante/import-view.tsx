@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import DossierForm from './dossier-form';
+import { toast } from 'sonner';
 
 // ─── Types ───────────────────────────────────────────────────────
 interface Anomalie { ligne: number; type: 'erreur' | 'avertissement'; champ: string; message: string; }
@@ -39,8 +40,14 @@ function ImportZone({ source, categorie, label, description, columns, icon: Icon
       setResult(data);
       setFile(null);
       if (fileRef.current) fileRef.current.value = '';
-    } catch {
+    } catch (e) {
       setResult(null);
+      // Échec d'import : feedback explicite — sans lui, l'utilisateur ne sait
+      // pas si son fichier a été traité (le succès, lui, a la bannière verte).
+      const message = e instanceof Error && e.message !== 'Erreur'
+        ? e.message
+        : "Échec de l'import : vérifiez le format du fichier (.xlsx, .xls) et votre connexion.";
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -68,9 +75,21 @@ function ImportZone({ source, categorie, label, description, columns, icon: Icon
         <div
           onDragOver={(e) => e.preventDefault()}
           onDrop={handleDrop}
-          className={`rounded-lg border-2 border-dashed p-6 text-center hover:border-${accentColor.replace('text-', '')} hover:bg-muted/30 transition-colors cursor-pointer`}
+          className={`rounded-lg border-2 border-dashed p-6 text-center hover:border-${accentColor.replace('text-', '')} hover:bg-muted/30 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-suivi-brand`}
           style={{ borderColor: file ? 'var(--color-primary)' : undefined }}
           onClick={() => fileRef.current?.click()}
+          // Zone de dépôt activable au clavier : Entrée / Espace ouvrent le
+          // sélecteur de fichier (le clic seul excluait les lecteurs d'écran
+          // et le clavier).
+          tabIndex={0}
+          role="button"
+          aria-label={`Sélectionner un fichier Excel à importer — ${label}`}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              fileRef.current?.click();
+            }
+          }}
         >
           <Upload className="size-6 mx-auto text-muted-foreground mb-1.5" />
           <p className="text-xs font-medium">{file ? file.name : 'Glissez ou cliquez'}</p>
@@ -123,6 +142,10 @@ function ResultBanner({ result }: { result: ImportResult }) {
 // ─── Vue principale ─────────────────────────────────────────────
 export default function ImportView() {
   const [historique, setHistorique] = useState<HistoriqueItem[]>([]);
+  // Historique : états de chargement et d'erreur distincts — sans eux, un
+  // échec réseau se présentait à tort comme « Aucun import effectué ».
+  const [chargementHistorique, setChargementHistorique] = useState(true);
+  const [erreurHistorique, setErreurHistorique] = useState(false);
   // États séparés pour chaque dialogue de saisie manuelle
   const [showManualRemboursement, setShowManualRemboursement] = useState(false);
   const [showManualReglement, setShowManualReglement] = useState(false);
@@ -130,15 +153,22 @@ export default function ImportView() {
   const [formKeyRegl, setFormKeyRegl] = useState(0);
 
   const loadHistorique = async () => {
+    setChargementHistorique(true);
+    setErreurHistorique(false);
     try {
       const res = await fetch('/api/import');
+      if (!res.ok) throw new Error(`Erreur ${res.status}`);
       const data = await res.json();
       setHistorique(data.historiques || []);
-    } catch { /* silent */ }
+    } catch {
+      setHistorique([]);
+      setErreurHistorique(true);
+    } finally {
+      setChargementHistorique(false);
+    }
   };
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement initial de données
     loadHistorique();
   }, []);
 
@@ -269,7 +299,13 @@ export default function ImportView() {
           </h3>
           <Button variant="outline" size="sm" onClick={loadHistorique}>Actualiser</Button>
         </div>
-        {historique.length === 0 ? (
+        {chargementHistorique ? (
+          <p className="text-sm text-muted-foreground text-center py-4">Chargement de l'historique…</p>
+        ) : erreurHistorique ? (
+          <p className="text-sm text-destructive text-center py-4" role="alert">
+            Impossible de charger l'historique des imports — utilisez le bouton « Actualiser » pour réessayer.
+          </p>
+        ) : historique.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center py-4">Aucun import effectué.</p>
         ) : (
           <div className="overflow-x-auto">

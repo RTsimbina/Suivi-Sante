@@ -10,6 +10,9 @@ export interface ComptabiliteViewProps {
     parSociete: { societeNom: string; nbDossiers: number; montantReclame: number; montantPaye: number; coutMoyen: number }[];
   } | null;
   loading: boolean;
+  /** Échec du chargement des KPIs côté shell — bandeau + relance, pas de squelette infini. */
+  erreur?: boolean;
+  onReessayer?: () => void;
 }
 
 export interface Anomalie { ligne: number; type: 'erreur' | 'avertissement'; champ: string; message: string; }

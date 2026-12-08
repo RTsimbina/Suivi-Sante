@@ -80,7 +80,12 @@ export default function UserMenu({ onProfilClick }: { onProfilClick?: () => void
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-muted transition-colors cursor-pointer">
+        {/* aria-label : sur mobile le nom est masqué (hidden sm:flex), l'initiale
+            seule ne nomme pas le déclencheur pour les lecteurs d'écran */}
+        <button
+          className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-muted transition-colors cursor-pointer"
+          aria-label={`Menu utilisateur — ${user.nom} (${roleLabel})`}
+        >
           <Avatar className="h-8 w-8">
             {user.avatar ? (
               <img

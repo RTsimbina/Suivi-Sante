@@ -19,9 +19,19 @@ import KpiCards from './comptabilite/kpi-cards';
 import ImportSection from './comptabilite/import-section';
 import RapprochementSection from './comptabilite/rapprochement-section';
 import { TopSocietesChart, ResumeFinancier } from './comptabilite/top-societes';
+import ErreurKpis from './erreur-kpis';
 import type { ComptabiliteViewProps } from './comptabilite/types';
 
-export default function ComptabiliteView({ kpis, loading }: ComptabiliteViewProps) {
+export default function ComptabiliteView({ kpis, loading, erreur, onReessayer }: ComptabiliteViewProps) {
+  // Échec du chargement des indicateurs : bandeau explicatif + relance —
+  // jamais un squelette bloqué à l'infini (kpis resterait null).
+  if (erreur) {
+    return (
+      <div className="space-y-6">
+        <Card><CardContent className="py-4"><ErreurKpis onReessayer={onReessayer} /></CardContent></Card>
+      </div>
+    );
+  }
   if (loading || !kpis) {
     return (
       <div className="space-y-6">

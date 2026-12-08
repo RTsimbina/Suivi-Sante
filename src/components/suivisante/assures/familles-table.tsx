@@ -143,10 +143,26 @@ function AssureFamilyRow({
 
   return (
     <>
-      <tr className={cn(
-        'border-b hover:bg-muted/20 transition-colors',
-        hasAyantsDroit && 'cursor-pointer',
-      )} onClick={hasAyantsDroit ? onToggle : undefined}>
+      <tr
+        className={cn(
+          'border-b hover:bg-muted/20 transition-colors',
+          hasAyantsDroit && 'cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-suivi-brand',
+        )}
+        onClick={hasAyantsDroit ? onToggle : undefined}
+        // Dépliage de la famille accessible au clavier : Entrée / Espace sur
+        // la ligne (l'expansion était réservée au clic souris).
+        tabIndex={hasAyantsDroit ? 0 : undefined}
+        aria-expanded={hasAyantsDroit ? isExpanded : undefined}
+        aria-label={hasAyantsDroit ? `Famille de ${principal.prenom ? `${principal.prenom} ${principal.nom}` : principal.nom} — ${ayantsDroit.length} ayant(es) droit, appuyez sur Entrée pour ${isExpanded ? 'replier' : 'déplier'}` : undefined}
+        onKeyDown={hasAyantsDroit
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onToggle();
+              }
+            }
+          : undefined}
+      >
         <td className="px-4 py-3">
           {hasAyantsDroit && (
             isExpanded
