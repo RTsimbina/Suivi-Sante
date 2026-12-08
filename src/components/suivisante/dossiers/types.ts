@@ -64,6 +64,8 @@ export interface DossierDetail {
   historiqueParsed: HistoriqueEntry[];
   // ─── Circuit cible — priorité, exclusion, rapprochement ───────────────────
   priorite?: string;
+  /** DIC en attente (compteur renvoyé par GET /api/dossiers/[id]/detail). */
+  dicEnAttente?: number;
   montantExclu?: number | null;
   montantEligible?: number | null;
   typeExclusion?: string | null;

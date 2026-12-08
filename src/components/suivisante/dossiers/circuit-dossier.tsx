@@ -10,14 +10,20 @@
  * DOSSIER_TRANSITIONS). L'exclusion et les DIC ont leur espace dédié
  * (onglets DIC / Traitement) : ce repère montre OÙ le dossier se trouve.
  */
-import { Check, X } from 'lucide-react';
+import { Check, HelpCircle, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { DOSSIER_STATUTS, dossierStatutLabel } from '@/lib/statuts';
 
 /** Étapes ordonnées du circuit (REJETE exclu : c'est une branche terminale). */
 const ETAPES_CIRCUIT = DOSSIER_STATUTS.filter((s) => s.valeur !== 'REJETE');
 
-export default function CircuitDossier({ statut }: { statut: string }) {
+interface CircuitDossierProps {
+  statut: string;
+  /** Nombre de demandes d'informations complémentaires (DIC) en attente. */
+  dicEnAttente?: number;
+}
+
+export default function CircuitDossier({ statut, dicEnAttente }: CircuitDossierProps) {
   const idx = ETAPES_CIRCUIT.findIndex((s) => s.valeur === statut);
   const rejete = statut === 'REJETE';
   const inconnu = idx === -1 && !rejete;
@@ -74,6 +80,21 @@ export default function CircuitDossier({ statut }: { statut: string }) {
           </span>
           <span className="text-xs font-medium text-red-600 dark:text-red-400">
             {dossierStatutLabel('REJETE')}
+          </span>
+        </li>
+      )}
+      {/* Cartographie (cas particulier DIC) : le dossier ne doit pas être
+          considéré comme prêt au paiement tant que les informations
+          complémentaires requises ne sont pas obtenues et examinées. */}
+      {typeof dicEnAttente === 'number' && dicEnAttente > 0 && (
+        <li className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="mr-1.5 inline-block w-4 border-t-2 border-dashed border-amber-400" />
+          <span
+            className="flex items-center gap-1 rounded-full border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-300"
+            title="Des informations complémentaires sont attendues : le dossier ne peut pas être considéré comme prêt au paiement tant qu'elles ne sont pas obtenues et examinées."
+          >
+            <HelpCircle className="h-3 w-3" aria-hidden="true" />
+            DIC en attente ({dicEnAttente})
           </span>
         </li>
       )}

@@ -54,6 +54,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
             createdAt: true,
           },
         },
+        // Cartographie (cas particulier DIC) : compteur de DIC en attente —
+        // le dossier ne peut pas être considéré comme prêt au paiement tant
+        // qu'une demande d'informations complémentaires reste ouverte. Seul
+        // le NOMBRE est renvoyé (dicDemandes retiré de la sortie) : le
+        // contenu complet reste réservé à l'onglet DIC via /api/dic.
+        dicDemandes: {
+          where: { statut: 'EN_ATTENTE' },
+          select: { id: true },
+        },
       },
     });
 
@@ -69,12 +78,23 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       historiqueParsed = [];
     }
 
+    // Cartographie (DIC) : nombre de demandes en attente. Gardé robuste face
+    // à une réponse Prisma sans la relation (mocks de tests, réponses legacy).
+    const dicEnAttente = Array.isArray(dossier.dicDemandes) ? dossier.dicDemandes.length : 0;
+
     // ─── SEC-1 : confidentialité alignée sur la route de liste (P2-03) ──────
     // Les rôles externes reçoivent le NSS du dossier et de l'assuré masqués
     // et SANS les commentaires privés ; sérialisation centralisée dans
     // src/lib/services/serialisation-dossier.ts (source unique avec la liste).
     const dossierSortie = masquerDossierPourRole(
-      { ...dossier, historiqueParsed },
+      {
+        ...dossier,
+        historiqueParsed,
+        dicEnAttente,
+        // Le tableau brut (motifs, destinataires…) ne quitte pas le serveur :
+        // seul le compteur dicEnAttente est exposé, pour tous les rôles.
+        dicDemandes: undefined,
+      },
       perimetre.restricted,
     );
 

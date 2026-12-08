@@ -55,6 +55,7 @@ const dossiers = [
     id: 'd1', numeroDossier: 'DOS-2026-001', dateReception: '2026-01-15T00:00:00Z',
     beneficiaire: 'Rakoto Jean', typeDossier: 'HOSPITALISATION', statut: 'RECU',
     montantReclame: 150000, montantValide: null, montantPaye: null,
+    categorieDossier: 'REGLEMENT_PRESTATAIRE',
     societe: { nom: 'CNAPS' },
     gestionnaireAccueil: { nom: 'Ravao' }, gestionnaireTechnique: null, gestionnaireCompta: null,
   },
@@ -177,5 +178,61 @@ describe('Table des Dossiers — ergonomie (UX)', () => {
       const dernier = String(fetchMock.mock.calls.at(-1)?.[0] ?? '');
       expect(dernier).not.toContain('search=');
     }, { timeout: 1500 });
+  });
+});
+
+describe('Table des Dossiers — filtre et colonne TP/RD (cartographie §3)', () => {
+  /** Dossier TP, dossier RD et dossier sans catégorie (imports anciens). */
+  const dossiersTpRd = [
+    { ...dossiers[0], id: 'd1', numeroDossier: 'DOS-2026-001', categorieDossier: 'REGLEMENT_PRESTATAIRE' },
+    { ...dossiers[0], id: 'd2', numeroDossier: 'DOS-2026-002', beneficiaire: 'Randria Marie', categorieDossier: 'REMBOURSEMENT_ASSURE' },
+    { ...dossiers[0], id: 'd3', numeroDossier: 'DOS-2026-003', beneficiaire: 'Soa Paul', categorieDossier: null },
+  ];
+
+  it('affiche la colonne Règlement : badge TP et badge RD (infobulle explicative)', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => jsonOk({ dossiers: dossiersTpRd, pagination: { ...pagination, total: 3, totalPages: 1 } })));
+    renderDossiers();
+    expect(await screen.findByTitle('Tiers payant — MCI Care règle directement le prestataire de santé')).toBeInTheDocument();
+    expect(screen.getByTitle('Remboursement direct — l\'assuré avance les frais et est remboursé de la part couverte')).toBeInTheDocument();
+    // Les 3 lignes (dont celle sans catégorie, cellule « — ») sont rendues
+    expect(screen.getByLabelText('Voir le détail du dossier DOS-2026-003')).toBeInTheDocument();
+  });
+
+  it('le filtre TP/RD interroge l\'API avec categorieDossier et se désactive au re-clic', async () => {
+    const fetchMock = vi.fn((_url: string) => jsonOk({ dossiers, pagination }));
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    renderDossiers();
+    await screen.findByPlaceholderText('Rechercher...');
+
+    await user.click(screen.getByRole('button', { name: 'TP' }));
+    await waitFor(() => {
+      const dernier = String(fetchMock.mock.calls.at(-1)?.[0] ?? '');
+      expect(dernier).toContain('categorieDossier=REGLEMENT_PRESTATAIRE');
+    });
+
+    // Bascule vers RD : le paramètre suit la catégorie sélectionnée
+    await user.click(screen.getByRole('button', { name: 'RD' }));
+    await waitFor(() => {
+      const dernier = String(fetchMock.mock.calls.at(-1)?.[0] ?? '');
+      expect(dernier).toContain('categorieDossier=REMBOURSEMENT_ASSURE');
+    });
+
+    // Re-clic sur RD actif : le filtre se désactive, paramètre retiré
+    await user.click(screen.getByRole('button', { name: 'RD' }));
+    await waitFor(() => {
+      const dernier = String(fetchMock.mock.calls.at(-1)?.[0] ?? '');
+      expect(dernier).not.toContain('categorieDossier=');
+    });
+  });
+
+  it('propose l\'état vide guidé quand le filtre TP ne renvoie rien', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => jsonOk({ dossiers: [], pagination: { ...pagination, total: 0, totalPages: 0 } })));
+    const user = userEvent.setup();
+    renderDossiers();
+    await screen.findByPlaceholderText('Rechercher...');
+    await user.click(screen.getByRole('button', { name: 'TP' }));
+    expect(await screen.findByText('Aucun dossier ne correspond à vos filtres')).toBeInTheDocument();
+    expect(screen.queryByText('Aucun dossier trouvé')).not.toBeInTheDocument();
   });
 });

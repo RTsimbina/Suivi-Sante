@@ -69,6 +69,14 @@ export async function GET(request: NextRequest) {
       where.priorite = priorite;
     }
 
+    // Filtre catégorie TP/RD (cartographie : Règlement Prestataire = tiers
+    // payant, Remboursement Assuré = remboursement direct) — référentiel
+    // CATEGORIES_DOSSIER ; toute autre valeur de paramètre est ignorée.
+    const categorieDossier = searchParams.get("categorieDossier") || undefined;
+    if (categorieDossier === 'REGLEMENT_PRESTATAIRE' || categorieDossier === 'REMBOURSEMENT_ASSURE') {
+      where.categorieDossier = categorieDossier;
+    }
+
     // Filter by service — maps to which gestionnaire relation to check
     if (service === "RECEPTION") {
       where.gestionnaireAccueilId = { not: null };

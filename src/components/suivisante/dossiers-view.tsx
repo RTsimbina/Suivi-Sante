@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { RefreshCw, Search, AlertTriangle, X } from 'lucide-react';
 import { DOSSIER_STATUT_VALEURS } from '@/lib/statuts';
 import { formatDate, formatMontant, statutLabel, statutColor, typeDossierLabel } from './format';
+import { categorieDossierUi } from './dossiers/categorie-dossier';
 import { SharedPagination, PAGE_SIZE, type PaginationState } from '@/components/ui/shared-pagination';
 import ViewHeader from './view-header';
 import DossierDetail from './dossier-detail';
@@ -25,6 +26,8 @@ interface Dossier {
   montantValide: number | null;
   montantPaye: number | null;
   priorite?: string;
+  /** Catégorie de règlement TP/RD — référentiel CATEGORIES_DOSSIER. */
+  categorieDossier?: string | null;
   societe: { nom: string };
   gestionnaireAccueil: { nom: string } | null;
   gestionnaireTechnique: { nom: string } | null;
@@ -44,6 +47,9 @@ export default function DossiersView() {
   // Circuit cible §3.2 : filtre « urgents uniquement » (priorité transversale
   // TP/RD — jamais un type de dossier).
   const [urgentsSeuls, setUrgentsSeuls] = useState(false);
+  // Cartographie §3 : filtre par catégorie de règlement — TP (MCI Care règle
+  // le prestataire) ou RD (l'assuré est remboursé).
+  const [categorieFilter, setCategorieFilter] = useState<'REGLEMENT_PRESTATAIRE' | 'REMBOURSEMENT_ASSURE' | ''>('');
   const [loading, setLoading] = useState(true);
   // A-01 : une erreur API (401/403/500, réseau) est distincte d'une liste
   // vide — jamais de « Aucun dossier trouvé » sur un échec de chargement.
@@ -60,6 +66,7 @@ export default function DossiersView() {
       if (recherche) params.set('search', recherche);
       if (statutFilter) params.set('statut', statutFilter);
       if (urgentsSeuls) params.set('priorite', 'URGENTE');
+      if (categorieFilter) params.set('categorieDossier', categorieFilter);
       // Filtre de période partagé (date de référence : date de réception)
       if (qsPeriode) {
         for (const [cle, valeur] of new URLSearchParams(qsPeriode)) params.set(cle, valeur);
@@ -85,7 +92,7 @@ export default function DossiersView() {
     } finally {
       setLoading(false);
     }
-  }, [pagination.page, pagination.limit, recherche, statutFilter, urgentsSeuls, qsPeriode]);
+  }, [pagination.page, pagination.limit, recherche, statutFilter, urgentsSeuls, categorieFilter, qsPeriode]);
 
   // Changement de période : revenir à la première page
   useEffect(() => {
@@ -110,14 +117,15 @@ export default function DossiersView() {
     fetchDossiers();
   };
 
-  // Filtres actifs (recherche propagée + statut + urgents) : l'état vide
-  // propose alors leur réinitialisation au lieu d'un simple constat.
-  const filtresActifs = Boolean(recherche || statutFilter || urgentsSeuls);
+  // Filtres actifs (recherche propagée + statut + urgents + catégorie TP/RD) :
+  // l'état vide propose alors leur réinitialisation au lieu d'un simple constat.
+  const filtresActifs = Boolean(recherche || statutFilter || urgentsSeuls || categorieFilter);
 
   const reinitialiserFiltres = () => {
     setSearch('');
     setStatutFilter('');
     setUrgentsSeuls(false);
+    setCategorieFilter('');
     setPagination(p => (p.page === 1 ? p : { ...p, page: 1 }));
   };
 
@@ -154,6 +162,23 @@ export default function DossiersView() {
                 >
                   <AlertTriangle className="h-3 w-3 mr-1" />Urgents
                 </Button>
+                {/* Cartographie §3 : filtres TP/RD — la catégorie de règlement
+                    détermine le bénéficiaire du paiement (prestataire vs assuré). */}
+                {[categorieDossierUi('REGLEMENT_PRESTATAIRE'), categorieDossierUi('REMBOURSEMENT_ASSURE')].map((cat) =>
+                  cat ? (
+                    <Button
+                      key={cat.valeur}
+                      variant={categorieFilter === cat.valeur ? 'default' : 'outline'}
+                      size="sm"
+                      aria-pressed={categorieFilter === cat.valeur}
+                      className="text-xs h-7 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300"
+                      onClick={() => { setCategorieFilter(categorieFilter === cat.valeur ? '' : (cat.valeur as typeof categorieFilter)); handlePageChange(1); }}
+                      title={`Afficher uniquement les dossiers « ${cat.code} » — ${cat.title}`}
+                    >
+                      {cat.code}
+                    </Button>
+                  ) : null,
+                )}
                 {statuts.map(s => (
                   <Button
                     key={s}
@@ -185,7 +210,7 @@ export default function DossiersView() {
           ) : (
             <>
               <div className="overflow-x-auto">
-                <div className="min-w-[900px]">
+                <div className="min-w-[960px]">
                   <table className="w-full text-sm">
                     <thead className="bg-background">
                       <tr className="border-b text-left text-muted-foreground">
@@ -197,6 +222,7 @@ export default function DossiersView() {
                         <th className="pb-2 font-medium text-right">Réclamé</th>
                         <th className="pb-2 font-medium text-right">Payé</th>
                         <th className="pb-2 font-medium">Statut</th>
+                        <th className="pb-2 font-medium">Règlement</th>
                         <th className="pb-2 font-medium">Priorité</th>
                       </tr>
                     </thead>
@@ -207,7 +233,7 @@ export default function DossiersView() {
                         // laisser l'utilisateur bloqué sans issue.
                         filtresActifs ? (
                           <tr>
-                            <td colSpan={9} className="py-8 text-center">
+                            <td colSpan={10} className="py-8 text-center">
                               <p className="text-sm text-muted-foreground">Aucun dossier ne correspond à vos filtres</p>
                               <Button variant="outline" size="sm" className="mt-3" onClick={reinitialiserFiltres}>
                                 <X className="h-4 w-4 mr-1" />Réinitialiser les filtres
@@ -215,7 +241,7 @@ export default function DossiersView() {
                             </td>
                           </tr>
                         ) : (
-                          <tr><td colSpan={9} className="py-8 text-center text-muted-foreground">Aucun dossier trouvé</td></tr>
+                          <tr><td colSpan={10} className="py-8 text-center text-muted-foreground">Aucun dossier trouvé</td></tr>
                         )
                       ) : dossiers.map((d) => (
                         <tr
@@ -242,6 +268,19 @@ export default function DossiersView() {
                           <td className="py-2 text-right text-xs">{formatMontant(d.montantReclame)}</td>
                           <td className="py-2 text-right text-xs">{d.montantPaye ? formatMontant(d.montantPaye) : '—'}</td>
                           <td className="py-2"><Badge variant="outline" className={statutColor(d.statut)}>{statutLabel(d.statut)}</Badge></td>
+                          <td className="py-2">
+                            {categorieDossierUi(d.categorieDossier) ? (
+                              <Badge
+                                variant="outline"
+                                className={categorieDossierUi(d.categorieDossier)?.badge}
+                                title={categorieDossierUi(d.categorieDossier)?.title}
+                              >
+                                {categorieDossierUi(d.categorieDossier)?.code}
+                              </Badge>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">—</span>
+                            )}
+                          </td>
                           <td className="py-2">
                             {d.priorite === 'URGENTE' ? (
                               <Badge variant="outline" className="bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800">

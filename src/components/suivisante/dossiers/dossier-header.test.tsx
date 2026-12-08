@@ -120,4 +120,14 @@ describe('DossierHeader — circuit visuel intégré', () => {
     const circuit = screen.getByRole('list', { name: 'Circuit de traitement du dossier' });
     expect(circuit.querySelector('[aria-current="step"]')).toHaveTextContent('En comptabilité');
   });
+
+  it('signale les DIC en attente dans le circuit (dossier pas prêt au paiement)', () => {
+    rendreHeader(dossierMinimal({ statut: 'EN_ANALYSE', dicEnAttente: 2 }));
+    expect(screen.getByText('DIC en attente (2)')).toBeInTheDocument();
+  });
+
+  it('n\'affiche aucune pastille DIC quand le compteur vaut 0', () => {
+    rendreHeader(dossierMinimal({ statut: 'EN_ANALYSE', dicEnAttente: 0 }));
+    expect(screen.queryByText(/DIC en attente/)).not.toBeInTheDocument();
+  });
 });

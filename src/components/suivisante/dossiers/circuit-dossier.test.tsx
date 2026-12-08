@@ -40,3 +40,18 @@ describe('CircuitDossier — repère du circuit cible', () => {
     expect(screen.queryByText('Rejeté')).not.toBeInTheDocument();
   });
 });
+
+describe('CircuitDossier — pastille DIC en attente (cartographie, cas particulier DIC)', () => {
+  it('affiche la pastille ambre avec le nombre de DIC en attente', () => {
+    render(<CircuitDossier statut="EN_ANALYSE" dicEnAttente={2} />);
+    expect(screen.getByText('DIC en attente (2)')).toBeInTheDocument();
+  });
+
+  it('n\'affiche pas de pastille quand aucune DIC n\'attend (0 ou absent)', () => {
+    const { unmount } = render(<CircuitDossier statut="EN_ANALYSE" dicEnAttente={0} />);
+    expect(screen.queryByText(/DIC en attente/)).not.toBeInTheDocument();
+    unmount();
+    render(<CircuitDossier statut="VALIDE" />);
+    expect(screen.queryByText(/DIC en attente/)).not.toBeInTheDocument();
+  });
+});

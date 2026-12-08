@@ -17,8 +17,8 @@ import {
 } from 'lucide-react';
 import { formatDate, statutLabel, statutColor } from '../format';
 import { cn } from '@/lib/utils';
-import { DOSSIER_STATUT_VALEURS, DOSSIER_TRANSITIONS, dossierStatutLabel } from '@/lib/statuts';
-import { CATEGORIES_DOSSIER } from '@/lib/referentiels';
+import { DOSSIER_STATUT_VALEURS, DOSSIER_TRANSITIONS } from '@/lib/statuts';
+import { categorieDossierUi } from './categorie-dossier';
 import type { DossierDetail } from './types';
 import CircuitDossier from './circuit-dossier';
 
@@ -31,17 +31,6 @@ interface DossierHeaderProps {
   onOngletChange: (onglet: OngletDossier) => void;
   onStatutChange: (statut: string) => void;
 }
-
-/** Couleurs des badges catégorie (TP = prestataire, RD = assuré) — distinctes des couleurs de statut. */
-const BADGES_CATEGORIE: Record<string, string> = {
-  REGLEMENT_PRESTATAIRE: 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800',
-  REMBOURSEMENT_ASSURE: 'bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800',
-};
-/** Code court affiché à côté du libellé du référentiel (vocabulaire TP/RD). */
-const CODE_CATEGORIE: Record<string, string> = {
-  REGLEMENT_PRESTATAIRE: 'TP',
-  REMBOURSEMENT_ASSURE: 'RD',
-};
 
 const STATUTS = DOSSIER_STATUT_VALEURS;
 
@@ -91,10 +80,14 @@ export default function DossierHeader({
               </Badge>
               {/* Cartographie : TP = MCI Care règle le prestataire, RD = l'assuré
                   est remboursé — distinction décisive pour le circuit de paiement. */}
-              {dossier.categorieDossier && BADGES_CATEGORIE[dossier.categorieDossier] && (
-                <Badge variant="outline" className={cn('text-xs', BADGES_CATEGORIE[dossier.categorieDossier])}>
-                  {CATEGORIES_DOSSIER.find((c) => c.valeur === dossier.categorieDossier)?.label}
-                  {' '}({CODE_CATEGORIE[dossier.categorieDossier]})
+              {categorieDossierUi(dossier.categorieDossier) && (
+                <Badge
+                  variant="outline"
+                  className={cn('text-xs', categorieDossierUi(dossier.categorieDossier)?.badge)}
+                  title={categorieDossierUi(dossier.categorieDossier)?.title}
+                >
+                  {categorieDossierUi(dossier.categorieDossier)?.label}
+                  {' '}({categorieDossierUi(dossier.categorieDossier)?.code})
                 </Badge>
               )}
               {/* Circuit cible §3 : la priorité est visible dans le détail —
@@ -124,8 +117,9 @@ export default function DossierHeader({
         </div>
       </DialogHeader>
 
-      {/* Circuit cible : où en est le dossier (cartographie §1 / §5) */}
-      <CircuitDossier statut={dossier.statut} />
+      {/* Circuit cible : où en est le dossier (cartographie §1 / §5) —
+          pastille ambre tant qu'une demande d'informations complémentaires (DIC) attend */}
+      <CircuitDossier statut={dossier.statut} dicEnAttente={dossier.dicEnAttente} />
 
       {/* Onglets */}
       <div className="flex gap-1 mt-4 border-b -mb-px">
