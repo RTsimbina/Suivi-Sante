@@ -1,0 +1,154 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Déploiement Vercel — production (API Vercel)
+#
+# Contexte : le déploiement applicatif de ce projet est MANUEL. Le mécanisme
+# documenté passe par migrate.yml (input declencher_deploiement) et le secret
+# VERCEL_DEPLOY_HOOK_URL (Deploy Hook Vercel) — qui n'est pas encore défini
+# dans le dépôt : le push de main ne déclenche donc AUCUN déploiement.
+#
+# Ce workflow comble ce trou avec les secrets déjà présents :
+#   VERCEL_TOKEN       jeton Vercel (droits requis : Deployments en écriture)
+#   VERCEL_PROJECT_ID  identifiant du projet (Vercel → Settings → General → Project ID)
+#   VERCEL_TEAM_ID     (optionnel) si le projet vit sous une équipe Vercel
+#   VERCEL_APP_URL     (optionnel) contrôle de santé après déploiement
+#
+# Deux usages (workflow_dispatch) :
+#   - declencher=false (défaut) : RAPPORT lecture seule — les 5 derniers
+#     déploiements de production (état, commit GitHub, date, URL) →
+#     diagnostiquer « la plateforme n'a pas changé » ;
+#   - declencher=true : lance un build de production depuis la branche main
+#     du dépôt GitHub (même code que la CI verte), surveille jusqu'à READY
+#     puis vérifie /api/health.
+#
+# Aucun fichier n'est envoyé : le build part de main sur GitHub. Le chemin
+# long terme reste le Deploy Hook (migrate.yml) dès que VERCEL_DEPLOY_HOOK_URL
+# est configuré — ce workflow reste utile comme rapport et repli.
+# ─────────────────────────────────────────────────────────────────────────────
+name: Déploiement Vercel — production
+
+on:
+  workflow_dispatch:
+    inputs:
+      declencher:
+        description: "Déclencher le build de production depuis main (sinon : rapport lecture seule)"
+        type: boolean
+        default: false
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploiement:
+    name: Rapport / déploiement production
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+      VERCEL_APP_URL: ${{ secrets.VERCEL_APP_URL }}
+      GH_ORG: RTsimbina
+      GH_REPO: Suivi-Sante
+
+    steps:
+      - name: Garde-fou — secrets requis présents
+        run: |
+          if [ -z "${VERCEL_TOKEN}" ]; then
+            echo "::error::Secret VERCEL_TOKEN absent. Le créer dans Settings → Secrets and variables → Actions avec un jeton généré sur vercel.com → Settings → Tokens (droits : Deployments en écriture)."
+            exit 1
+          fi
+          if [ -z "${VERCEL_PROJECT_ID}" ]; then
+            echo "::error::Secret VERCEL_PROJECT_ID absent (Vercel → Settings → General → Project ID)."
+            exit 1
+          fi
+          echo "Configuration présente (valeurs masquées automatiquement dans les logs)."
+
+      - name: Construire le paramètre teamId (si Team)
+        run: |
+          if [ -n "${VERCEL_TEAM_ID}" ]; then
+            echo "TEAM_Q=&teamId=${VERCEL_TEAM_ID}" >> "$GITHUB_ENV"
+          else
+            echo "TEAM_Q=" >> "$GITHUB_ENV"
+          fi
+
+      - name: Rapport — 5 derniers déploiements de production
+        run: |
+          set -euo pipefail
+          CODE=$(curl -sS -o /tmp/deploiements.json -w '%{http_code}' \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "https://api.vercel.com/v6/deployments?projectId=${VERCEL_PROJECT_ID}&target=production&limit=5${TEAM_Q}")
+          echo "HTTP ${CODE}"
+          if [ "${CODE}" != "200" ]; then
+            echo "::error::Accès à l'API Vercel impossible (jeton ou périmètre projet)."
+            cat /tmp/deploiements.json
+            exit 1
+          fi
+          echo "── Déploiements de production (5 derniers) ──"
+          jq -r '.deployments[] | [
+            .readyState,
+            (.meta.githubCommitSha // "n/a")[0:7],
+            ((.createdAt / 1000) | strftime("%Y-%m-%d %H:%M UTC")),
+            .url
+          ] | @tsv' /tmp/deploiements.json
+
+      - name: Déclencher le build de production depuis main
+        if: ${{ inputs.declencher == true }}
+        run: |
+          set -euo pipefail
+          NOM_PROJET=$(curl -sS -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "https://api.vercel.com/v9/projects/${VERCEL_PROJECT_ID}${TEAM_Q}" | jq -r '.name')
+          echo "Projet Vercel : ${NOM_PROJET}"
+          CORPS=$(jq -n --arg n "${NOM_PROJET}" \
+            '{name: $n, target: "production",
+              gitSource: {type: "git", org: env.GH_ORG, repo: env.GH_REPO, ref: "main"}}')
+          CODE=$(curl -sS -o /tmp/lancement.json -w '%{http_code}' \
+            -X POST -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            -H "Content-Type: application/json" -d "${CORPS}" \
+            "https://api.vercel.com/v13/deployments?skipAutoDetectionConfirmation=1${TEAM_Q}")
+          echo "HTTP ${CODE}"
+          if [ "${CODE}" != "200" ] && [ "${CODE}" != "201" ]; then
+            echo "::error::Lancement du déploiement refusé par l'API Vercel (vérifier les droits du jeton et la connexion Git du projet)."
+            cat /tmp/lancement.json
+            exit 1
+          fi
+          ID=$(jq -r '.id' /tmp/lancement.json)
+          echo "Déploiement lancé : id=${ID}"
+
+      - name: Surveiller le déploiement jusqu'à READY (max ~15 min)
+        if: ${{ inputs.declencher == true }}
+        run: |
+          set -euo pipefail
+          ID=$(jq -r '.id' /tmp/lancement.json)
+          for i in $(seq 1 45); do
+            ETAT=$(curl -sS -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+              "https://api.vercel.com/v13/deployments/${ID}${TEAM_Q}" | jq -r '.readyState')
+            echo "[$i] readyState=${ETAT}"
+            case "${ETAT}" in
+              READY|ERROR|CANCELED) break ;;
+            esac
+            sleep 20
+          done
+          FINAL=$(curl -sS -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "https://api.vercel.com/v13/deployments/${ID}${TEAM_Q}")
+          SHA=$(echo "${FINAL}" | jq -r '.meta.githubCommitSha // "n/a"' | cut -c1-7)
+          URL=$(echo "${FINAL}" | jq -r '.url // "n/a"')
+          echo "── Déploiement terminé : readyState=$(echo "${FINAL}" | jq -r '.readyState'), commit=${SHA}, url=${URL}"
+          if [ "$(echo "${FINAL}" | jq -r '.readyState')" != "READY" ]; then
+            echo "::error::Le déploiement n'est pas prêt (voir les logs Vercel du déploiement ${ID})."
+            exit 1
+          fi
+
+      - name: Contrôle de santé après déploiement
+        if: ${{ inputs.declencher == true }}
+        run: |
+          if [ -z "${VERCEL_APP_URL}" ]; then
+            echo "Secret VERCEL_APP_URL absent — contrôle de santé sauté (non bloquant)."
+            exit 0
+          fi
+          CODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 "${VERCEL_APP_URL}/api/health")
+          echo "GET ${VERCEL_APP_URL}/api/health → HTTP ${CODE}"
+          if [ "${CODE}" != "200" ]; then
+            echo "::error::L'application ne répond pas correctement après le déploiement."
+            exit 1
+          fi
