@@ -108,24 +108,73 @@ describe('Page de connexion', () => {
       vi.stubEnv('NEXT_PUBLIC_ENV_DEMO', 'OUI');
     });
 
-    it('affiche les comptes de démonstration synchronisés avec le catalogue (31 comptes)', () => {
+    it('affiche les comptes principaux par défaut, total synchronisé (31 comptes)', () => {
       render(<LoginPage />);
-      // Échantillon couvrant les deux groupes et les nouveaux profils
+      // Total du catalogue dans l'en-tête du bloc
       expect(screen.getByText(/Comptes de démonstration \(31\)/)).toBeInTheDocument();
+      // Un compte principal par rôle / service interne + tous les externes
       expect(screen.getByText('admin@suivisante.mg')).toBeInTheDocument();
       expect(screen.getByText('accueil@suivisante.mg')).toBeInTheDocument();
-      expect(screen.getByText('technique5@suivisante.mg')).toBeInTheDocument();
-      expect(screen.getByText('finance1@suivisante.mg')).toBeInTheDocument();
+      expect(screen.getByText('technique@suivisante.mg')).toBeInTheDocument();
+      expect(screen.getByText('compta@suivisante.mg')).toBeInTheDocument();
+      expect(screen.getByText('sante@suivisante.mg')).toBeInTheDocument();
       expect(screen.getByText('dg@suivisante.mg')).toBeInTheDocument();
       expect(screen.getByText('rs-controle-medical@suivisante.mg')).toBeInTheDocument();
       expect(screen.getByText('portail.bni@suivisante.mg')).toBeInTheDocument();
       expect(screen.getByText('facturation@hopital-principal.mg')).toBeInTheDocument();
-      // Profils affichés avec leur libellé de rôle (référentiel)
+      // Profils affichés avec leur libellé de rôle (référentiel) et leur usage
       expect(screen.getByText('Direction Générale')).toBeInTheDocument();
       expect(screen.getByText('Responsable de service · Contrôle médical')).toBeInTheDocument();
+      expect(screen.getByText(/Import, transmission/)).toBeInTheDocument();
       // Les mots de passe de démonstration sont visibles (env de démo)
       expect(screen.getByText('SuiviSante@2026')).toBeInTheDocument();
       expect(screen.getByText('Contact@2026')).toBeInTheDocument();
+      // Les comptes complémentaires (rotation KPI) sont repliés par défaut
+      expect(screen.getByRole('button', { name: /Voir les 9 comptes complémentaires/ })).toBeInTheDocument();
+    });
+
+    it('révèle les comptes complémentaires (rotation KPI) via l’expander', async () => {
+      const user = userEvent.setup();
+      render(<LoginPage />);
+      const expander = screen.getByRole('button', { name: /comptes complémentaires/ });
+      expect(expander).toHaveAttribute('aria-expanded', 'false');
+      await user.click(expander);
+      expect(expander).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByText('technique5@suivisante.mg')).toBeInTheDocument();
+      expect(screen.getByText('finance1@suivisante.mg')).toBeInTheDocument();
+      expect(screen.getByText(/Masquer les 9 comptes complémentaires/)).toBeInTheDocument();
+      await user.click(expander);
+      expect(expander).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('filtre les comptes (accents et casse ignorés) y compris dans les complémentaires', async () => {
+      const user = userEvent.setup();
+      render(<LoginPage />);
+      const filtre = screen.getByLabelText('Filtrer les comptes de démonstration');
+      await user.type(filtre, 'comptabilite');
+      // Seuls les comptes de comptabilité / finance restent (principaux + complémentaires)
+      expect(screen.queryByText('admin@suivisante.mg')).not.toBeInTheDocument();
+      expect(screen.getByText('compta@suivisante.mg')).toBeInTheDocument();
+      expect(screen.getByText('compta2@suivisante.mg')).toBeInTheDocument();
+      expect(screen.getByText('rs-comptabilite@suivisante.mg')).toBeInTheDocument();
+      // Aucun résultat : message d'état vide
+      await user.clear(filtre);
+      await user.type(filtre, 'inexistant-xyz');
+      expect(screen.getByText(/Aucun compte ne correspond à « inexistant-xyz »/)).toBeInTheDocument();
+      // Filtre vidé : retour à la vue condensée (complémentaires repliés)
+      await user.clear(filtre);
+      expect(screen.getByText('admin@suivisante.mg')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Voir les 9 comptes complémentaires/ })).toBeInTheDocument();
+    });
+
+    it('confirme le pré-remplissage (role=status) et ramène le focus sur le champ e-mail', async () => {
+      const user = userEvent.setup();
+      render(<LoginPage />);
+      await user.click(screen.getByText('admin@suivisante.mg'));
+      expect(screen.getByLabelText('Adresse e-mail')).toHaveValue('admin@suivisante.mg');
+      const statut = screen.getByRole('status');
+      expect(statut).toHaveTextContent(/Formulaire pré-rempli avec admin@suivisante\.mg/);
+      expect(screen.getByLabelText('Adresse e-mail')).toHaveFocus();
     });
 
     it('pré-remplit le formulaire au clic sur un compte de démonstration', async () => {

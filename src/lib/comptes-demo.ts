@@ -22,7 +22,7 @@
  *   - Aucune dépendance Node ni Prisma : module réutilisable partout.
  */
 
-import { ROLES } from './referentiels';
+import { ROLES, ROLE_LABELS } from './referentiels';
 
 /** Rôles internes habilités aux vues d'entreprise (miroir de auth-context). */
 export type RoleDemo =
@@ -415,4 +415,82 @@ export function emailsDemoParService(service: ServiceDemo): string[] {
   return COMPTES_DEMO
     .filter((c) => c.role === role)
     .map((c) => c.email);
+}
+
+// ─── Aides d'affichage (page de connexion) — module pur, testé ───────────────
+
+/** Précision de service pour les libellés des responsables de service. */
+const LIBELLES_SERVICE_RS: Record<ServiceDemo, string> = {
+  ACCUEIL: 'Accueil',
+  TECHNIQUE: 'Technique',
+  COMPTABILITE: 'Comptabilité',
+  CONTROLE_MEDICAL: 'Contrôle médical',
+};
+
+/** Libellé d'affichage du rôle (précisé du service pour un RESPONSABLE_SERVICE). */
+export function libelleRoleDemo(compte: CompteDemo): string {
+  const base = ROLE_LABELS[compte.role] ?? compte.role;
+  if (compte.role === 'RESPONSABLE_SERVICE' && compte.serviceResponsable) {
+    return `${base} · ${LIBELLES_SERVICE_RS[compte.serviceResponsable] ?? compte.serviceResponsable}`;
+  }
+  return base;
+}
+
+/** Clé de « principal » : un compte interne par (rôle, service responsable). */
+function clePrincipal(compte: CompteDemo): string {
+  // Les comptes externes sont TOUS principaux : un par société cliente,
+  // assuré ou prestataire — chacun démontre une isolation différente. Seuls
+  // les comptes internes de rotation (technique2-5, finance2, …) se
+  // condensent derrière l'expander « comptes complémentaires ».
+  if (compte.categorie === 'EXTERNE') return `EXTERNE::${compte.email}`;
+  return `${compte.role}::${compte.serviceResponsable ?? ''}`;
+}
+
+/**
+ * Comptes « principaux » : pour les internes, le premier compte de chaque
+ * (rôle, service responsable) dans l'ordre du catalogue ; pour les externes,
+ * tous (un par société / assuré / prestataire). Sert à la vue condensée de la
+ * page de connexion — les autres comptes (rotation KPI, tests
+ * multi-collaborateurs) restent accessibles via l'expander « comptes
+ * complémentaires ».
+ */
+export function comptesPrincipauxDemo(comptes: CompteDemo[] = COMPTES_DEMO): CompteDemo[] {
+  const vus = new Set<string>();
+  const principaux: CompteDemo[] = [];
+  for (const compte of comptes) {
+    const cle = clePrincipal(compte);
+    if (!vus.has(cle)) {
+      vus.add(cle);
+      principaux.push(compte);
+    }
+  }
+  return principaux;
+}
+
+/** Complémentaires = catalogue − principaux (même ordre que le catalogue). */
+export function comptesComplementairesDemo(comptes: CompteDemo[] = COMPTES_DEMO): CompteDemo[] {
+  const principaux = new Set(comptesPrincipauxDemo(comptes));
+  return comptes.filter((compte) => !principaux.has(compte));
+}
+
+/** Normalisation de recherche : casse et accents ignorés. */
+function sansAccentsMinuscules(texte: string): string {
+  return texte
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+/**
+ * Filtre les comptes sur e-mail, nom, libellé de rôle, service et usage
+ * (insensible à la casse et aux accents). Requête vide : renvoie tout.
+ */
+export function filtrerComptesDemo(comptes: CompteDemo[], requete: string): CompteDemo[] {
+  const q = sansAccentsMinuscules(requete.trim());
+  if (!q) return comptes;
+  return comptes.filter((compte) =>
+    sansAccentsMinuscules(
+      [compte.email, compte.nom, libelleRoleDemo(compte), compte.service, compte.usage].join(' '),
+    ).includes(q),
+  );
 }

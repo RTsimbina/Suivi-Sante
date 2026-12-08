@@ -16,7 +16,11 @@ import {
   COMPTES_EXTERNES_DEMO,
   COMPTES_INTERNES_DEMO,
   SERVICES_DEMO,
+  comptesComplementairesDemo,
+  comptesPrincipauxDemo,
   emailsDemoParService,
+  filtrerComptesDemo,
+  libelleRoleDemo,
   validerCatalogueDemo,
 } from './comptes-demo';
 import { matchPermission } from './api-permissions';
@@ -74,6 +78,58 @@ describe('Catalogue des comptes de démonstration', () => {
   it('ne réinitialise jamais le mot de passe du compte administrateur de référence', () => {
     const admin = COMPTES_DEMO.find((c) => c.email === 'admin@suivisante.mg');
     expect(admin?.motDePasseVerrouille).toBe(true);
+  });
+});
+
+// ─── 1 bis. Aides d'affichage de la page de connexion (module pur) ────────────
+
+describe('Aides d’affichage des comptes de démonstration', () => {
+  it('libelleRoleDemo : libellé du référentiel, précisé du service pour un responsable', () => {
+    const rs = COMPTES_INTERNES_DEMO.find((c) => c.email === 'rs-accueil@suivisante.mg');
+    expect(libelleRoleDemo(rs!)).toBe('Responsable de service · Accueil');
+    const accueil = COMPTES_INTERNES_DEMO.find((c) => c.email === 'accueil@suivisante.mg');
+    expect(libelleRoleDemo(accueil!)).toBe('Accueil');
+  });
+
+  it('comptesPrincipauxDemo : un interne par (rôle, service), tous les externes, ordre du catalogue', () => {
+    const principaux = comptesPrincipauxDemo();
+    // 10 internes (7 rôles + 4 responsables de service − 1 doublon de rôle) + 12 externes
+    expect(principaux.filter((c) => c.categorie === 'INTERNE')).toHaveLength(10);
+    expect(principaux.filter((c) => c.categorie === 'EXTERNE')).toHaveLength(COMPTES_EXTERNES_DEMO.length);
+    // Aucun couple (rôle, service) en doublon parmi les internes
+    const cles = principaux.filter((c) => c.categorie === 'INTERNE').map((c) => `${c.role}::${c.serviceResponsable ?? ''}`);
+    expect(new Set(cles).size).toBe(cles.length);
+    // Premier du catalogue d'abord (admin), ordre global préservé
+    expect(principaux[0].email).toBe('admin@suivisante.mg');
+  });
+
+  it('comptesPrincipauxDemo + comptesComplementairesDemo = catalogue, sans chevauchement', () => {
+    const principaux = comptesPrincipauxDemo();
+    const complementaires = comptesComplementairesDemo();
+    expect(principaux.length + complementaires.length).toBe(COMPTES_DEMO.length);
+    const emails = new Set([...principaux, ...complementaires].map((c) => c.email));
+    expect(emails.size).toBe(COMPTES_DEMO.length);
+    // Les complémentaires sont les internes de rotation — jamais l'admin
+    expect(complementaires.some((c) => c.email === 'technique5@suivisante.mg')).toBe(true);
+    expect(complementaires.some((c) => c.email === 'finance2@suivisante.mg')).toBe(true);
+    expect(complementaires.some((c) => c.email === 'admin@suivisante.mg')).toBe(false);
+  });
+
+  it('filtrerComptesDemo : casse et accents ignorés, e-mail / nom / rôle / service couverts', () => {
+    expect(filtrerComptesDemo(COMPTES_DEMO, '')).toHaveLength(COMPTES_DEMO.length);
+    // Accent et casse ignorés : « CONTROLE MEDICAL » retrouve le contrôle médical
+    const controle = filtrerComptesDemo(COMPTES_DEMO, 'CONTROLE MEDICAL');
+    expect(controle.some((c) => c.email === 'sante@suivisante.mg')).toBe(true);
+    expect(controle.every((c) => c.role === 'SANTE' || c.role === 'RESPONSABLE_SERVICE')).toBe(true);
+    // Par e-mail puis par nom
+    expect(filtrerComptesDemo(COMPTES_DEMO, 'portail.bni').map((c) => c.email)).toEqual([
+      'portail.bni@suivisante.mg',
+    ]);
+    expect(filtrerComptesDemo(COMPTES_DEMO, 'Ravao Andrianjaka').map((c) => c.email)).toEqual([
+      'accueil@suivisante.mg',
+    ]);
+    // Aucun résultat
+    expect(filtrerComptesDemo(COMPTES_DEMO, 'inexistant-xyz')).toEqual([]);
   });
 });
 

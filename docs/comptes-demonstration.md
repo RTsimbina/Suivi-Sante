@@ -159,12 +159,35 @@ cohérence : `npx tsx scripts/verifier-sync-comptes-demo.ts`).
   de copie) ne s'affiche QUE si `NEXT_PUBLIC_ENV_DEMO=OUI` (variable de build,
   `.env.example`). Sur tout autre environnement — production comprise — le
   bloc ne rend rien : aucun identifiant ni mot de passe affiché.
+- **Vue condensée** : par défaut, un compte « principal » par rôle (et par
+  service pour les responsables) + tous les comptes externes (un par société /
+  assuré / prestataire) ; les comptes de rotation (technique2-5, compta2,
+  finance1/2, sante2, compte historique) restent accessibles via l'expander
+  « Voir les N comptes complémentaires » (`comptesPrincipauxDemo` /
+  `comptesComplementairesDemo` — dérivation testée, aucune liste en dur).
+- **Filtre instantané** : un champ de recherche filtre par rôle, nom, e-mail,
+  service ou usage (insensible à la casse et aux accents) ; la recherche
+  traverse aussi les comptes complémentaires. Aucun résultat : message d'état
+  vide avec rappel du total (`filtrerComptesDemo`).
+- **Lisibilité des cartes** : le libellé de rôle est mis en avant (pastille
+  colorée) devant l'e-mail ; l'usage du compte est affiché sous l'e-mail
+  (ligne tronquée, infobulle complète au survol) au lieu d'être réservé à
+  l'infobulle ; l'en-tête de chaque groupe rappelle le nombre de comptes
+  affichés et le mot de passe du groupe (copie en un clic).
 - **Boutons de copie** : chaque carte propose la copie de l'identifiant et du
   mot de passe (Clipboard API avec repli `execCommand`), plus un bouton de
   copie du mot de passe par groupe ; le clic sur la carte pré-remplit le
   formulaire comme auparavant.
-- **Tests** : `src/app/login/page.test.tsx` vérifie le masquage hors démo,
-  l'affichage synchronisé (31 comptes), le pré-remplissage et les copies.
+- **Retour de pré-remplissage** : après le clic, un message `role="status"`
+  confirme « Formulaire pré-rempli avec … » (annoncé aux lecteurs d'écran) et
+  le focus est ramené sur le champ e-mail — utile sur mobile où le bloc se
+  trouve sous le formulaire.
+- **Tests** : `src/app/login/page.test.tsx` vérifie le masquage hors démo, la
+  vue condensée synchronisée (31 comptes, principaux par défaut), l'expander
+  des complémentaires, le filtre (accents/casse, état vide), le retour de
+  pré-remplissage et les copies ; `src/lib/comptes-demo.test.ts` couvre les
+  aides d'affichage (`libelleRoleDemo`, `comptesPrincipauxDemo`,
+  `comptesComplementairesDemo`, `filtrerComptesDemo`).
 
 ## 7. Points d'attention
 
