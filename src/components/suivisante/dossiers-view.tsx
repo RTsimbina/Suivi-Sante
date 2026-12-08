@@ -10,6 +10,7 @@ import { RefreshCw, Search, AlertTriangle, X } from 'lucide-react';
 import { DOSSIER_STATUT_VALEURS } from '@/lib/statuts';
 import { formatDate, formatMontant, statutLabel, statutColor, typeDossierLabel } from './format';
 import { SharedPagination, PAGE_SIZE, type PaginationState } from '@/components/ui/shared-pagination';
+import ViewHeader from './view-header';
 import DossierDetail from './dossier-detail';
 import { usePeriode } from '@/lib/periode-context';
 
@@ -125,6 +126,10 @@ export default function DossiersView() {
 
   return (
     <div className="space-y-4">
+      <ViewHeader
+        titre="Table des Dossiers"
+        description="Tous les dossiers du circuit (réception → analyse technique → comptabilité → paiement). Cliquez sur une ligne — ou ouvrez-la au clavier avec Entrée — pour consulter et faire avancer un dossier."
+      />
       <Card>
         <CardHeader className="pb-3">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">

@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/dialog';
 
 import { usePrestatairesData } from './prestataires/use-prestataires-data';
+import ViewHeader from './view-header';
 import StatsCards from './prestataires/stats-cards';
 import { FetchErrorBanner, SyncNeededBanner, InfoBanner } from './prestataires/banners';
 import SocieteList from './prestataires/societe-list';
@@ -70,9 +71,12 @@ export default function PrestatairesView({ userRole }: { userRole: string }) {
   // ─── Rendu ──────────────────────────────────────────────────────────────
   return (
     <div className="space-y-4">
-      {/* ─── Barre d'actions globale ─── */}
-      <div className="flex items-center justify-between">
-        <div />
+      {/* ─── En-tête + barre d'actions globale ─── */}
+      <div className="flex items-center justify-between gap-3">
+        <ViewHeader
+          titre="Prestataires"
+          description="Annuaire des prestataires de santé et leurs conventions avec les sociétés clientes : liens actifs ou suspendus, groupes, fiche détaillée et modification traçable."
+        />
         {canEdit && (
           <div className="flex gap-2">
             <Button
@@ -177,6 +181,18 @@ export default function PrestatairesView({ userRole }: { userRole: string }) {
         {/* ─── Onglet : Tous les prestataires (liste centralisée) ─── */}
         <TabsContent value="annuaire" className="mt-4">
           {d.fetchError && <FetchErrorBanner message={d.fetchError} />}
+          {/* Garde anti-troncature : l'annuaire charge au plus 500 prestataires
+              (limit=500) — prévenir l'utilisateur quand le référentiel est plus
+              grand, au lieu d'une sous-liste silencieuse. */}
+          {!d.loading && d.totalPrestatairesServeur > d.allPrestatairesList.length && (
+            <div
+              className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm text-amber-800 dark:text-amber-300"
+              role="status"
+            >
+              Liste tronquée : {d.allPrestatairesList.length} prestataires affichés sur {d.totalPrestatairesServeur} enregistrés.
+              Un prestataire non affiché reste accessible depuis son dossier (Table des Dossiers).
+            </div>
+          )}
           {d.loading ? (
             <div className="flex items-center justify-center py-16">
               <Loader2 className="h-6 w-6 animate-spin text-brand-600" />

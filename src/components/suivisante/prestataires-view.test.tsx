@@ -8,7 +8,7 @@
  */
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within, fireEvent, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import PrestatairesView from './prestataires-view';
 
@@ -156,7 +156,10 @@ describe('PrestatairesView — caractérisation', () => {
     render(<PrestatairesView userRole="ADMINISTRATEUR" />);
 
     expect(await screen.findByText('Sociétés liées')).toBeInTheDocument();
-    expect(screen.getByText('Prestataires')).toBeInTheDocument();
+    // Le libellé « Prestataires » est scopé à la grille de stats : l'en-tête
+    // de vue (ViewHeader) porte désormais aussi ce mot (prise en main).
+    const grilleStats = screen.getByText('Sociétés liées').closest('div.grid') as HTMLElement;
+    expect(within(grilleStats).getByText('Prestataires')).toBeInTheDocument();
     expect(screen.getByText('Total liens')).toBeInTheDocument();
     expect(screen.getByText('Actifs')).toBeInTheDocument();
     expect(screen.getByText('Inactifs / société')).toBeInTheDocument();
@@ -164,7 +167,7 @@ describe('PrestatairesView — caractérisation', () => {
     // Totaux attendus : 2 sociétés liées, 3 prestataires, 3 liens,
     // 2 actifs, 1 inactif (valeurs à lever via le parent des cartes).
     expect(within(screen.getByText('Sociétés liées').parentElement!).getByText('2')).toBeInTheDocument();
-    expect(within(screen.getByText('Prestataires').parentElement!).getByText('3')).toBeInTheDocument();
+    expect(within(within(grilleStats).getByText('Prestataires').parentElement!).getByText('3')).toBeInTheDocument();
     expect(within(screen.getByText('Total liens').parentElement!).getByText('3')).toBeInTheDocument();
     expect(within(screen.getByText('Actifs').parentElement!).getByText('2')).toBeInTheDocument();
     expect(within(screen.getByText('Inactifs / société').parentElement!).getByText('1')).toBeInTheDocument();
@@ -493,6 +496,65 @@ describe('PrestatairesView — annuaire, fiche détaillée et modification', () 
     expect(within(dialog).getByText(/Convention active/)).toBeInTheDocument();
     // Accès à la modification depuis la fiche (ADMINISTRATEUR)
     expect(within(dialog).getByRole('button', { name: /Modifier le prestataire/ })).toBeInTheDocument();
+  });
+
+  it('ouvre la fiche détaillée au clavier (Entrée) — ligne d\u2019annuaire focusable et nommée', async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubFetchAvecFiche();
+    render(<PrestatairesView userRole="ADMINISTRATEUR" />);
+
+    await allerSurAnnuaire(user);
+    const row = rowOf('Clinique A');
+    expect(row).toHaveAttribute('tabindex', '0');
+    expect(row).toHaveAttribute('aria-label', 'Ouvrir la fiche de Clinique A');
+
+    // Entrée sur la ligne focus → la fiche est chargée (GET /api/prestataires/p1)
+    fireEvent.keyDown(row, { key: 'Enter' });
+    expect(
+      fetchMock.mock.calls.some(([url]) => String(url) === '/api/prestataires/p1')
+    ).toBe(true);
+    await screen.findByRole('dialog');
+  });
+
+  it('avertit quand l\u2019annuaire est tronqué par la limite de chargement (500)', async () => {
+    const user = userEvent.setup();
+    // Référentiel plus grand que la page chargée : 3 lignes renvoyées,
+    // 503 prestataires au total côté serveur.
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith('/api/prestataires/societes/sync')) {
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ created: 2 }) });
+      }
+      if (url.startsWith('/api/prestataires/societes')) {
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ liens }) });
+      }
+      if (url.startsWith('/api/prestataires?limit=500')) {
+        return Promise.resolve({
+          ok: true, status: 200,
+          json: () => Promise.resolve({ prestataires, pagination: { page: 1, limit: 500, total: 503, totalPages: 2 } }),
+        });
+      }
+      if (url.startsWith('/api/technique/societes')) {
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(societes) });
+      }
+      return Promise.reject(new Error('fetch non mocké : ' + url));
+    }));
+    render(<PrestatairesView userRole="ADMINISTRATEUR" />);
+
+    await allerSurAnnuaire(user);
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Liste tronquée : 3 prestataires affichés sur 503 enregistrés'
+    );
+
+    // Sans troncature (total = lignes renvoyées), pas de bandeau
+    // (dé montage de la première instance : un seul jeu d'onglets en DOM)
+    cleanup();
+    vi.unstubAllGlobals();
+    stubFetch();
+    render(<PrestatairesView userRole="ADMINISTRATEUR" />);
+    await allerSurAnnuaire(user);
+    await screen.findByText('Optique C');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('ouvre le formulaire « Modifier le prestataire » depuis la fiche et enregistre (PUT)', async () => {

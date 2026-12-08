@@ -25,6 +25,10 @@ export function usePrestatairesData() {
   const [societes, setSocietes] = useState<SocieteItem[]>([]);
   const [liens, setLiens] = useState<LienPS[]>([]);
   const [allPrestatairesList, setAllPrestatairesList] = useState<PrestataireItem[]>([]);
+  // Garde anti-troncature : l'annuaire charge au plus 500 prestataires en une
+  // requête (limit=500). Le total côté serveur permet d'avertir l'utilisateur
+  // quand la liste affichée est une sous-partie du référentiel réel.
+  const [totalPrestatairesServeur, setTotalPrestatairesServeur] = useState(0);
   const [loading, setLoading] = useState(true);
   const [searchSociete, setSearchSociete] = useState('');
   const [searchPrestataire, setSearchPrestataire] = useState('');
@@ -157,6 +161,9 @@ export function usePrestatairesData() {
       if (res.status === 401 || res.status === 403) return;
       if (res.ok) {
         const data = await res.json();
+        // Total réel du référentiel (pagination de l'API) — peut dépasser la
+        // page chargée (limit=500) : voir le bandeau d'annuaire tronqué.
+        setTotalPrestatairesServeur(data.pagination?.total ?? (data.prestataires || []).length);
         setAllPrestatairesList(
           (data.prestataires || []).map((p: Record<string, unknown> & { id: string; nom: string; type: string }) => ({
             id: p.id,
@@ -650,6 +657,7 @@ export function usePrestatairesData() {
     societes,
     liens,
     allPrestatairesList,
+    totalPrestatairesServeur,
     loading,
     fetchError,
     // Rattachements par prestataire (liste centralisée + fiche)

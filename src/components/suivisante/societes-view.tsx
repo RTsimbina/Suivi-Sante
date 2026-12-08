@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dialog';
 
 import { useSocietesList } from './societes/use-societes-list';
+import ViewHeader from './view-header';
 import { useContacts } from './societes/use-contacts';
 import SocietesList from './societes/societes-list';
 import SocieteDetail from './societes/societe-detail';
@@ -98,6 +99,10 @@ export default function SocietesView({ userRole }: Props) {
 
   return (
     <div className="space-y-4">
+      <ViewHeader
+        titre="Sociétés Client"
+        description="Référentiel des entreprises clientes : contrats et barèmes, contacts principaux et divers, prestataires conventionnés. Sélectionnez une société pour consulter ou faire évoluer son dossier."
+      />
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         <Card>

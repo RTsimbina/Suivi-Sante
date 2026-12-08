@@ -18,6 +18,7 @@ import StatsCards from './assures/stats-cards';
 import Toolbar from './assures/toolbar';
 import FamillesTable from './assures/familles-table';
 import AssureFormDialog from './assures/assure-form-dialog';
+import ViewHeader from './view-header';
 
 export default function AssuresView({ userRole }: { userRole: string }) {
   const canEdit = userRole === 'ADMINISTRATEUR' || userRole === 'TECHNIQUE';
@@ -25,6 +26,10 @@ export default function AssuresView({ userRole }: { userRole: string }) {
 
   return (
     <div className="space-y-6">
+      <ViewHeader
+        titre="Assurés"
+        description="Registre des bénéficiaires : assuré principal et ayants droit (conjoints, enfants) rattachés aux sociétés clientes. Dépliez une famille pour voir ses ayants droit, ajoutez ou modifiez un bénéficiaire."
+      />
       {/* ─── Stats ─── */}
       <StatsCards
         nbPrincipaux={d.nbPrincipaux}

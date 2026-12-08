@@ -188,8 +188,19 @@ export default function AnnuairePrestataires({
                   return (
                     <tr
                       key={p.id}
-                      className="hover:bg-muted/40 cursor-pointer transition-colors"
+                      className="hover:bg-muted/40 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-suivi-brand"
                       onClick={() => onOuvrirFiche(p.id)}
+                      // Fiche ouvrable au clavier (Entrée / Espace) — l'ouverture
+                      // était réservée au clic souris (cohérence avec la table
+                      // des dossiers).
+                      tabIndex={0}
+                      aria-label={`Ouvrir la fiche de ${p.nom}`}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onOuvrirFiche(p.id);
+                        }
+                      }}
                       title={`Ouvrir la fiche de ${p.nom}`}
                     >
                       <td className="py-2.5 px-3">

@@ -335,10 +335,17 @@ function ContenuSante() {
             </h2>
           </div>
           <div className="ml-auto flex items-center gap-2">
-            <Badge variant="outline" className="text-[10px] border-brand-300 dark:border-brand-800 text-brand-600 dark:text-brand-400">
-              <span className="mr-1 h-1.5 w-1.5 rounded-full bg-brand-500 inline-block" />
-              En ligne
-            </Badge>
+            {/* Badge d'environnement véridique : l'ancien « En ligne » fixe ne
+                mesurait aucun état réseau et induisait en erreur. En
+                démonstration (NEXT_PUBLIC_ENV_DEMO=OUI — même variable que le
+                bloc des comptes de démonstration de la connexion), on annonce
+                l'environnement clairement ; ailleurs rien n'est affiché. */}
+            {process.env.NEXT_PUBLIC_ENV_DEMO === 'OUI' && (
+              <Badge variant="outline" className="text-[10px] border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40">
+                <span className="mr-1 h-1.5 w-1.5 rounded-full bg-amber-500 inline-block" />
+                Environnement de démonstration
+              </Badge>
+            )}
             <ThemeToggle />
             <UserMenu onProfilClick={() => router.push(`/?vue=profil`)} />
           </div>
