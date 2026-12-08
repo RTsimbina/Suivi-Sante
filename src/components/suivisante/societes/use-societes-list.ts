@@ -110,6 +110,21 @@ export function useSocietesList() {
     }
   }, [detailsMap]);
 
+  // Recharge FORCÉ des détails — après création/rectification d'un barème
+  // (fetchDetails est mémoïsé par le cache detailsMap, ici on ignore le cache).
+  const rechargerDetails = useCallback(async (societeId: string) => {
+    setDetailsLoading((prev) => ({ ...prev, [societeId]: true }));
+    try {
+      const res = await fetch(`/api/technique/societes/${societeId}/details`);
+      if (res.ok) {
+        const data = await res.json();
+        setDetailsMap((prev) => ({ ...prev, [societeId]: data }));
+      }
+    } catch { /* silent */ } finally {
+      setDetailsLoading((prev) => ({ ...prev, [societeId]: false }));
+    }
+  }, []);
+
   // Auto-sélectionner la première société au chargement
   useEffect(() => {
     if (societes.length > 0 && !selectedId) {
@@ -317,6 +332,8 @@ export function useSocietesList() {
     activeTab,
     setActiveTab,
     selectedSociete,
+    // Détail société (rechargement forcé après création/rectification barème)
+    rechargerDetails,
     // CRUD
     formOpen,
     setFormOpen,

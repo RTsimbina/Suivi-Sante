@@ -41,6 +41,7 @@ import { loginEmailKey } from '../src/lib/login-policy';
 import { resoudreLiaisonContactEntreprise } from '../src/lib/liaison-externe';
 import { resoudreLiaisonPrestataireAvecControle } from '../src/lib/liaison-prestataire';
 import { verifierCibleNonProduction } from '../scripts/garde-base.mjs';
+import { semerEtapesKpi, type Rotation } from './lib-seed-demo';
 
 const db = new PrismaClient();
 
@@ -50,25 +51,6 @@ const MAX_DOSSIERS = Number(process.env.SEED_DEMO_MAX_DOSSIERS ?? 400);
 
 // ─── Utilitaires ──────────────────────────────────────────────────────────────
 
-/** RNG déterministe (mulberry32) — exécutions reproductibles. */
-function rng(seedStr: string): () => number {
-  let h = 1779033703 ^ seedStr.length;
-  for (let i = 0; i < seedStr.length; i++) {
-    h = Math.imul(h ^ seedStr.charCodeAt(i), 3432918353);
-    h = (h << 13) | (h >>> 19);
-  }
-  let a = h >>> 0;
-  return () => {
-    a |= 0; a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = Math.imul(t ^ (t >>> 7), 61 | t) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const entre = (min: number, max: number) => min + Math.floor(Math.random() * (max - min + 1));
-const min = (m: number) => m * 60_000;
-const plus = (d: Date, ms: number) => new Date(d.getTime() + ms);
 
 /** Normalisation identique à src/lib/prestataire-doublons.ts (nomNormalise). */
 function normaliserNom(nom: string): string {
@@ -332,206 +314,12 @@ async function assurerFichePrestataire(
 
 // ─── 5. Étapes de traitement KPI (données réelles par collaborateur) ─────────
 
-interface DossierKpi {
-  id: string;
-  numeroDossier: string;
-  statut: string;
-  dateReception: Date;
-  dateTraitementTechnique: Date | null;
-  dateReceptionDecompte: Date | null;
-  gestionnaireAccueilId: string | null;
-  gestionnaireTechniqueId: string | null;
-  gestionnaireComptaId: string | null;
-  gestionnaireControleMedicalId: string | null;
-  categorieDossier: string | null;
-  typeDossier: string;
-}
-
-const MOTIFS_RETOUR = [
-  'Pièce justificative illisible — retour à l\u2019accueil',
-  'Décompte incohérent avec le barème appliqué',
-  'Montant réclamé non conforme à la facture',
-];
-const MOTIF_SUSPENSION = 'Attente de pièce justificative du prestataire';
-
-type Rotation = Record<ServiceDemo, string[]>;
-
-async function semerEtapesKpi(
-  rotation: Rotation,
-  gestionnaires: Record<ServiceDemo, { id: string; nom: string }>,
-): Promise<{ creees: number; parUser: Map<string, number> }> {
-  // Uniquement des dossiers SANS étape (idempotence) — jamais les dossiers
-  // déjà tracés par le circuit applicatif ou un backfill antérieur.
-  const dossiers = await db.dossier.findMany({
-    where: { etapesKpi: { none: {} } },
-    orderBy: { createdAt: 'desc' },
-    take: MAX_DOSSIERS,
-    select: {
-      id: true, numeroDossier: true, statut: true, dateReception: true,
-      dateTraitementTechnique: true, dateReceptionDecompte: true,
-      gestionnaireAccueilId: true, gestionnaireTechniqueId: true, gestionnaireComptaId: true,
-      gestionnaireControleMedicalId: true, categorieDossier: true, typeDossier: true,
-    },
-  });
-
-  const parUser = new Map<string, number>();
-  const compter = (userId: string | null) => {
-    if (!userId) return;
-    parUser.set(userId, (parUser.get(userId) ?? 0) + 1);
-  };
-  const choisir = (liste: string[], graine: string) =>
-    liste.length > 0 ? liste[(hashGraine(graine) >>> 0) % liste.length] : null;
-
-  let creees = 0;
-  for (const d of dossiers) {
-    const r = rng(d.numeroDossier);
-    const statut = d.statut;
-    const terminal = statut === 'PAYE' || statut === 'REJETE';
-
-    // ── ACCUEIL ────────────────────────────────────────────────────────────
-    const userAcc = choisir(rotation.ACCUEIL, d.numeroDossier + '-acc');
-    const gestAcc = d.gestionnaireAccueilId ?? gestionnaires.ACCUEIL.id;
-    if (statut === 'RECU') {
-      await db.etapeTraitement.create({
-        data: {
-          dossierId: d.id, service: 'ACCUEIL', userId: userAcc, gestionnaireId: gestAcc,
-          type: 'TRAVAIL', source: 'MIGRATION', statutAvant: 'RECU',
-          dateAffectation: d.dateReception, dateDebut: plus(d.dateReception, min(entre(3, 10))),
-        },
-      });
-    } else {
-      const finAcc = plus(d.dateReception, min(entre(8, 26)));
-      await db.etapeTraitement.create({
-        data: {
-          dossierId: d.id, service: 'ACCUEIL', userId: userAcc, gestionnaireId: gestAcc,
-          type: 'TRAVAIL', source: 'MIGRATION', statutAvant: 'RECU', statutApres: 'EN_ANALYSE',
-          dateAffectation: d.dateReception, dateDebut: plus(d.dateReception, min(2)), dateFin: finAcc,
-        },
-      });
-    }
-    compter(userAcc);
-    creees++;
-
-    // ── TECHNIQUE (dès que le dossier a quitté RECU) ───────────────────────
-    if (statut !== 'RECU') {
-      const ancreTec = d.dateTraitementTechnique ?? plus(d.dateReception, min(45));
-      const userTec = choisir(rotation.TECHNIQUE, d.numeroDossier + '-tec');
-      const gestTec = d.gestionnaireTechniqueId ?? gestionnaires.TECHNIQUE.id;
-      const ouvertTec = statut === 'EN_ANALYSE' || statut === 'VALIDE';
-      const dureeTec = r() < 0.7 ? entre(60, 200) : entre(270, 420); // vs objectif 240
-      const dataTec: Prisma.EtapeTraitementUncheckedCreateInput = {
-        dossierId: d.id, service: 'TECHNIQUE', userId: userTec, gestionnaireId: gestTec,
-        type: 'TRAVAIL', source: 'MIGRATION', statutAvant: 'EN_ANALYSE',
-        dateAffectation: ancreTec, dateDebut: plus(ancreTec, min(entre(5, 25))),
-      };
-      if (!ouvertTec) {
-        dataTec.dateFin = plus(ancreTec, min(dureeTec));
-        dataTec.statutApres = statut === 'REJETE' ? 'REJETE' : 'EN_COMPTABILITE';
-      }
-      const etapeTec = await db.etapeTraitement.create({ data: dataTec });
-      compter(userTec);
-      creees++;
-
-      // Retour pour correction (événement tracé, ~10 % des dossiers analysés)
-      if (r() < 0.1) {
-        const base = etapeTec.dateFin ?? plus(ancreTec, min(120));
-        await db.etapeTraitement.create({
-          data: {
-            dossierId: d.id, service: 'TECHNIQUE', userId: userTec, gestionnaireId: gestTec,
-            type: 'RETOUR_CORRECTION', source: 'MIGRATION',
-            statutAvant: 'EN_ANALYSE', statutApres: 'EN_ANALYSE',
-            dateAffectation: base, dateDebut: base, dateFin: plus(base, min(entre(15, 60))),
-            motifRetour: MOTIFS_RETOUR[entre(0, MOTIFS_RETOUR.length - 1)],
-          },
-        });
-        creees++;
-      }
-
-      // Suspension (~12 % des étapes fermées) — durée exclue du temps actif
-      if (!ouvertTec && r() < 0.12 && userTec) {
-        const etapeCreee = await db.etapeTraitement.findFirst({
-          where: { dossierId: d.id, service: 'TECHNIQUE', type: 'TRAVAIL' },
-          orderBy: { createdAt: 'desc' },
-        });
-        if (etapeCreee?.dateDebut && etapeCreee.dateFin) {
-          const suspenduA = plus(etapeCreee.dateDebut, min(entre(20, 60)));
-          if (suspenduA < etapeCreee.dateFin) {
-            await db.etapeSuspension.create({
-              data: {
-                etapeId: etapeCreee.id, motif: MOTIF_SUSPENSION,
-                suspenduA,
-                reprisA: plus(suspenduA, min(entre(60, 240))),
-                parId: userTec,
-              },
-            });
-          }
-        }
-      }
-
-      // ── COMPTABILITÉ (dossiers transmis au décompte) ─────────────────────
-      if (['EN_COMPTABILITE', 'EN_PAIEMENT', 'PAYE'].includes(statut)) {
-        const ancreCpt = d.dateReceptionDecompte ?? plus(ancreTec, min(dureeTec + 30));
-        const userCpt = choisir(rotation.COMPTABILITE, d.numeroDossier + '-cpt');
-        const gestCpt = d.gestionnaireComptaId ?? gestionnaires.COMPTABILITE.id;
-        const ouvertCpt = statut !== 'PAYE';
-        const dureeCpt = r() < 0.75 ? entre(35, 105) : entre(135, 210); // vs objectif 120
-        const dataCpt: Prisma.EtapeTraitementUncheckedCreateInput = {
-          dossierId: d.id, service: 'COMPTABILITE', userId: userCpt, gestionnaireId: gestCpt,
-          type: 'TRAVAIL', source: 'MIGRATION', statutAvant: 'EN_COMPTABILITE',
-          dateAffectation: ancreCpt, dateDebut: plus(ancreCpt, min(entre(4, 18))),
-        };
-        if (!ouvertCpt) {
-          dataCpt.dateFin = plus(ancreCpt, min(dureeCpt));
-          dataCpt.statutApres = 'PAYE';
-        }
-        await db.etapeTraitement.create({ data: dataCpt });
-        compter(userCpt);
-        creees++;
-      }
-
-      // ── CONTRÔLE MÉDICAL (hors circuit : phases explicites) ──────────────
-      const cibleControle =
-        d.categorieDossier === 'REGLEMENT_PRESTATAIRE' ||
-        d.typeDossier.startsWith('HOSPITALISATION') ||
-        d.typeDossier.startsWith('ACCOUCHEMENT') ||
-        r() < 0.22;
-      if (cibleControle) {
-        const gestCm = d.gestionnaireControleMedicalId ?? gestionnaires.CONTROLE_MEDICAL.id;
-        if (!d.gestionnaireControleMedicalId) {
-          await db.dossier.update({
-            where: { id: d.id },
-            data: { gestionnaireControleMedicalId: gestCm },
-          });
-        }
-        const userCm = choisir(rotation.CONTROLE_MEDICAL, d.numeroDossier + '-cm');
-        const ouvertCm = statut === 'EN_ANALYSE' || statut === 'VALIDE';
-        const ancreCm = plus(ancreTec, min(entre(30, 120)));
-        const dataCm: Prisma.EtapeTraitementUncheckedCreateInput = {
-          dossierId: d.id, service: 'CONTROLE_MEDICAL', userId: userCm, gestionnaireId: gestCm,
-          type: 'TRAVAIL', source: 'MIGRATION',
-          dateAffectation: ancreCm, dateDebut: plus(ancreCm, min(entre(5, 30))),
-        };
-        if (!ouvertCm) {
-          dataCm.dateFin = plus(ancreCm, min(entre(50, 300)));
-          dataCm.statutAvant = 'EN_ANALYSE';
-          dataCm.statutApres = statut === 'REJETE' ? 'REJETE' : null;
-        }
-        await db.etapeTraitement.create({ data: dataCm });
-        compter(userCm);
-        creees++;
-      }
-    }
-  }
-  return { creees, parUser };
-}
-
-function hashGraine(s: string): number {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0;
-  return h;
-}
-
-// ─── Programme principal ──────────────────────────────────────────────────────
+// ─── Étapes de traitement KPI — semoir partagé (cartographie circuit cible) ─
+// L'implémentation (semerEtapesKpi) vit dans prisma/lib-seed-demo.ts : la
+// cartographie EN_ANALYSE → CONTROLE_MEDICAL / VALIDE → TECHNIQUE y est
+// alignée sur SERVICE_PAR_STATUT (src/lib/kpi-etapes.ts). Ce module est
+// partagé avec prisma/seed-alignement.ts (purge + re-seed des étapes
+// MIGRATION) — source unique de vérité des données de démonstration.
 
 /** Endpoints Neon de PRODUCTION interdits au seed (SEED_DEMO_BLOCK_ENDPOINTS, séparés par des virgules ; vide par défaut — à renseigner si une vraie production existe). */
 /**
@@ -606,7 +394,7 @@ async function main(): Promise<void> {
     CONTROLE_MEDICAL: emailsDemoParService('CONTROLE_MEDICAL').map((e) => users.get(emailDemoNormalise(e))!.id),
   };
   console.log('\n⏱️  ÉTAPES DE TRAITEMENT (KPI collaborateurs)');
-  const { creees, parUser } = await semerEtapesKpi(rotation, gestionnaires);
+  const { creees, parUser } = await semerEtapesKpi(db, rotation, gestionnaires);
   console.log(`  ✅ ${creees} étapes créées (dossiers sans étape uniquement — limite ${MAX_DOSSIERS})`);
   const emailParId = new Map([...users.entries()].map(([email, v]) => [v.id, email]));
   for (const [userId, n] of [...parUser.entries()].sort((a, b) => b[1] - a[1])) {

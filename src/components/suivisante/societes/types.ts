@@ -30,6 +30,10 @@ export interface BaremeDetail {
   plafond: number;
   description?: string;
   active: boolean;
+  /** Version datée (P1 « validité datée ») — affichée et rectifiable. */
+  version?: number;
+  valideDu?: string | null;
+  valideAu?: string | null;
 }
 
 export interface AssureDetail {

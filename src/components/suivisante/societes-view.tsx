@@ -226,6 +226,7 @@ export default function SocietesView({ userRole }: Props) {
                 onTabChange={(t) => { list.setActiveTab(t); majUrlSociete(list.selectedId, t); }}
                 canManageContacts={canManageContacts}
                 canWrite={canWrite}
+                onBaremeEnregistre={() => { if (list.selectedSociete) list.rechargerDetails(list.selectedSociete.id); }}
                 basculerLoading={list.basculerLoadingId === list.selectedSociete.id}
                 onToggleActif={() => { if (list.selectedSociete) list.basculerActif(list.selectedSociete); }}
                 rapportLoading={list.rapportLoading}

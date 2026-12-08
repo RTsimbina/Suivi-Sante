@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PRESTATION_COLORS, getPrestationLabel } from '@/lib/prestations';
+import { formatDate } from '../format';
 
 import {
   BaremeDetail,
@@ -27,26 +28,42 @@ import {
 } from './types';
 
 // ─── Onglet Barèmes ──────────────────────────────────────────────────────────
+// Création et rectification habilitées au SERVICE TECHNIQUE et à l'ADMINI-
+// STRATEUR (peutGerer) : « Nouveau barème » ouvre un barème, « Rectifier »
+// passe par POST /api/baremes (versionnage daté — aucune écrasement).
 
-export function BaremesTab({ baremes, search, onSearchChange, totalCount }: {
+export function BaremesTab({ baremes, search, onSearchChange, totalCount, peutGerer, onNouveau, onRectifier }: {
   baremes: BaremeDetail[];
   search: string;
   onSearchChange: (v: string) => void;
   totalCount: number;
+  /** ADMINISTRATEUR + TECHNIQUE : actions de création / rectification. */
+  peutGerer: boolean;
+  onNouveau: () => void;
+  onRectifier: (b: BaremeDetail) => void;
 }) {
   return (
     <div>
-      {totalCount > 3 && (
-        <div className="relative w-56 mb-3">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            placeholder="Filtrer par prestation..."
-            value={search}
-            onChange={e => onSearchChange(e.target.value)}
-            className="pl-8 h-8 text-xs"
-          />
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <div className="relative w-56">
+          {totalCount > 3 && (
+            <>
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                placeholder="Filtrer par prestation..."
+                value={search}
+                onChange={e => onSearchChange(e.target.value)}
+                className="pl-8 h-8 text-xs"
+              />
+            </>
+          )}
         </div>
-      )}
+        {peutGerer && (
+          <Button onClick={onNouveau} size="sm" className="gap-1.5 shrink-0">
+            <Plus className="h-3.5 w-3.5" />Nouveau barème
+          </Button>
+        )}
+      </div>
       {baremes.length === 0 ? (
         <div className="text-center py-10 text-muted-foreground rounded-lg border border-dashed">
           <Percent className="h-8 w-8 mx-auto mb-2 opacity-20" />
@@ -60,7 +77,9 @@ export function BaremesTab({ baremes, search, onSearchChange, totalCount }: {
                 <th className="py-2.5 px-3 font-medium text-muted-foreground">Prestation</th>
                 <th className="py-2.5 px-3 font-medium text-muted-foreground text-center">Taux</th>
                 <th className="py-2.5 px-3 font-medium text-muted-foreground text-right">Plafond</th>
+                <th className="py-2.5 px-3 font-medium text-muted-foreground text-center">Version / Période</th>
                 <th className="py-2.5 px-3 font-medium text-muted-foreground text-center">Statut</th>
+                {peutGerer && <th className="py-2.5 px-3"><span className="sr-only">Actions</span></th>}
               </tr>
             </thead>
             <tbody>
@@ -73,6 +92,12 @@ export function BaremesTab({ baremes, search, onSearchChange, totalCount }: {
                   </td>
                   <td className="py-2.5 px-3 text-center font-mono font-semibold text-brand-600 dark:text-brand-400">{b.tauxCouverture}%</td>
                   <td className="py-2.5 px-3 text-right font-mono">{b.plafond.toLocaleString('fr-FR')} Ar</td>
+                  <td className="py-2.5 px-3 text-center text-xs text-muted-foreground">
+                    {b.version != null && <span className="font-mono font-medium text-foreground">v{b.version}</span>}
+                    {b.valideDu && (
+                      <span className="ml-1.5">{formatDate(b.valideDu)} → {b.valideAu ? formatDate(b.valideAu) : 'en cours'}</span>
+                    )}
+                  </td>
                   <td className="py-2.5 px-3 text-center">
                     {b.active ? (
                       <CheckCircle2 className="h-4 w-4 text-brand-500 mx-auto" />
@@ -80,6 +105,19 @@ export function BaremesTab({ baremes, search, onSearchChange, totalCount }: {
                       <X className="h-4 w-4 text-muted-foreground mx-auto" />
                     )}
                   </td>
+                  {peutGerer && (
+                    <td className="py-2.5 px-3 text-right">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => onRectifier(b)}
+                        title={`Rectifier ${b.prestation}${b.version ? ` (v${b.version})` : ''} — nouvelle version datée`}
+                        aria-label={`Rectifier le barème ${b.prestation}`}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

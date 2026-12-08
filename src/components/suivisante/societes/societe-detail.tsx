@@ -3,10 +3,12 @@
 /**
  * Colonne droite du layout maître-détail : panneau de détail d'une société
  * (en-tête, infos générales, contrats et soldes, onglets Barèmes / Assurés /
- * Prestataires / Contacts). Présentateur pur extrait de societes-view.tsx
- * (Vague 3) — JSX inchangé.
+ * Prestataires / Contacts). Présentateur extrait de societes-view.tsx
+ * (Vague 3) ; les barèmes sont créés/rectifiés via BaremeDialog (habilitation
+ * service technique / administrateur — prop canWrite).
  */
 
+import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -16,9 +18,10 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-import { Societe, SocieteDetails, DetailTab, ContratInfo, EntrepriseContact } from './types';
+import { Societe, SocieteDetails, DetailTab, ContratInfo, EntrepriseContact, BaremeDetail } from './types';
 import { CONTRAT_STATUTS, getStatutConfig } from '@/lib/statuts';
 import { BaremesTab, AssuresTab, PrestatairesTab, ContactsTab } from './detail-tabs';
+import BaremeDialog from './bareme-dialog';
 
 export default function SocieteDetail({
   societe,
@@ -29,6 +32,7 @@ export default function SocieteDetail({
   onTabChange,
   canManageContacts,
   canWrite,
+  onBaremeEnregistre,
   basculerLoading,
   onToggleActif,
   rapportLoading,
@@ -60,6 +64,8 @@ export default function SocieteDetail({
   canManageContacts: boolean;
   /** SPEC-5 : bascule actif / inactif (réservée aux rôles en écriture). */
   canWrite: boolean;
+  /** Rechargement du détail société après création/rectification d'un barème. */
+  onBaremeEnregistre: () => void;
   basculerLoading: boolean;
   onToggleActif: () => void;
   rapportLoading: boolean;
@@ -82,6 +88,9 @@ export default function SocieteDetail({
   onEditContact: (c: EntrepriseContact) => void;
   onDeleteContact: (id: string) => void;
 }) {
+  // Dialog des barèmes (création / rectification — service technique)
+  const [baremeDialog, setBaremeDialog] = useState<{ open: boolean; bareme: BaremeDetail | null }>({ open: false, bareme: null });
+
   // Tabs config
   const tabs: { key: DetailTab; label: string; icon: typeof Percent; count: number }[] = [
     { key: 'baremes', label: 'Barèmes', icon: Percent, count: filteredBaremes.length },
@@ -265,7 +274,15 @@ export default function SocieteDetail({
 
             {/* Contenu des onglets */}
             {activeTab === 'baremes' && (
-              <BaremesTab baremes={filteredBaremes} search={baremeSearch} onSearchChange={setBaremeSearch} totalCount={details.baremes.length} />
+              <BaremesTab
+                baremes={filteredBaremes}
+                search={baremeSearch}
+                onSearchChange={setBaremeSearch}
+                totalCount={details.baremes.length}
+                peutGerer={canWrite}
+                onNouveau={() => setBaremeDialog({ open: true, bareme: null })}
+                onRectifier={(b) => setBaremeDialog({ open: true, bareme: b })}
+              />
             )}
             {activeTab === 'assures' && (
               <AssuresTab assures={filteredAssures} search={assureSearch} onSearchChange={setAssureSearch} totalCount={details.assures.length} />
@@ -294,6 +311,15 @@ export default function SocieteDetail({
           </div>
         ) : null}
       </CardContent>
+
+      {/* Création / rectification d'un barème (service technique) */}
+      <BaremeDialog
+        open={baremeDialog.open}
+        onOpenChange={(open) => setBaremeDialog((prev) => ({ ...prev, open }))}
+        societeId={societe.id}
+        bareme={baremeDialog.bareme}
+        onEnregistre={onBaremeEnregistre}
+      />
     </Card>
   );
 }

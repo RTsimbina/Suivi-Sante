@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { hash } from 'bcryptjs';
 import { PARENT_TYPES, ALL_SOUS_TYPES } from '../src/lib/prestations';
+import { statutFacture, repartir } from './lib-seed-demo';
 
 const db = new PrismaClient();
 
@@ -210,12 +211,19 @@ async function main() {
       const nss = generateNSS();
       const prenom = randomItem(NOMS_MALAGASY);
       const nomFamille = randomItem(PRENOMS_MALAGASY);
+      const matricule = `MAT-${nss.slice(-6)}`;
+      const codeFamille = `FAM-${nss.slice(-8)}`;
       const assure = await db.assure.create({
         data: {
           societeId,
           nom: nomFamille,
           prenom,
           nSS: nss,
+          // Cartographie réception : le matricule patient est l'identification
+          // secondaire du dossier RD — posé dès la création de l'assuré.
+          matricule,
+          typeBeneficiaire: 'ASSURE',
+          codeFamille,
           dateNaissance: randomDate(new Date('1960-01-01'), new Date('2000-12-31')),
           sexe: Math.random() > 0.5 ? 'M' : 'F',
           telephone: `034 ${randomInt(10, 99)} ${randomInt(100, 999)} ${randomInt(10, 99)}`,
@@ -226,6 +234,48 @@ async function main() {
       });
       assuresBySociete[societeId].push(assure.id);
       assureCount++;
+
+      // Ayants droit (conjoint + 1-2 enfants) pour les deux premiers assurés
+      // de chaque société : rattachement familial typeBeneficiaire /
+      // assurePrincipalId / codeFamille — le patient d'un dossier RD peut être
+      // l'assuré principal OU un bénéficiaire rattaché.
+      if (a < 2) {
+        const sexeConjoint = assure.sexe === 'M' ? 'F' : 'M';
+        await db.assure.create({
+          data: {
+            societeId,
+            nom: nomFamille,
+            prenom: sexeConjoint === 'F' ? 'Soa' : 'Tojo',
+            matricule: `${matricule}-C1`,
+            typeBeneficiaire: 'CONJOINT',
+            assurePrincipalId: assure.id,
+            codeFamille,
+            dateNaissance: new Date(assure.dateNaissance!.getFullYear() + 2, 5, 15),
+            sexe: sexeConjoint,
+            adresse: `Antananarivo, Madagascar`,
+            actif: true,
+          },
+        });
+        const nbEnfants = 1 + (a % 2);
+        for (let e = 1; e <= nbEnfants; e++) {
+          const estFille = e % 2 === 1;
+          await db.assure.create({
+            data: {
+              societeId,
+              nom: nomFamille,
+              prenom: estFille ? 'Miora' : 'Rija',
+              matricule: `${matricule}-E${e}`,
+              typeBeneficiaire: 'ENFANT',
+              assurePrincipalId: assure.id,
+              codeFamille,
+              dateNaissance: new Date(assure.dateNaissance!.getFullYear() + 26 + e, 2, 20),
+              sexe: estFille ? 'F' : 'M',
+              adresse: `Antananarivo, Madagascar`,
+              actif: true,
+            },
+          });
+        }
+      }
     }
   }
   console.log(`  ✅ ${assureCount} assurés créés (${Math.round(assureCount / societesData.length)}/société en moyenne)`);
@@ -323,6 +373,7 @@ async function main() {
   const allAssureIds = Object.values(assuresBySociete).flat();
 
   let dossierCount = 0;
+  let numeroTpSeq = 0; // séquence des numéros TP (une référence par dossier TP)
   const statutWeights: Record<string, number> = {
     RECU: 15, EN_ANALYSE: 15, VALIDE: 10, EN_COMPTABILITE: 8, EN_PAIEMENT: 12, PAYE: 30, REJETE: 10,
   };
@@ -369,6 +420,17 @@ async function main() {
     const prestataireId = randomItem(prestataireIds);
     const prestataire = PRESTATAIRES_DATA.find(p => prestatairesMap[p.nom] === prestataireId);
 
+    // ─── Cartographie réception TP/RD ──────────────────────────────────────
+    // 40 % Règlement Prestataire (TP) / 60 % Remboursement Assuré (RD),
+    // déterministe. Un dossier TP porte un numéro TP (référence du dossier de
+    // tiers payant) et regroupe 1..3 FACTURES INDIVIDUELLES dont la SOMME =
+    // montant réclamé ; le statut de traitement suit l'avancement du dossier.
+    const categorieDossier = i % 5 < 2 ? 'REGLEMENT_PRESTATAIRE' : 'REMBOURSEMENT_ASSURE';
+    const estTp = categorieDossier === 'REGLEMENT_PRESTATAIRE';
+    const numeroTP = estTp ? `TP-${dateReception.getFullYear()}-${String(++numeroTpSeq).padStart(3, '0')}` : null;
+    const nbFacturesTp = estTp ? 1 + (i % 3) : 0;
+    const statutFactureTp = statutFacture(statut);
+
     // Historique JSON
     const historique: { date: string; statut: string; commentaire: string }[] = [];
     historique.push({ date: dateReception.toISOString(), statut: 'RECU', commentaire: 'Dossier reçu à l\'accueil' });
@@ -391,18 +453,28 @@ async function main() {
     // Pour ~10% des dossiers, les attribuer à l'utilisateur démo
     const createur = (i % 10 === 0) ? utilisateurDemo.id : accueilUser.id;
 
-    await db.dossier.create({
+    // Cartographie RD : nombre de pièces justificatives déclarées (1-4),
+    // concordance contrôlée avec les pièces enregistrées dans le détail.
+    const nombrePiecesDeclare = categorieDossier === 'REMBOURSEMENT_ASSURE' ? randomInt(1, 4) : null;
+
+    const dossier = await db.dossier.create({
       data: {
         numeroDossier: numero,
         dateReception,
         societeId: dossierSocieteId,
         beneficiaire: `${randomItem(NOMS_MALAGASY)} ${randomItem(PRENOMS_MALAGASY)}`,
         typeDossier: randomItem(TYPES_DOSSIER),
+        categorieDossier,
         gestionnaireAccueilId: randomItem(accueilIds),
         createurId: createur,
         assureId,
         nSS: assureId ? null : generateNSS(), // NSS dupliqué dans le nom du bénéficiaire si pas d'assuré lié
         prestataireId,
+        ...(estTp ? {
+          numeroTP,
+          numeroFacture: `FAC-${String(i).padStart(5, '0')}-1`,
+          nombreFactures: nbFacturesTp,
+        } : {}),
         prestataireLegacy: prestataire?.nom || randomItem(PRESTATAIRES_DATA).nom,
         dateSoins: randomDate(new Date('2025-11-01'), dateReception),
         moyenPaiement: randomItem(MOYENS_PAIEMENT),
@@ -422,9 +494,25 @@ async function main() {
         gestionnaireComptaId: dateReceptionDecompte ? randomItem(comptaIds) : null,
         statut,
         source: randomItem(['EXCEL', 'ISA', 'SAGE', 'MANUEL']),
+        ...(nombrePiecesDeclare !== null ? { nombrePiecesDeclare } : {}),
         historique: JSON.stringify(historique),
       },
     });
+    // Factures individuelles du dossier TP : la somme = montant réclamé
+    // (règle de gestion — le montant global du numéro TP est la somme des
+    // factures ; validation et règlement suivis facture par facture).
+    if (estTp) {
+      const numeros = Array.from({ length: nbFacturesTp }, (_, k) => `FAC-${String(i).padStart(5, '0')}-${k + 1}`);
+      await db.factureDossier.createMany({
+        data: repartir(montantReclame, nbFacturesTp).map((montant, k) => ({
+          dossierId: dossier.id,
+          numeroFacture: numeros[k],
+          montant,
+          statut: statutFactureTp,
+          commentaire: 'Seed initial (données de test)',
+        })),
+      });
+    }
     dossierCount++;
   }
   console.log(`  ✅ ${dossierCount} dossiers créés (liés aux assurés et prestataires)`);

@@ -125,3 +125,24 @@ describe('API_PERMISSIONS — /api/appels-fonds', () => {
     expect(checkPermission('/api/appels-fonds', 'DELETE', 'COMPTABILITE').allowed).toBe(false);
   });
 });
+
+describe('API_PERMISSIONS — /api/baremes (habilitation du service technique)', () => {
+  it('TECHNIQUE peut créer et rectifier un barème (POST/PATCH/PUT)', () => {
+    expect(checkPermission('/api/baremes', 'POST', 'TECHNIQUE').allowed).toBe(true);
+    expect(checkPermission('/api/baremes', 'PUT', 'TECHNIQUE').allowed).toBe(true);
+    expect(checkPermission('/api/baremes', 'PATCH', 'TECHNIQUE').allowed).toBe(true);
+  });
+
+  it('TECHNIQUE et COMPTABILITE lisent les barèmes, le retrait reste réservé à l\u2019administrateur', () => {
+    expect(checkPermission('/api/baremes', 'GET', 'TECHNIQUE').allowed).toBe(true);
+    expect(checkPermission('/api/baremes', 'GET', 'COMPTABILITE').allowed).toBe(true);
+    expect(checkPermission('/api/baremes', 'DELETE', 'TECHNIQUE').allowed).toBe(false);
+    expect(checkPermission('/api/baremes', 'DELETE', 'ADMINISTRATEUR').allowed).toBe(true);
+  });
+
+  it('ACCUEIL lit mais ne crée ni ne rectifie un barème', () => {
+    expect(checkPermission('/api/baremes', 'GET', 'ACCUEIL').allowed).toBe(true);
+    expect(checkPermission('/api/baremes', 'POST', 'ACCUEIL').allowed).toBe(false);
+    expect(checkPermission('/api/baremes', 'PATCH', 'ACCUEIL').allowed).toBe(false);
+  });
+});

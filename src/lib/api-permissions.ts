@@ -342,7 +342,17 @@ export const API_PERMISSIONS: Record<
     },
   },
   '/api/baremes': {
+    // Lecture : tous les rôles internes du circuit. Écriture : le SERVICE
+    // TECHNIQUE est habilité à créer un nouveau barème (POST — nouvelle
+    // version) et à rectifier un barème existant (PATCH — activer/désactiver)
+    // ; le retrait administratif (DELETE) reste réservé à l'administrateur.
     roles: ['ADMINISTRATEUR', 'TECHNIQUE', 'ACCUEIL', 'COMPTABILITE'],
+    methods: {
+      POST: ['ADMINISTRATEUR', 'TECHNIQUE'],
+      PUT: ['ADMINISTRATEUR', 'TECHNIQUE'],
+      PATCH: ['ADMINISTRATEUR', 'TECHNIQUE'],
+      DELETE: ['ADMINISTRATEUR'],
+    },
   },
   '/api/sante/verifier-assure': {
     roles: ['ADMINISTRATEUR', 'SANTE', 'ACCUEIL', 'TECHNIQUE'],
