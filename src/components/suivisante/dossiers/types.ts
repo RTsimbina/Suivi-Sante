@@ -38,6 +38,8 @@ export interface DossierDetail {
   nSS: string | null;
   typeDossier: string;
   statut: string;
+  /** Catégorie de règlement TP/RD — référentiel CATEGORIES_DOSSIER (lib/referentiels). */
+  categorieDossier?: string | null;
   source: string;
   prestataire: PrestataireDetail | null;
   prestataireLegacy?: string | null;

@@ -17,8 +17,10 @@ import {
 } from 'lucide-react';
 import { formatDate, statutLabel, statutColor } from '../format';
 import { cn } from '@/lib/utils';
-import { DOSSIER_STATUT_VALEURS } from '@/lib/statuts';
+import { DOSSIER_STATUT_VALEURS, DOSSIER_TRANSITIONS, dossierStatutLabel } from '@/lib/statuts';
+import { CATEGORIES_DOSSIER } from '@/lib/referentiels';
 import type { DossierDetail } from './types';
+import CircuitDossier from './circuit-dossier';
 
 export type OngletDossier = 'info' | 'dic' | 'ia' | 'historique' | 'commentaires' | 'justificatifs' | 'traitement';
 
@@ -30,6 +32,17 @@ interface DossierHeaderProps {
   onStatutChange: (statut: string) => void;
 }
 
+/** Couleurs des badges catégorie (TP = prestataire, RD = assuré) — distinctes des couleurs de statut. */
+const BADGES_CATEGORIE: Record<string, string> = {
+  REGLEMENT_PRESTATAIRE: 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800',
+  REMBOURSEMENT_ASSURE: 'bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800',
+};
+/** Code court affiché à côté du libellé du référentiel (vocabulaire TP/RD). */
+const CODE_CATEGORIE: Record<string, string> = {
+  REGLEMENT_PRESTATAIRE: 'TP',
+  REMBOURSEMENT_ASSURE: 'RD',
+};
+
 const STATUTS = DOSSIER_STATUT_VALEURS;
 
 export default function DossierHeader({
@@ -39,6 +52,11 @@ export default function DossierHeader({
   onOngletChange,
   onStatutChange,
 }: DossierHeaderProps) {
+  // Cartographie §5 : l'UI ne propose que le statut courant et les
+  // transitions autorisées par la matrice du circuit cible — le serveur
+  // (PATCH /api/dossiers/[id]) refuse de toute façon les autres.
+  const statutsProposes = [dossier.statut, ...(DOSSIER_TRANSITIONS[dossier.statut] || [])];
+
   const onglets: { key: OngletDossier; label: string; icon: typeof FileText }[] = [
     { key: 'info', label: 'Informations', icon: FileText },
     { key: 'dic', label: 'DIC', icon: HelpCircle },
@@ -71,6 +89,14 @@ export default function DossierHeader({
               <Badge variant="outline" className={cn('text-xs', statutColor(dossier.statut))}>
                 {statutLabel(dossier.statut)}
               </Badge>
+              {/* Cartographie : TP = MCI Care règle le prestataire, RD = l'assuré
+                  est remboursé — distinction décisive pour le circuit de paiement. */}
+              {dossier.categorieDossier && BADGES_CATEGORIE[dossier.categorieDossier] && (
+                <Badge variant="outline" className={cn('text-xs', BADGES_CATEGORIE[dossier.categorieDossier])}>
+                  {CATEGORIES_DOSSIER.find((c) => c.valeur === dossier.categorieDossier)?.label}
+                  {' '}({CODE_CATEGORIE[dossier.categorieDossier]})
+                </Badge>
+              )}
               {/* Circuit cible §3 : la priorité est visible dans le détail —
                   URGENT est une priorité transversale TP/RD, pas un type. */}
               {dossier.priorite === 'URGENTE' && (
@@ -81,19 +107,25 @@ export default function DossierHeader({
             </DialogDescription>
           </div>
           <Select value={dossier.statut} onValueChange={onStatutChange}>
-            <SelectTrigger className="h-9 w-40 text-xs">
+            <SelectTrigger className="h-9 w-40 text-xs" aria-label="Changer le statut du dossier">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {STATUTS.map((s) => (
-                <SelectItem key={s} value={s} className="text-xs">
-                  {statutLabel(s)}
-                </SelectItem>
-              ))}
+              {statutsProposes
+                .filter((s) => STATUTS.includes(s))
+                .map((s) => (
+                  <SelectItem key={s} value={s} className="text-xs">
+                    {statutLabel(s)}
+                    {s === dossier.statut ? ' (actuel)' : ''}
+                  </SelectItem>
+                ))}
             </SelectContent>
           </Select>
         </div>
       </DialogHeader>
+
+      {/* Circuit cible : où en est le dossier (cartographie §1 / §5) */}
+      <CircuitDossier statut={dossier.statut} />
 
       {/* Onglets */}
       <div className="flex gap-1 mt-4 border-b -mb-px">
