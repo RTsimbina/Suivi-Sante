@@ -115,7 +115,10 @@ jobs:
           # Sinon, fallback : construction via l'API Neon (host + rôle ; le
           # mot de passe manque alors → erreur explicite).
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          NEON_PROJECT_ID: spring-mud-40589280
+          # ID du projet Neon — utilisé UNIQUEMENT en repli (secret DATABASE_URL
+          # absent). Source de vérité : secret du dépôt (historique :
+          # spring-mud-40589280 avant la migration du 08/12/2026).
+          NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
         run: |
           set -euo pipefail
           if [ -n "${DATABASE_URL:-}" ]; then
@@ -131,6 +134,13 @@ jobs:
             echo "::add-mask::$URI"
             echo "DATABASE_URL=$URI" >> "$GITHUB_ENV"
             exit 0
+          fi
+          # Repli API Neon : l'ID projet doit être explicite — jamais de défaut
+          # silencieux (un ID obsolète orienterait le diagnostic vers une autre
+          # base, cf. incident du 25-26/11/2026).
+          if [ -z "${NEON_PROJECT_ID:-}" ]; then
+            echo "::error::Repli API Neon : secret NEON_PROJECT_ID absent — définir l'ID du projet Neon de production (URL console.neon.tech : /projects/<id>) ou renseigner le secret DATABASE_URL."
+            exit 1
           fi
           API="https://console.neon.tech/api/v2"
           AUTH="Authorization: Bearer ${NEON_API_KEY}"

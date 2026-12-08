@@ -172,7 +172,13 @@ jobs:
           fi
           API="https://console.neon.tech/api/v2"
           AUTH="Authorization: Bearer ${NEON_API_KEY}"
-          if [ -z "${NEON_PROJECT_ID:-}" ]; then NEON_PROJECT_ID="spring-mud-40589280"; fi
+          # Repli API Neon : l'ID projet doit être explicite — jamais de défaut
+          # silencieux (un ID obsolète orienterait la vérification vers une
+          # autre base, cf. incident du 25-26/11/2026).
+          if [ -z "${NEON_PROJECT_ID:-}" ]; then
+            echo "::error::Repli API Neon : secret NEON_PROJECT_ID absent — définir l'ID du projet Neon de production (URL console.neon.tech : /projects/<id>)."
+            exit 1
+          fi
 
           # Projet ciblé (clé scopée) — GET /projects/{id}
           PROJET=$(curl -sS --retry 5 --retry-delay 3 --retry-all-errors \

@@ -21,7 +21,10 @@
 # Procédure complète : docs/ROTATION-SECRETS.md.
 #
 # Secrets requis :
-#   NEON_API_KEY       (déjà configuré)
+#   NEON_API_KEY       (clé API Neon scope projet — à définir si absent)
+#   NEON_PROJECT_ID    (ID du projet Neon de production ; historique :
+#                      spring-mud-40589280 — voir mise à jour du 08/12/2026,
+#                      production migrée sur l'endpoint ep-wild-wind-aietkisa…)
 #   GH_SECRETS_WRITER  (PAT avec droit d'écriture des secrets du dépôt)
 # Secrets optionnels :
 #   VERCEL_TOKEN + VERCEL_PROJECT_ID (met à jour DATABASE_URL côté Vercel)
@@ -49,13 +52,22 @@ jobs:
     runs-on: ubuntu-latest
     env:
       NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-      NEON_PROJECT_ID: spring-mud-40589280
+      # ID du projet Neon de production — source de vérité : secret du dépôt.
+      NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
       REPO: ${{ github.repository }}
     outputs:
       statut: ${{ steps.resume.outputs.statut }}
     steps:
       - name: Checkout du dépôt (helper scripts/neon-rotation-uri.py)
         uses: actions/checkout@v5
+
+      - name: Garde-fou — NEON_PROJECT_ID requis (cible de la rotation)
+        run: |
+          if [ -z "${NEON_PROJECT_ID:-}" ]; then
+            echo "::error::Secret NEON_PROJECT_ID absent — définir l'ID du projet Neon de production dans Settings → Secrets and variables → Actions (URL console.neon.tech : /projects/<id>). La rotation ne sera JAMAIS lancée à l'aveugle."
+            exit 1
+          fi
+          echo "Rotation ciblera le projet référencé par le secret NEON_PROJECT_ID (valeur non affichée)."
 
       - name: Découvrir la branche de production et le rôle propriétaire
         run: |

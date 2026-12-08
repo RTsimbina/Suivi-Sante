@@ -24,11 +24,22 @@ jobs:
     runs-on: ubuntu-latest
     env:
       NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-      NEON_PROJECT_ID: spring-mud-40589280
+      # ID du projet Neon de production — source de vérité : secret du dépôt
+      # (historique : spring-mud-40589280 avant la migration du 08/12/2026
+      # vers le projet de l'endpoint ep-wild-wind-aietkisa).
+      NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
     steps:
       - name: Checkout du dépôt
         uses: actions/checkout@v5
+
+      - name: Garde-fou — NEON_PROJECT_ID requis
+        run: |
+          if [ -z "${NEON_PROJECT_ID:-}" ]; then
+            echo "::error::Secret NEON_PROJECT_ID absent ou vide — définir l'ID du projet Neon de production dans Settings → Secrets and variables → Actions (ID visible dans l'URL console.neon.tech : /projects/<id>)."
+            exit 1
+          fi
+          echo "Cible : projet Neon référencé par le secret NEON_PROJECT_ID (valeur non affichée)."
 
       - name: Installer le client PostgreSQL
         run: |

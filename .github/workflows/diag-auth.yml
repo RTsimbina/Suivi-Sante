@@ -23,9 +23,20 @@ jobs:
     runs-on: ubuntu-latest
     env:
       NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-      NEON_PROJECT_ID: spring-mud-40589280
+      # ID du projet Neon de production — source de vérité : secret du dépôt
+      # (historique : spring-mud-40589280 avant la migration du 08/12/2026
+      # vers le projet de l'endpoint ep-wild-wind-aietkisa).
+      NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
     steps:
+      - name: Garde-fou — NEON_PROJECT_ID requis
+        run: |
+          if [ -z "${NEON_PROJECT_ID:-}" ]; then
+            echo "::error::Secret NEON_PROJECT_ID absent ou vide — définir l'ID du projet Neon de production dans Settings → Secrets and variables → Actions (ID visible dans l'URL console.neon.tech : /projects/<id>)."
+            exit 1
+          fi
+          echo "Cible : projet Neon référencé par le secret NEON_PROJECT_ID (valeur non affichée)."
+
       - name: Installer le client PostgreSQL
         run: |
           sudo apt-get update -qq >/dev/null 2>&1 || true
@@ -71,7 +82,15 @@ jobs:
           AUTH="Authorization: Bearer ${NEON_API_KEY}"
           HOST=$(python3 -c "import os,urllib.parse; print(urllib.parse.urlsplit(os.environ['DATABASE_URL']).hostname)")
           echo "Endpoint de production recherché : ${HOST%%.*}.*"
-          for PROJ in green-moon-61901901 green-moon-61901921; do
+          # Balaye TOUS les projets accessibles avec la clé (plus aucun ID de
+          # projet en dur ; les projets historiques green-moon-61901901,
+          # green-moon-61901921 et spring-mud-40589280 restent couverts
+          # automatiquement s'ils sont encore accessibles avec cette clé).
+          PROJETS=$(curl -sS -H "$AUTH" "$API/projects" | jq -r '.projects[]?.id // empty')
+          if [ -z "$PROJETS" ]; then
+            echo "::warning::Aucun projet accessible avec cette clé API Neon (scope clé ?)."
+          fi
+          for PROJ in $PROJETS; do
             echo "── Endpoints du projet ${PROJ} :"
             curl -sS -H "$AUTH" "$API/projects/${PROJ}/endpoints" 2>/dev/null \
               | jq -r '.endpoints[] | "  \(.host) | br=\(.branch_id) | \(.status)"' 2>/dev/null \
