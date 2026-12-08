@@ -118,9 +118,16 @@ jobs:
             | sed -E -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g' \
                      -e 's/([?&])sslmode=[^&]*/\1sslmode=require/')
           # Convention Neon : runtime serverless → hôte POOLED (…-pooler…)
+          # CORRECTION 08/12/2026 (incident : « …aws.neon-pooler.tech ») :
+          # l'ancienne expression s#(@[^/?/]+)\.#\1-pooler.# ancrait « -pooler »
+          # sur le DERNIER point du nom d'hôte (avant le TLD) — correct pour
+          # l'ancien format « ep-xxx.neon.tech », FAUX pour le format actuel
+          # « ep-xxx.c-N.us-east-1.aws.neon.tech » (hôtes injoignables, P1001).
+          # La règle cible désormais le premier point qui suit le nom d'endpoint
+          # « ep-… » (format court et long traités identiquement).
           case "$URI" in
             *-pooler.*) : ;;
-            *) URI=$(printf '%s' "$URI" | sed -E 's#(@[^/?/]+)\.#\1-pooler.#') ;;
+            *) URI=$(printf '%s' "$URI" | sed -E 's#(@ep-[a-z0-9-]+)\.#\1-pooler.#') ;;
           esac
           case "$URI" in
             *connect_timeout=*) ;;
