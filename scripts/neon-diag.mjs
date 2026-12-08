@@ -118,8 +118,24 @@ try {
       if (/HTTP 40[13]\b/.test(e.message)) {
         motifApi = "NEON_API_KEY présente mais rejetée par l'API Neon (authentification)";
         console.log('⚠️  ' + motifApi + '.');
-        console.log('   Section API sautée — régénérer la clé (console.neon.tech → Account');
-        console.log('   settings → API keys) et mettre à jour le secret GitHub NEON_API_KEY.');
+        // Diagnostic du format du secret SANS le révéler (longueur, préfixe,
+        // espaces) : suffit à distinguer une clé tronquée, une valeur erronée
+        // (mot de passe de base, identifiant…) ou une clé bien formée mais
+        // révoquée / émise par un autre compte.
+        console.log(`   Format du secret (sans le révéler) : longueur=${KEY.length} · préfixe « napi_ » ${KEY.startsWith('napi_') ? 'présent' : 'ABSENT'} · espaces/sauts de ligne ${/\s/.test(KEY) ? 'DÉTECTÉS' : 'aucun'}`);
+        if (!KEY.startsWith('napi_')) {
+          console.log("   → La valeur ne ressemble pas à une clé API Neon (elles commencent par « napi_ ») : vérifier que le secret contient bien la CLÉ API (console.neon.tech → profil → API keys), pas un mot de passe de base ni un autre identifiant.");
+        }
+        if (/\s/.test(KEY)) {
+          console.log('   → Espaces ou sauts de ligne dans la valeur : recoller la clé sans aucun espace ni retour à la ligne.');
+        }
+        if (KEY.startsWith('napi_') && KEY.length < 40) {
+          console.log('   → Longueur inhabituellement faible : clé probablement TRONQUÉE lors de la copie (les clés font ~60 caractères) — recopier la clé complète.');
+        }
+        if (KEY.startsWith('napi_') && KEY.length >= 40 && !/\s/.test(KEY)) {
+          console.log("   → Format plausible mais refusé : créer une NOUVELLE clé API dans la console du COMPTE qui possède le projet (une clé révoquée, expirée ou émise par un autre compte produit exactement cette erreur), puis mettre à jour le secret GitHub NEON_API_KEY.");
+        }
+        console.log('   Section API sautée ; les tests SQL continuent ci-dessous.');
       } else {
         throw e;
       }
