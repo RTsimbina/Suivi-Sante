@@ -101,7 +101,7 @@ jobs:
           echo "Projet Vercel : ${NOM_PROJET}"
           CORPS=$(jq -n --arg n "${NOM_PROJET}" \
             '{name: $n, target: "production",
-              gitSource: {type: "git", org: env.GH_ORG, repo: env.GH_REPO, ref: "main"}}')
+              gitSource: {type: "github", org: env.GH_ORG, repo: env.GH_REPO, ref: "main"}}')
           CODE=$(curl -sS -o /tmp/lancement.json -w '%{http_code}' \
             -X POST -H "Authorization: Bearer ${VERCEL_TOKEN}" \
             -H "Content-Type: application/json" -d "${CORPS}" \
