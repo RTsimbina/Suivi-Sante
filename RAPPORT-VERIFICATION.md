@@ -2,12 +2,12 @@
 
 Généré par le workflow « Vérifier migrations (lecture seule) ». Vérification STRICTEMENT en lecture : `pg_dump`, `prisma migrate status` et `SELECT` sur `information_schema` / `_prisma_migrations` — aucune écriture en base, aucune donnée métier lue (métadonnées de schéma uniquement).
 
-- **Date (UTC)** : 2026-12-08 11:06:17
-- **Run** : [`48046121603`](https://github.com/RTsimbina/Suivi-Sante/actions/runs/48046121603)
-- **Branche / commit vérifié** : `main` / `5e96eb58fab49ff7409c8a7b0aefa96df821c19f`
+- **Date (UTC)** : 2026-12-08 12:54:35
+- **Run** : [`48064254447`](https://github.com/RTsimbina/Suivi-Sante/actions/runs/48064254447)
+- **Branche / commit vérifié** : `main` / `140ad8a8a2822b6c5755ae36b24df391e9d95410`
 - **Tables attendues trouvées** : 7 / 7
 - **Colonnes « Dossier » attendues trouvées** : 20 / 20
-- **Journal `_prisma_migrations`** : 24 appliquée(s), 0 en anomalie
+- **Journal `_prisma_migrations`** : 25 appliquée(s), 0 en anomalie
 
 ## 1. Sauvegarde préalable (pg_dump vérifié)
 
@@ -15,10 +15,10 @@ Produite AVANT toute vérification par `scripts/backup-db.sh` (contrôles intég
 
 ```
 total 148K
--rw-r--r-- 1 runner runner 144K Dec  8 11:06 suivi-sante-20261208-110606.dump
--rw-r--r-- 1 runner runner  107 Dec  8 11:06 suivi-sante-20261208-110606.dump.sha256
+-rw-r--r-- 1 runner runner 144K Dec  8 12:54 suivi-sante-20261208-125424.dump
+-rw-r--r-- 1 runner runner  107 Dec  8 12:54 suivi-sante-20261208-125424.dump.sha256
 
-3bf440d46e47863f784cb70b6e685545631a8dcdc3550a74c0a72c0ad5e17eff  backups/suivi-sante-20261208-110606.dump
+83feaabf192070aeaae616e82c40fc4d84a862751358023ac49e47a1dec92f5b  backups/suivi-sante-20261208-125424.dump
 ```
 
 ## 2. prisma migrate status (code de sortie : 0)
@@ -27,7 +27,7 @@ total 148K
 Prisma schema loaded from prisma/schema.prisma
 Datasource "db": PostgreSQL database "neondb", schema "public" at "ep-wild-wind-aietkisa.c-4.us-east-1.aws.neon.tech"
 
-24 migrations found in prisma/migrations
+25 migrations found in prisma/migrations
 
 Database schema is up to date!
 ```
@@ -91,6 +91,7 @@ Database schema is up to date!
 - ✅ `20261204100000_saisie_reglement_champs_facture`
 - ✅ `20261207130250_suppression_reception_courriels`
 - ✅ `20261208100000_factures_dossier`
+- ✅ `20261208120000_numero_demande_dossier`
 
 ## Verdict global
 
