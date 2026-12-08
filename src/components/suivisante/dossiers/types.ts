@@ -68,6 +68,8 @@ export interface DossierDetail {
   dicEnAttente?: number;
   /** Cartographie RD : nombre de pièces déclarées par l'assuré (concordance). */
   nombrePiecesDeclare?: number | null;
+  /** Cartographie RD : référence principale de la demande (pièces regroupées). */
+  numeroDemande?: string | null;
   /** Cartographie TP : factures individuelles regroupées sous le numéro TP. */
   factures?: FactureDossierDetail[];
   montantExclu?: number | null;

@@ -52,12 +52,13 @@ export default function FormFacture({
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-1.5">
-          <Label>Numéro TP</Label>
+          <Label>Numéro TP *</Label>
           <Input
             value={numeroTP}
             onChange={e => onNumeroTPChange(e.target.value)}
             placeholder="Référence du dossier de tiers payant"
-            title="Référence du dossier de tiers payant — vérifiée pour éviter les doublons"
+            required
+            title="Référence principale du flux TP — les factures individuelles sont regroupées sous ce numéro"
           />
         </div>
         <div className="space-y-1.5">

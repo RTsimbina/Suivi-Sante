@@ -49,8 +49,21 @@ export default function FormBeneficiaire({
       <h4 className="text-sm font-semibold text-foreground">Informations du bénéficiaire</h4>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <div className="space-y-1.5">
-          <Label>Bénéficiaire *</Label>
-          <Input value={beneficiaire} onChange={e => onBeneficiaireChange(e.target.value)} placeholder="Nom complet" required />
+          {/* Cartographie TP : le bénéficiaire du règlement EST le prestataire —
+              dérivé de la sélection du référentiel (jamais recopié à la main).
+              RD : le bénéficiaire des soins (patient) reste saisi librement. */}
+          <Label>{estReglement ? 'Bénéficiaire du paiement (prestataire) *' : 'Bénéficiaire *'}</Label>
+          <Input
+            value={beneficiaire}
+            onChange={e => onBeneficiaireChange(e.target.value)}
+            placeholder="Nom complet"
+            required
+            readOnly={estReglement}
+            aria-readonly={estReglement ? true : undefined}
+            title={estReglement
+              ? "Dérivé automatiquement du prestataire sélectionné — c'est lui le bénéficiaire du règlement"
+              : undefined}
+          />
         </div>
         <div className="space-y-1.5">
           <Label>Assuré</Label>

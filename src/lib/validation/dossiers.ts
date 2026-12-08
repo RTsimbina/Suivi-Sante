@@ -69,6 +69,10 @@ export const dossierCreateSchema = z.object({
   // Nombre de pièces déclarées par l'assuré à la dépose de sa demande —
   // concordance contrôlée avec les Justificatifs réellement enregistrés.
   nombrePiecesDeclare: z.number().int().min(0).max(10000).nullish(),
+  // Cartographie RD : numéro de la demande déposée par l'assuré (référence
+  // principale du flux, miroir du numéro TP) — les pièces sont regroupées
+  // sous ce numéro.
+  numeroDemande: texteOptionnel(100),
 });
 
 export type DossierCreateInput = z.infer<typeof dossierCreateSchema>;

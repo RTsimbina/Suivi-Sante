@@ -37,6 +37,14 @@ export default function InfoTab({ dossier }: { dossier: DossierDetail }) {
             <InfoRow label="Nombre de factures" value={dossier.nombreFactures != null ? String(dossier.nombreFactures) : null} />
           </>
         )}
+        {/* Cartographie RD : référence principale de la demande + concordance
+            des pièces déclarées par l'assuré (miroir du bloc TP ci-dessus). */}
+        {(dossier.numeroDemande || dossier.nombrePiecesDeclare != null) && (
+          <>
+            <InfoRow label="Numéro de demande" value={dossier.numeroDemande} />
+            <InfoRow label="Nombre de pièces déclarées" value={dossier.nombrePiecesDeclare != null ? String(dossier.nombrePiecesDeclare) : null} />
+          </>
+        )}
         <InfoRow label="Montant réclamé" value={formatMontant(dossier.montantReclame)} icon={CreditCard} highlight />
         {dossier.montantValide !== null && (
           <InfoRow label="Montant validé" value={formatMontant(dossier.montantValide)} />

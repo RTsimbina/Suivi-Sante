@@ -18,6 +18,9 @@ interface FormJustificatifsProps {
   onAddFiles: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onRemoveFile: (id: string) => void;
   onFileTypeChange: (id: string, type: string) => void;
+  // Cartographie : titre du section adapté au flux (TP = facture du
+  // prestataire ; RD = pièces justificatives de remboursement).
+  categorieDossier?: string;
 }
 
 export default function FormJustificatifs({
@@ -27,12 +30,18 @@ export default function FormJustificatifs({
   onAddFiles,
   onRemoveFile,
   onFileTypeChange,
+  categorieDossier,
 }: FormJustificatifsProps) {
+  const titre = categorieDossier === 'REGLEMENT_PRESTATAIRE'
+    ? 'Justificatif — Facture du prestataire'
+    : categorieDossier === 'REMBOURSEMENT_ASSURE'
+      ? 'Pièces justificatives de remboursement'
+      : 'Justificatifs';
   return (
     <div className="space-y-3">
       <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
         <FileText className="size-4 text-brand-600" />
-        Justificatifs
+        {titre}
       </h4>
       <div className="rounded-lg border-2 border-dashed border-muted-foreground/25 p-4 text-center hover:border-brand-400 transition-colors cursor-pointer" onClick={() => fileRef.current?.click()}>
         <Upload className="size-5 mx-auto text-muted-foreground mb-1" />

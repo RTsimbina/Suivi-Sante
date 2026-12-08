@@ -24,6 +24,10 @@ interface FormDetailsProps {
   // (concordance contrôlée avec les pièces réellement enregistrées).
   nombrePiecesDeclare: string;
   onNombrePiecesChange: (valeur: string) => void;
+  // Cartographie RD : référence principale de la demande (miroir du numéro
+  // TP) — les pièces justificatives sont déposées sous ce numéro.
+  numeroDemande: string;
+  onNumeroDemandeChange: (valeur: string) => void;
 }
 
 export default function FormDetails({
@@ -32,6 +36,7 @@ export default function FormDetails({
   montantReclame, onMontantChange,
   moyenPaiement, onMoyenPaiementChange,
   nombrePiecesDeclare, onNombrePiecesChange,
+  numeroDemande, onNumeroDemandeChange,
 }: FormDetailsProps) {
   // Flux Règlement Prestataire : libellés métier « factures » — le montant
   // global EST la somme des factures individuelles saisies dans la section TP
@@ -79,6 +84,22 @@ export default function FormDetails({
             <Input type="number" step="0.01" value={montantReclame} onChange={e => onMontantChange(e.target.value)} placeholder="0.00" required />
           )}
         </div>
+        {/* Cartographie RD : référence principale de la demande — les pièces
+            justificatives sont regroupées sous ce numéro (miroir du numéro
+            TP du flux Règlement Prestataire). */}
+        {estRemboursement && (
+          <div className="space-y-1.5">
+            <Label>Numéro de demande *</Label>
+            <Input
+              value={numeroDemande}
+              onChange={e => onNumeroDemandeChange(e.target.value)}
+              placeholder="Référence de la demande déposée par l'assuré"
+              required
+              aria-label="Numéro de demande déclaré par l'assuré"
+              title="Référence principale du flux RD — les pièces justificatives sont regroupées sous ce numéro"
+            />
+          </div>
+        )}
         {/* Cartographie RD : « Nombre pièce — concordance avec les pièces
             enregistrées » (écart signalé dans le détail du dossier). */}
         {estRemboursement && (

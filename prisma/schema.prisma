@@ -197,6 +197,11 @@ model Dossier {
   // remboursement (RD). Sert au contrôle de concordance avec les pièces
   // réellement enregistrées (Justificatif) — écart signalé dans le détail.
   nombrePiecesDeclare       Int?
+  // Référence principale du flux RD : numéro de la demande déposée par
+  // l'assuré — les pièces justificatives sont regroupées sous ce numéro
+  // (miroir du numéro TP du flux Règlement Prestataire). NULLable : les
+  // imports Excel historiques ne portent pas cette référence.
+  numeroDemande             String?
   gestionnaireComptaId      String?
   gestionnaireCompta        Gestionnaire? @relation("GestionnaireCompta", fields: [gestionnaireComptaId], references: [id])
   // ─── Circuit cible §3 — PRIORITÉ (URGENT ≠ type de dossier) ───────────────

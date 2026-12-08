@@ -182,6 +182,7 @@ export async function POST(request: NextRequest) {
       nombreFactures,
       factures,
       nombrePiecesDeclare,
+      numeroDemande,
     } = parsed.data;
     // numeroDossier du client volontairement ignoré : généré côté serveur
     // (voir numéro-dossier.ts — avant : total+1 calculé sur la liste du
@@ -426,6 +427,9 @@ export async function POST(request: NextRequest) {
         nombreFactures: facturesTp.length > 0 ? facturesTp.length : (nombreFactures ?? null),
         // Cartographie RD : nombre de pièces déclarées par l'assuré.
         nombrePiecesDeclare: nombrePiecesDeclare ?? null,
+        // Cartographie RD : référence principale de la demande de l'assuré —
+        // les pièces justificatives sont regroupées sous ce numéro.
+        numeroDemande: numeroDemande ?? null,
         statut: "RECU",
         source,
         montantValide: finalMontantValide,

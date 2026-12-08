@@ -55,6 +55,9 @@ export function useDossierForm({ onSuccess, defaultCategorie }: UseDossierFormOp
   // Nombre de pièces déclarées par l'assuré (concordance contrôlée avec les
   // justificatifs réellement enregistrés).
   const [nombrePiecesDeclare, setNombrePiecesDeclare] = useState('');
+  // Cartographie RD : référence principale de la demande — les pièces
+  // justificatives sont déposées sous ce numéro (miroir du numéro TP).
+  const [numeroDemande, setNumeroDemande] = useState('');
   const [dateReception, setDateReception] = useState(new Date().toISOString().split('T')[0]);
   const [files, setFiles] = useState<UploadedFile[]>([]);
 
@@ -129,10 +132,25 @@ export function useDossierForm({ onSuccess, defaultCategorie }: UseDossierFormOp
     }
   }
 
+  // ─── Cartographie TP : le bénéficiaire du règlement EST le prestataire ────
+  // Le nom est dérivé de la sélection dans le référentiel (jamais recopié à
+  // la main) — sélection vidée ⇒ bénéficiaire vidé. En RD, le champ reste la
+  // saisie libre du bénéficiaire des soins (patient, possiblement rattaché).
+  function choisirPrestataire(sel: string) {
+    setPrestataire(sel);
+    if (categorieDossier === 'REGLEMENT_PRESTATAIRE') {
+      setBeneficiaire(prestatairesList.find(p => p.id === sel)?.nom ?? '');
+    }
+  }
+
   function addFiles(e: React.ChangeEvent<HTMLInputElement>) {
     const newFiles = Array.from(e.target.files || []);
+    // Cartographie : en TP le justificatif attendu est LA facture du
+    // prestataire (pré-sélectionnée) ; en RD les pièces sont hétérogènes
+    // (ordonnance, facture, décompte…) — type « AUTRE » à préciser.
+    const typeDefaut = categorieDossier === 'REGLEMENT_PRESTATAIRE' ? 'FACTURE' : 'AUTRE';
     const uploaded: UploadedFile[] = newFiles.map(f => ({
-      file: f, type: 'AUTRE', id: Math.random().toString(36).slice(2),
+      file: f, type: typeDefaut, id: Math.random().toString(36).slice(2),
     }));
     setFiles(prev => [...prev, ...uploaded]);
     if (fileRef.current) fileRef.current.value = '';
@@ -187,6 +205,18 @@ export function useDossierForm({ onSuccess, defaultCategorie }: UseDossierFormOp
       toast.error('Le prestataire est obligatoire pour un règlement prestataire (TP)');
       return;
     }
+    // Cartographie TP : le numéro TP est la référence principale du flux —
+    // les factures individuelles sont regroupées sous ce numéro.
+    if (estReglement && !numeroTP.trim()) {
+      toast.error('Le numéro TP (référence principale) est obligatoire pour un règlement prestataire (TP)');
+      return;
+    }
+    // Cartographie RD : le numéro de demande est la référence principale du
+    // flux — les pièces justificatives sont déposées sous ce numéro.
+    if (categorieDossier === 'REMBOURSEMENT_ASSURE' && !numeroDemande.trim()) {
+      toast.error('Le numéro de demande (référence principale) est obligatoire pour un remboursement assuré (RD)');
+      return;
+    }
     // Cartographie TP : chaque facture individuelle garde son numéro et son
     // montant — aucune ligne incomplète n'est envoyée au serveur.
     const facturesTp: { numeroFacture: string; montant: number }[] = [];
@@ -233,6 +263,8 @@ export function useDossierForm({ onSuccess, defaultCategorie }: UseDossierFormOp
         factures: facturesTp.length > 0 ? facturesTp : undefined,
         // ─── Cartographie RD — pièces déclarées ─────────────────────────────
         nombrePiecesDeclare: nbPieces,
+        // ─── Cartographie RD — référence principale de la demande ───────────
+        numeroDemande: numeroDemande || undefined,
       };
 
       // Auto-fill ticket modérateur fields if calculation is available
@@ -305,6 +337,7 @@ export function useDossierForm({ onSuccess, defaultCategorie }: UseDossierFormOp
       setNumeroTP('');
       setFactures([{ numeroFacture: '', montant: '' }]);
       setNombrePiecesDeclare('');
+      setNumeroDemande('');
       setDateReception(new Date().toISOString().split('T')[0]);
       setFiles([]);
       setCalculResult(null);
@@ -325,7 +358,7 @@ export function useDossierForm({ onSuccess, defaultCategorie }: UseDossierFormOp
     nSS, setNSS,
     societeId, setSocieteId,
     dateSoins, setDateSoins,
-    prestataire, setPrestataire,
+    prestataire, setPrestataire, choisirPrestataire,
     typeDossier, setTypeDossier,
     montantReclame, setMontantReclame,
     moyenPaiement, setMoyenPaiement,
@@ -334,8 +367,10 @@ export function useDossierForm({ onSuccess, defaultCategorie }: UseDossierFormOp
     // cartographie TP — factures individuelles regroupées sous le numéro TP
     numeroTP, setNumeroTP,
     factures, ajouterFacture, supprimerFacture, majFacture, totalFactures,
-    // cartographie RD — pièces justificatives déclarées
+    // cartographie RD — pièces justificatives déclarées sous le numéro de
+    // demande (référence principale du flux)
     nombrePiecesDeclare, setNombrePiecesDeclare,
+    numeroDemande, setNumeroDemande,
     dateReception, setDateReception,
     // calcul
     calculResult, calculLoading,

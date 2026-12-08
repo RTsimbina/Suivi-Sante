@@ -60,7 +60,9 @@ export default function DossierForm({ onSuccess, defaultCategorie }: DossierForm
           dateSoins={form.dateSoins}
           onDateSoinsChange={form.setDateSoins}
           prestataire={form.prestataire}
-          onPrestataireChange={form.setPrestataire}
+          // Cartographie TP : la sélection dérive le bénéficiaire du
+          // règlement (le prestataire) — jamais recopié à la main.
+          onPrestataireChange={form.choisirPrestataire}
           prestatairesList={form.prestatairesList}
           societes={form.societes}
           categorieDossier={form.categorieDossier}
@@ -80,6 +82,9 @@ export default function DossierForm({ onSuccess, defaultCategorie }: DossierForm
           onMoyenPaiementChange={form.setMoyenPaiement}
           nombrePiecesDeclare={form.nombrePiecesDeclare}
           onNombrePiecesChange={form.setNombrePiecesDeclare}
+          // Cartographie RD : référence principale de la demande.
+          numeroDemande={form.numeroDemande}
+          onNumeroDemandeChange={form.setNumeroDemande}
         />
 
         {/* Auto-calculation: Ticket modérateur */}
@@ -119,6 +124,7 @@ export default function DossierForm({ onSuccess, defaultCategorie }: DossierForm
           onAddFiles={form.addFiles}
           onRemoveFile={form.removeFile}
           onFileTypeChange={form.updateFileType}
+          categorieDossier={form.categorieDossier}
         />
 
         <div className="flex justify-end">
