@@ -8,6 +8,10 @@
  * Chantiers (demande « aligner, mettre à jour et corriger les données de
  * test ; compléter les assurés et les ayants droit ; corriger le KPI ») :
  *
+ *   0. Comptes de démonstration — TOUS ACTIFS : réactivation (actif +
+ *      sessionVersion++ : révocation des sessions périmées) et déverrouillage
+ *      du catalogue COMPTES_DEMO (les comptes absents restent à créer par le
+ *      seed de démonstration — workflow « Comptes de démonstration ») ;
  *   1. KPI — CORRECTION de la cartographie : les étapes MIGRATION créées par
  *      l'ancien semoir attribuaient la phase EN_ANALYSE au service TECHNIQUE
  *      (ancienne cartographie). Purge + re-seed via semerEtapesKpi
@@ -33,7 +37,7 @@ import {
   semerEtapesKpi, statutFacture, repartir, hashGraine,
   type Rotation, type GestionnaireDemo,
 } from './lib-seed-demo';
-import type { ServiceDemo } from '../src/lib/comptes-demo';
+import { COMPTES_DEMO, emailDemoNormalise, type ServiceDemo } from '../src/lib/comptes-demo';
 
 const db = new PrismaClient();
 
@@ -46,6 +50,46 @@ const CONJOINTS = ['Mireille', 'Sylvie', 'Hantanirina', 'Vola', 'Nathalie'];
 const pourcentage = (graine: string, seuil: number) => (hashGraine(graine) >>> 0) % 100 < seuil;
 
 // ─── 1. KPI : purge + re-seed des étapes MIGRATION (cartographie corrigée) ───
+
+// ─── 0. Comptes de démonstration : TOUS ACTIFS ────────────────────────────────
+
+/**
+ * Active tous les comptes du catalogue src/lib/comptes-demo.ts :
+ *   - actif false → true, avec sessionVersion INCRÉMENTÉE (convention du
+ *     schéma P1 : révocation immédiate des sessions émises avant réactivation) ;
+ *   - déverrouillage des tentatives échouées (failedAttempts/lockoutUntil) —
+ *     un compte actif mais verrouillé resterait inexploitable pour la démo.
+ * Idempotent : une seconde exécution ne réactive rien. Les comptes du
+ * catalogue ABSENTS de la base ne sont PAS créés ici (c'est le rôle du seed
+ * de démonstration — workflow « Comptes de démonstration »).
+ */
+async function activerComptesDemo(): Promise<{ actives: number; deverrouilles: number; absents: number; total: number }> {
+  const emailsCatalogue = new Set(COMPTES_DEMO.map((c) => emailDemoNormalise(c.email)));
+  const comptes = await db.utilisateur.findMany({
+    where: { email: { in: COMPTES_DEMO.map((c) => c.email) } },
+    select: { id: true, email: true, actif: true, failedAttempts: true, lockoutUntil: true },
+  });
+  const presents = new Set(comptes.map((u) => emailDemoNormalise(u.email)));
+
+  let actives = 0;
+  for (const u of comptes) {
+    if (!u.actif) {
+      await db.utilisateur.update({
+        where: { id: u.id },
+        data: { actif: true, sessionVersion: { increment: 1 } },
+      });
+      actives++;
+    }
+    if (u.lockoutUntil || u.failedAttempts > 0) {
+      await db.utilisateur.update({
+        where: { id: u.id },
+        data: { failedAttempts: 0, lockoutUntil: null },
+      });
+    }
+  }
+  const absents = [...emailsCatalogue].filter((e) => !presents.has(e)).length;
+  return { actives, deverrouilles: comptes.length - actives, absents, total: emailsCatalogue.size };
+}
 
 async function realignerEtapesKpi(): Promise<{ purges: number; creees: number }> {
   // Uniquement les données de DÉMONSTRATION (source MIGRATION) : les étapes
@@ -349,12 +393,25 @@ async function verifier(): Promise<void> {
     where: { source: 'MIGRATION', service: 'TECHNIQUE', dossier: { statut: 'REJETE' } },
   });
   chk(`dossiers REJETE sans étape TECHNIQUE (circuit cible)`, rejetAvecTechnique === 0);
+
+  // Comptes de démonstration : actifs et déverrouillés (réactifs à la connexion)
+  const emailsCatalogue = COMPTES_DEMO.map((c) => c.email);
+  const catalogues = await db.utilisateur.findMany({
+    where: { email: { in: emailsCatalogue } },
+    select: { email: true, actif: true, lockoutUntil: true },
+  });
+  const bloques = catalogues.filter((u) => !u.actif || u.lockoutUntil);
+  chk(`comptes du catalogue actifs et déverrouillés (${catalogues.length}/${emailsCatalogue.length} présents, ${bloques.length} bloqué(s))`,
+      bloques.length === 0);
 }
 
 // ─── Programme principal ──────────────────────────────────────────────────────
 
 async function main(): Promise<void> {
-  verifierCibleNonProduction({ uri: process.env.DATABASE_URL });
+  verifierCibleNonProduction({
+    uri: process.env.DATABASE_URL,
+    uriProduction: process.env.DATABASE_URL_PRODUCTION,
+  });
   if (process.env.ALIGNEMENT_DATA !== 'OUI') {
     console.error('❌ Sécurité : ce script MODIFIE les données de la base courante.');
     console.error('   Confirmez avec : ALIGNEMENT_DATA=OUI npx tsx prisma/seed-alignement.ts');
@@ -362,6 +419,10 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   console.log('🧭 ALIGNEMENT DES DONNÉES DE TEST — Suivi Santé\n');
+
+  console.log('🔑 0. Comptes de démonstration — activation intégrale du catalogue');
+  const comptes = await activerComptesDemo();
+  console.log(`  ✅ ${comptes.actives} compte(s) réactivé(s), ${comptes.deverrouilles} déverrouillé(s) — ${comptes.total - comptes.absents}/${comptes.total} du catalogue présents${comptes.absents ? ` (${comptes.absents} à créer via le seed de démonstration)` : ''}`);
 
   console.log('⏱️  1. KPI — réalignement des étapes de traitement (cartographie circuit cible)');
   const etapes = await realignerEtapesKpi();

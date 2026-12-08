@@ -1,0 +1,144 @@
+# ─── Alignement des données de démonstration (idempotent) ────────────────────
+#
+# Exécute prisma/seed-alignement.ts sur la base de DÉMONSTRATION déclarée
+# (secret DATABASE_URL_DEMO — JAMAIS de repli sur DATABASE_URL production) :
+#   • 0. ACTIVE tous les comptes du catalogue src/lib/comptes-demo.ts
+#        (actif=true + sessionVersion++ : révocation des sessions périmées)
+#        et les déverrouille (failedAttempts/lockoutUntil) ;
+#   • 1. KPI : purge puis re-seed des étapes source='MIGRATION' selon la
+#        cartographie du circuit cible (EN_ANALYSE → CONTROLE_MEDICAL,
+#        VALIDE → TECHNIQUE) — les étapes du circuit réel ne sont jamais
+#        touchées ;
+#   • 2-4. matricules, ayants droit (conjoint/enfants, codeFamille),
+#        cartographie réception TP/RD (numéro TP uniques, FACTURES
+#        INDIVIDUELLES dont la somme = montant réclamé, nombre de pièces
+#        déclaré) ;
+#   • vérifications intégrées : tout échec met le run en échec visiblement.
+# IDEMPOTENT : ré-exécutable sans doublon ni effet de bord.
+#
+# BUG-010 — même garde que le seed de démonstration : le secret
+# DATABASE_URL_DEMO est OBLIGATOIRE ; DATABASE_URL n'est transmis qu'en
+# RÉFÉRENCE DE REFUS (le script refuse si la cible = production).
+#
+# Sécurité : acquittement ALIGNEMENT_DATA=OUI obligatoire (le script pose
+# des données), URI masquée dans les logs.
+#
+# Secret requis : DATABASE_URL_DEMO (postgresql://… — masqué dans les logs).
+# Lancer : GitHub → Actions → « Alignement des données de démonstration ».
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: Alignement des données de démonstration
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmer:
+        description: "Taper OUI pour confirmer (ALIGNEMENT_DATA=OUI — modification des données de démonstration)"
+        type: string
+        required: true
+        default: ""
+      base_demo_confirmee:
+        description: "Je confirme que DATABASE_URL_DEMO pointe bien sur une base de DÉMONSTRATION"
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-seed-alignement
+  cancel-in-progress: false
+
+jobs:
+  alignement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Générer le client Prisma
+        run: npx prisma generate
+
+      - name: Contrôle de confirmation
+        run: |
+          if [ "${{ inputs.confirmer }}" != "OUI" ]; then
+            echo "::error::Confirmation absente — tapez OUI dans l'input « confirmer »."
+            exit 1
+          fi
+
+      - name: Garde — base de démonstration déclarée (BUG-010)
+        env:
+          CONFIRMEE: ${{ inputs.base_demo_confirmee }}
+          URL_DEMO: ${{ secrets.DATABASE_URL_DEMO }}
+        run: |
+          if [ -z "$URL_DEMO" ]; then
+            echo "::error title=Base de démonstration non déclarée::Secret DATABASE_URL_DEMO absent. Ce workflow ne retombe JAMAIS sur DATABASE_URL (production). Rien n'est modifié."
+            exit 1
+          fi
+          if [ "$CONFIRMEE" != "true" ]; then
+            echo "::error title=Confirmation manquante::Cochez « base_demo_confirmee » : l'alignement ne tourne que sur une base de DÉMONSTRATION."
+            exit 1
+          fi
+          echo "Garde workflow : cible = secret DATABASE_URL_DEMO uniquement (aucun repli sur DATABASE_URL)."
+
+      - name: Réveil de la base de démonstration Neon (compute en veille)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_DEMO }}
+        run: |
+          # Retrait de channel_binding (valeur invalide « exiger » héritée de Vercel → rejetée par libpq)
+          DATABASE_URL=$(printf '%s' "$DATABASE_URL" | sed -E -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g' -e 's/([?&])sslmode=[^&]*/\1sslmode=require/')
+          echo "::add-mask::${DATABASE_URL}"
+          # Neon suspend le compute après quelques minutes d'inactivité ; le premier
+          # accès peut dépasser le délai de connexion par défaut de Prisma (5 s).
+          pg_isready -d "$DATABASE_URL" --timeout=60 || true
+          ERR=""
+          for i in 1 2 3 4 5 6; do
+            if ERR="$(psql "$DATABASE_URL" -tAc "SELECT 1" 2>&1 >/dev/null)"; then
+              echo "Base joignable (tentative $i)."
+              exit 0
+            fi
+            echo "Base pas encore prête (tentative $i/6), nouvel essai dans 10 s…"
+            sleep 10
+          done
+          DETAIL="$(printf '%s' "$ERR" | tr '\n' ' ' | sed -E 's#postgres(ql)?://[^ ]+#<url-masquée>#g' | cut -c1-500)"
+          echo "::error title=Base injoignable::Neon n'a pas répondu après 6 tentatives. Détail psql : ${DETAIL}"
+          exit 1
+
+      - name: Alignement des données (activation des comptes + KPI + TP/RD)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_DEMO }}
+          # RÉFÉRENCE DE REFUS uniquement — jamais une cible d'exécution.
+          DATABASE_URL_PRODUCTION: ${{ secrets.DATABASE_URL }}
+          ALIGNEMENT_DATA: "OUI"
+          DECLENCHEUR: ${{ github.triggering_actor || github.actor }}
+          CONTEXTE_DECLENCHEMENT: ${{ github.event_name }} / run ${{ github.run_id }}
+        run: |
+          # Retrait de channel_binding + sslmode=require (Neon)
+          DATABASE_URL=$(printf '%s' "$DATABASE_URL" | sed -E -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g' -e 's/([?&])sslmode=[^&]*/\1sslmode=require/')
+          echo "::add-mask::${DATABASE_URL}"
+          # Délai de connexion Prisma étendu (défaut 5 s) pour absorber un réveil Neon.
+          case "$DATABASE_URL" in
+            *connect_timeout=*) ;;
+            *\?*) export DATABASE_URL="${DATABASE_URL}&connect_timeout=30" ;;
+            *)    export DATABASE_URL="${DATABASE_URL}?connect_timeout=30" ;;
+          esac
+          npx tsx prisma/seed-alignement.ts
+
+      - name: Synthèse
+        if: always()
+        run: |
+          echo "Déclencheur humain : ${{ github.triggering_actor || github.actor }} (${{ github.event_name }})."
+          echo "L'alignement affiche en fin d'exécution :"
+          echo "• l'activation du catalogue des comptes de démonstration (actifs, déverrouillés) ;"
+          echo "• le réalignement des étapes KPI (cartographie circuit cible) ;"
+          echo "• les matricules, ayants droit, catégories TP/RD, factures individuelles ;"
+          echo "• le résultat des vérifications intégrées (échec = workflow en échec)."
