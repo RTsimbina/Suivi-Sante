@@ -1,44 +1,51 @@
-# ─── Alignement des données de démonstration (idempotent) ────────────────────
+# ─── Alignement des données de test de la plateforme (base de RECETTE) ───────
 #
-# Exécute prisma/seed-alignement.ts sur la base de DÉMONSTRATION déclarée
-# (secret DATABASE_URL_DEMO — JAMAIS de repli sur DATABASE_URL production) :
-#   • 0. ACTIVE tous les comptes du catalogue src/lib/comptes-demo.ts
-#        (actif=true + sessionVersion++ : révocation des sessions périmées)
-#        et les déverrouille (failedAttempts/lockoutUntil) ;
-#   • 1. KPI : purge puis re-seed des étapes source='MIGRATION' selon la
+# Deux étapes sur la base de RECETTE (jeu de données de test DÉCLARÉ —
+# même cible que le workflow « Jeu de données de test (reset + seed) ») :
+#
+#   1. COMPTES DE DÉMONSTRATION — prisma/seed-demo.ts (SEED_DEMO=OUI) :
+#      crée/complète les 31 comptes du catalogue src/lib/comptes-demo.ts
+#      (upserts idempotents, mots de passe canoniques hors admin verrouillé)
+#      + référentiel KPI (objectifs, seuils) et liaisons portails ;
+#   2. ALIGNEMENT — prisma/seed-alignement.ts (ALIGNEMENT_DATA=OUI) :
+#      • ACTIVE tous les comptes du catalogue (actif=true + sessionVersion++
+#        : révocation des sessions périmées) et les déverrouille ;
+#      • KPI : purge puis re-seed des étapes source='MIGRATION' selon la
 #        cartographie du circuit cible (EN_ANALYSE → CONTROLE_MEDICAL,
-#        VALIDE → TECHNIQUE) — les étapes du circuit réel ne sont jamais
-#        touchées ;
-#   • 2-4. matricules, ayants droit (conjoint/enfants, codeFamille),
+#        VALIDE → TECHNIQUE) — jamais les étapes du circuit réel ;
+#      • matricules, ayants droit (conjoint/enfants, codeFamille),
 #        cartographie réception TP/RD (numéro TP uniques, FACTURES
 #        INDIVIDUELLES dont la somme = montant réclamé, nombre de pièces
 #        déclaré) ;
-#   • vérifications intégrées : tout échec met le run en échec visiblement.
+#      • vérifications intégrées : tout échec met le run en échec visiblement.
+#
 # IDEMPOTENT : ré-exécutable sans doublon ni effet de bord.
 #
-# BUG-010 — même garde que le seed de démonstration : le secret
-# DATABASE_URL_DEMO est OBLIGATOIRE ; DATABASE_URL n'est transmis qu'en
-# RÉFÉRENCE DE REFUS (le script refuse si la cible = production).
+# BUG-010/BUG-009 — garde de cible : le secret DATABASE_URL_RECETTE est
+# OBLIGATOIRE (absent → arrêt, rien n'est modifié) ; le secret DATABASE_URL
+# (production) n'est transmis qu'en RÉFÉRENCE DE REFUS : les deux scripts
+# refusent si la cible désigne la production (hôte/base, suffixe Neon
+# « -pooler » normalisé). La protection vit AUSSI dans les scripts
+# (verifierCibleNonProduction, scripts/garde-base.mjs).
 #
-# Sécurité : acquittement ALIGNEMENT_DATA=OUI obligatoire (le script pose
-# des données), URI masquée dans les logs.
-#
-# Secret requis : DATABASE_URL_DEMO (postgresql://… — masqué dans les logs).
-# Lancer : GitHub → Actions → « Alignement des données de démonstration ».
+# Secrets requis :
+#   DATABASE_URL_RECETTE (postgresql://… — base de test DÉCLARÉE, masquée)
+#   DATABASE_URL         (postgresql://… — production, référence de refus)
+# Lancer : GitHub → Actions → « Alignement des données de test (recette) ».
 # ─────────────────────────────────────────────────────────────────────────────
 
-name: Alignement des données de démonstration
+name: Alignement des données de test (recette)
 
 on:
   workflow_dispatch:
     inputs:
       confirmer:
-        description: "Taper OUI pour confirmer (ALIGNEMENT_DATA=OUI — modification des données de démonstration)"
+        description: "Taper OUI pour confirmer (SEED_DEMO + ALIGNEMENT_DATA=OUI — données de la base de RECETTE)"
         type: string
         required: true
         default: ""
-      base_demo_confirmee:
-        description: "Je confirme que DATABASE_URL_DEMO pointe bien sur une base de DÉMONSTRATION"
+      base_recette_confirmee:
+        description: "Je confirme que DATABASE_URL_RECETTE pointe bien sur la base de TEST (recette)"
         type: boolean
         required: true
         default: false
@@ -47,13 +54,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: db-seed-alignement
+  group: db-alignement-recette
   cancel-in-progress: false
 
 jobs:
   alignement:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
 
@@ -75,24 +82,24 @@ jobs:
             exit 1
           fi
 
-      - name: Garde — base de démonstration déclarée (BUG-010)
+      - name: Garde — base de recette déclarée (BUG-009/BUG-010)
         env:
-          CONFIRMEE: ${{ inputs.base_demo_confirmee }}
-          URL_DEMO: ${{ secrets.DATABASE_URL_DEMO }}
+          CONFIRMEE: ${{ inputs.base_recette_confirmee }}
+          URL_RECETTE: ${{ secrets.DATABASE_URL_RECETTE }}
         run: |
-          if [ -z "$URL_DEMO" ]; then
-            echo "::error title=Base de démonstration non déclarée::Secret DATABASE_URL_DEMO absent. Ce workflow ne retombe JAMAIS sur DATABASE_URL (production). Rien n'est modifié."
+          if [ -z "$URL_RECETTE" ]; then
+            echo "::error title=Base de recette non déclarée::Secret DATABASE_URL_RECETTE absent. Ce workflow ne retombe JAMAIS sur DATABASE_URL (production). Rien n'est modifié."
             exit 1
           fi
           if [ "$CONFIRMEE" != "true" ]; then
-            echo "::error title=Confirmation manquante::Cochez « base_demo_confirmee » : l'alignement ne tourne que sur une base de DÉMONSTRATION."
+            echo "::error title=Confirmation manquante::Cochez « base_recette_confirmee » : l'alignement ne tourne que sur la base de TEST (recette)."
             exit 1
           fi
-          echo "Garde workflow : cible = secret DATABASE_URL_DEMO uniquement (aucun repli sur DATABASE_URL)."
+          echo "Garde workflow : cible = secret DATABASE_URL_RECETTE uniquement (aucun repli sur DATABASE_URL)."
 
-      - name: Réveil de la base de démonstration Neon (compute en veille)
+      - name: Réveil de la base de recette Neon (compute en veille)
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL_DEMO }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL_RECETTE }}
         run: |
           # Retrait de channel_binding (valeur invalide « exiger » héritée de Vercel → rejetée par libpq)
           DATABASE_URL=$(printf '%s' "$DATABASE_URL" | sed -E -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g' -e 's/([?&])sslmode=[^&]*/\1sslmode=require/')
@@ -113,12 +120,14 @@ jobs:
           echo "::error title=Base injoignable::Neon n'a pas répondu après 6 tentatives. Détail psql : ${DETAIL}"
           exit 1
 
-      - name: Alignement des données (activation des comptes + KPI + TP/RD)
+      - name: Comptes de démonstration du catalogue (31 comptes — seed idempotent)
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL_DEMO }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL_RECETTE }}
           # RÉFÉRENCE DE REFUS uniquement — jamais une cible d'exécution.
           DATABASE_URL_PRODUCTION: ${{ secrets.DATABASE_URL }}
-          ALIGNEMENT_DATA: "OUI"
+          SEED_DEMO: "OUI"
+          REINIT_MDP_DEMO: "OUI"
+          REINIT_MDP_ADMIN_DEMO: ""
           DECLENCHEUR: ${{ github.triggering_actor || github.actor }}
           CONTEXTE_DECLENCHEMENT: ${{ github.event_name }} / run ${{ github.run_id }}
         run: |
@@ -131,14 +140,33 @@ jobs:
             *\?*) export DATABASE_URL="${DATABASE_URL}&connect_timeout=30" ;;
             *)    export DATABASE_URL="${DATABASE_URL}?connect_timeout=30" ;;
           esac
+          npx tsx prisma/seed-demo.ts
+
+      - name: Alignement des données (activation des comptes + KPI + TP/RD)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_RECETTE }}
+          # RÉFÉRENCE DE REFUS uniquement — jamais une cible d'exécution.
+          DATABASE_URL_PRODUCTION: ${{ secrets.DATABASE_URL }}
+          ALIGNEMENT_DATA: "OUI"
+          DECLENCHEUR: ${{ github.triggering_actor || github.actor }}
+          CONTEXTE_DECLENCHEMENT: ${{ github.event_name }} / run ${{ github.run_id }}
+        run: |
+          DATABASE_URL=$(printf '%s' "$DATABASE_URL" | sed -E -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g' -e 's/([?&])sslmode=[^&]*/\1sslmode=require/')
+          echo "::add-mask::${DATABASE_URL}"
+          case "$DATABASE_URL" in
+            *connect_timeout=*) ;;
+            *\?*) export DATABASE_URL="${DATABASE_URL}&connect_timeout=30" ;;
+            *)    export DATABASE_URL="${DATABASE_URL}?connect_timeout=30" ;;
+          esac
           npx tsx prisma/seed-alignement.ts
 
       - name: Synthèse
         if: always()
         run: |
           echo "Déclencheur humain : ${{ github.triggering_actor || github.actor }} (${{ github.event_name }})."
-          echo "L'alignement affiche en fin d'exécution :"
-          echo "• l'activation du catalogue des comptes de démonstration (actifs, déverrouillés) ;"
+          echo "Cible : base de RECETTE (secret DATABASE_URL_RECETTE — production jamais ciblée)."
+          echo "Le run affiche en fin d'exécution :"
+          echo "• les 31 comptes du catalogue créés/complétés (seed démo) puis TOUS actifs et déverrouillés ;"
           echo "• le réalignement des étapes KPI (cartographie circuit cible) ;"
-          echo "• les matricules, ayants droit, catégories TP/RD, factures individuelles ;"
+          echo "• les matricules, ayants droit, catégories TP/RD, numéros TP et factures individuelles ;"
           echo "• le résultat des vérifications intégrées (échec = workflow en échec)."
