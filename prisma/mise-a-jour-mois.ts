@@ -260,7 +260,7 @@ async function main(): Promise<void> {
     }
 
     if (d.categorie === 'REGLEMENT_PRESTATAIRE' && d.prestataireNormalise && d.factures) {
-      const prestataireRef = await prestataire(d.prestataireNormalise, d.prestataireNom, d.prestataireType);
+      const prestataireRef = await prestataire(d.prestataireNormalise, d.prestataireNom ?? d.beneficiaire, d.prestataireType ?? 'AUTRE');
       const dossier = await db.dossier.create({
         data: {
           numeroDossier: d.numeroDossier,
@@ -292,7 +292,7 @@ async function main(): Promise<void> {
       crees++;
       console.log(`  ✅ ${d.cle} créé (${dossier.numeroDossier}) — ${d.factures.length} facture(s), montant ${d.montant} Ar`);
     } else if (d.categorie === 'REMBOURSEMENT_ASSURE' && d.matriculeAssure && d.pieces) {
-      const assureRef = await assure(d.matriculeAssure, d.nomAssure);
+      const assureRef = await assure(d.matriculeAssure, d.nomAssure ?? d.beneficiaire);
       const dossier = await db.dossier.create({
         data: {
           numeroDossier: d.numeroDossier,
