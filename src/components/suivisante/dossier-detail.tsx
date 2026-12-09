@@ -18,7 +18,6 @@ import {
   DialogContent,
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import DossierHeader, { type OngletDossier } from './dossiers/dossier-header';
 import InfoTab from './dossiers/info-tab';
 import DicTab from './dossiers/dic-tab';
@@ -75,8 +74,11 @@ export default function DossierDetail({ dossierId, onClose }: DossierDetailProps
           onStatutChange={changerStatut}
         />
 
-        {/* Contenu de l'onglet actif */}
-        <ScrollArea className="flex-1 min-h-0">
+        {/* Contenu de l'onglet actif — défilement NATIF (barre toujours
+            visible) : max-h sur le conteneur, en-tête fixé, le corps défile.
+            Le ScrollArea Radix était utilisé sans enfant <ScrollBar> : aucune
+            barre n'était rendue et le bas du contenu restait inatteignable. */}
+        <div className="flex-1 min-h-0 overflow-y-auto">
           <div className="p-6">
             {activeTab === 'dic' && (
               <DicTab
@@ -116,7 +118,7 @@ export default function DossierDetail({ dossierId, onClose }: DossierDetailProps
             )}
             {activeTab === 'traitement' && <OngletTraitement dossierId={dossierId} statut={dossier.statut} />}
           </div>
-        </ScrollArea>
+        </div>
       </DialogContent>
     </Dialog>
   );
