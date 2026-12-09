@@ -103,6 +103,12 @@ describe('Formulaire de réception TP — factures individuelles regroupées sou
     expect(await screen.findByText('Réception TP — Factures du prestataire')).toBeInTheDocument();
     // Cartographie TP : le justificatif attendu est la facture du prestataire.
     expect(await screen.findByText('Justificatif — Facture du prestataire')).toBeInTheDocument();
+    // Miroir de la spécification : titre « Formulaire de réception – TP »,
+    // objectif et contrôles affichés sous les champs.
+    expect(await screen.findByText('Formulaire de réception – TP (Tiers payant / Règlement prestataire)')).toBeInTheDocument();
+    expect(screen.getByText(/Objectif : enregistrer les factures transmises par un prestataire/)).toBeInTheDocument();
+    expect(screen.getByText(/Vérifier l\u2019existence du numéro TP/)).toBeInTheDocument();
+    expect(screen.getByText(/Vérifier l\u2019unicité de la facture pour le prestataire concerné/)).toBeInTheDocument();
 
     await REMPLIR_TP(user);
     await user.selectOptions(comboboxAvec('p1'), 'p1');
@@ -194,7 +200,11 @@ describe('Formulaire de réception RD — remboursement direct de l\u2019assuré
     const user = userEvent.setup();
     render(<DossierForm defaultCategorie="REMBOURSEMENT_ASSURE" />);
 
-    expect(await screen.findByText('Nouveau dossier — Remboursement Assuré')).toBeInTheDocument();
+    expect(await screen.findByText('Formulaire de réception – RD (Remboursement direct / Remboursement assuré)')).toBeInTheDocument();
+    // Miroir de la spécification : objectif et contrôles affichés.
+    expect(screen.getByText(/Objectif : enregistrer la demande de remboursement/)).toBeInTheDocument();
+    expect(screen.getByText(/Vérifier l\u2019unicité du numéro/)).toBeInTheDocument();
+    expect(screen.getByText(/Structure de gestion recommandée : une demande RD peut comporter plusieurs pièces/)).toBeInTheDocument();
     expect(screen.queryByText('Réception TP — Factures du prestataire')).not.toBeInTheDocument();
     // Cartographie RD : référence principale + pièces déclarées.
     expect(screen.getByLabelText('Numéro de demande déclaré par l\'assuré')).toBeInTheDocument();
@@ -208,7 +218,7 @@ describe('Formulaire de réception RD — remboursement direct de l\u2019assuré
     const { postDossier } = installerFetch();
     const user = userEvent.setup();
     render(<DossierForm defaultCategorie="REMBOURSEMENT_ASSURE" />);
-    await screen.findByText('Nouveau dossier — Remboursement Assuré');
+    await screen.findByText('Formulaire de réception – RD (Remboursement direct / Remboursement assuré)');
 
     await REMPLIR_RD(user);
     await user.type(screen.getByLabelText('Numéro de demande déclaré par l\'assuré'), 'RD-2026-001');
@@ -235,7 +245,7 @@ describe('Formulaire de réception RD — remboursement direct de l\u2019assuré
     const { postDossier } = installerFetch();
     const user = userEvent.setup();
     render(<DossierForm defaultCategorie="REMBOURSEMENT_ASSURE" />);
-    await screen.findByText('Nouveau dossier — Remboursement Assuré');
+    await screen.findByText('Formulaire de réception – RD (Remboursement direct / Remboursement assuré)');
 
     await REMPLIR_RD(user);
     await user.type(screen.getByPlaceholderText('0.00'), '250000');
@@ -248,7 +258,7 @@ describe('Formulaire de réception RD — remboursement direct de l\u2019assuré
   it('affiche le champ Date de demande borné à aujourd\u2019hui (validité de la date)', async () => {
     installerFetch();
     render(<DossierForm defaultCategorie="REMBOURSEMENT_ASSURE" />);
-    await screen.findByText('Nouveau dossier — Remboursement Assuré');
+    await screen.findByText('Formulaire de réception – RD (Remboursement direct / Remboursement assuré)');
 
     const champ = screen.getByLabelText('Date de dépôt de la demande de remboursement') as HTMLInputElement;
     expect(champ).toBeInTheDocument();
@@ -263,7 +273,7 @@ describe('Formulaire de réception RD — remboursement direct de l\u2019assuré
     const { postDossier } = installerFetch();
     const user = userEvent.setup();
     render(<DossierForm defaultCategorie="REMBOURSEMENT_ASSURE" />);
-    await screen.findByText('Nouveau dossier — Remboursement Assuré');
+    await screen.findByText('Formulaire de réception – RD (Remboursement direct / Remboursement assuré)');
 
     await REMPLIR_RD(user);
     await user.type(screen.getByLabelText('Numéro de demande déclaré par l\'assuré'), 'RD-2026-001');

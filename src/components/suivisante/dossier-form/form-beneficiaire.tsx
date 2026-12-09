@@ -8,6 +8,7 @@
  */
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import Controle from './controle';
 import type { Societe, AssureOption, PrestataireOption } from './types';
 
 interface FormBeneficiaireProps {
@@ -67,19 +68,23 @@ export default function FormBeneficiaire({
           />
         </div>
         <div className="space-y-1.5">
-          <Label>Assuré</Label>
+          {/* Cartographie RD : « Identification assuré — vérifier son
+              existence et son affiliation » (spécification RD). */}
+          <Label>{estRemboursement ? 'Identification assuré' : 'Assuré'}</Label>
           <select value={assure} onChange={e => onAssureChange(e.target.value)} className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors">
             <option value="">Sélectionner...</option>
             {assuresList.filter(a => !societeId || a.societeId === societeId).map(a => (
               <option key={a.id} value={a.id}>{a.prenom ? `${a.prenom} ${a.nom}` : a.nom}{a.matricule ? ` [${a.matricule}]` : ''}{a.nSS ? ` (${a.nSS})` : ''}</option>
             ))}
           </select>
+          <Controle texte="Vérifier son existence et son affiliation." />
           {/* Cartographie RD : identification secondaire — le matricule patient
               est dérivé de l'assuré sélectionné (assuré principal ou
-              bénéficiaire rattaché), pas de saisie libre. */}
+              bénéficiaire rattaché), pas de saisie libre ; droits vérifiés
+              côté serveur (assuré actif, rattaché au souscripteur). */}
           {matriculePatient && (
             <p className="text-xs text-muted-foreground">
-              Matricule patient : <span className="font-medium text-foreground">{matriculePatient}</span> — assuré principal ou bénéficiaire rattaché
+              Matricule patient : <span className="font-medium text-foreground">{matriculePatient}</span> — assuré principal ou bénéficiaire rattaché ; contrôle : rattachement à l&apos;assuré et droits actifs vérifiés
             </p>
           )}
         </div>
@@ -96,20 +101,25 @@ export default function FormBeneficiaire({
             {estReglement
               ? 'Nom Société *'
               : estRemboursement
-                ? 'Souscripteur (entreprise souscriptrice) *'
+                ? 'Souscripteur *'
                 : 'Entreprise cliente *'}
           </Label>
           <select value={societeId} onChange={e => onSocieteChange(e.target.value)} className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors" required>
             <option value="">Sélectionner...</option>
             {societes.map(s => <option key={s.id} value={s.id}>{s.nom}</option>)}
           </select>
+          <Controle texte={estRemboursement
+            ? 'Vérifier le rattachement au contrat concerné.'
+            : 'Vérifier la cohérence du rattachement.'} />
         </div>
         <div className="space-y-1.5">
           <Label>Date des soins</Label>
           <Input type="date" value={dateSoins} onChange={e => onDateSoinsChange(e.target.value)} />
         </div>
         <div className="space-y-1.5">
-          <Label>{estReglement ? 'Prestataire (facturé) *' : 'Prestataire médical'}</Label>
+          {/* Cartographie TP : « Nom prestataire — vérifier que le prestataire
+              existe dans le référentiel » (spécification TP). */}
+          <Label>{estReglement ? 'Nom prestataire *' : 'Prestataire médical'}</Label>
           <select
             value={prestataire}
             onChange={e => onPrestataireChange(e.target.value)}
@@ -121,6 +131,7 @@ export default function FormBeneficiaire({
               <option key={p.id} value={p.id}>{p.nom} ({p.type})</option>
             ))}
           </select>
+          <Controle texte="Vérifier que le prestataire existe dans le référentiel." />
         </div>
       </div>
     </div>

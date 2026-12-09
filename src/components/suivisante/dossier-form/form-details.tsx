@@ -9,6 +9,7 @@
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { getPrestationSelectOptions } from '@/lib/prestations';
+import Controle from './controle';
 import { CATEGORIES, MOYENS } from './types';
 
 interface FormDetailsProps {
@@ -69,14 +70,16 @@ export default function FormDetails({
           </select>
         </div>
         <div className="space-y-1.5">
-          <Label>Catégorie</Label>
+          {/* Cartographie : le choix du flux détermine le formulaire (TP =
+              Règlement prestataire ; RD = Remboursement assuré). */}
+          <Label>Flux de réception (TP ou RD)</Label>
           <select value={categorieDossier} onChange={e => onCategorieChange(e.target.value)} className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors">
             <option value="">Sélectionner...</option>
             {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
           </select>
         </div>
         <div className="space-y-1.5">
-          <Label>{estReglement ? 'Montant global (Ar) *' : 'Montant réclamé (Ar) *'}</Label>
+          <Label>{estReglement ? 'Montant global facture (Ar) *' : 'Montant réclamé (Ar) *'}</Label>
           {estReglement ? (
             <Input
               type="number"
@@ -91,6 +94,9 @@ export default function FormDetails({
           ) : (
             <Input type="number" step="0.01" value={montantReclame} onChange={e => onMontantChange(e.target.value)} placeholder="0.00" required />
           )}
+          <Controle texte={estReglement
+            ? 'Vérifier la cohérence du montant et son format.'
+            : 'Vérifier la cohérence du montant avec les justificatifs.'} />
         </div>
         {/* Cartographie RD : référence principale de la demande — les pièces
             justificatives sont regroupées sous ce numéro (miroir du numéro
@@ -106,6 +112,7 @@ export default function FormDetails({
               aria-label="Numéro de demande déclaré par l'assuré"
               title="Référence principale du flux RD — les pièces justificatives sont regroupées sous ce numéro"
             />
+            <Controle texte={'Vérifier l\u2019unicité du numéro.'} />
           </div>
         )}
         {/* Cartographie RD : « Date de demande — vérifier la validité de la
@@ -123,13 +130,14 @@ export default function FormDetails({
               aria-label="Date de dépôt de la demande de remboursement"
               title="Date à laquelle l'assuré a déposé sa demande de remboursement — ne peut pas être dans le futur"
             />
+            <Controle texte="Vérifier la validité de la date." />
           </div>
         )}
         {/* Cartographie RD : « Nombre pièce — concordance avec les pièces
             enregistrées » (écart signalé dans le détail du dossier). */}
         {estRemboursement && (
           <div className="space-y-1.5">
-            <Label>Nombre de pièces justificatives</Label>
+            <Label>Nombre de pièces</Label>
             <Input
               type="number"
               min="0"
@@ -140,6 +148,7 @@ export default function FormDetails({
               aria-label="Nombre de pièces justificatives déclarées"
               title="Nombre de pièces déclarées par l'assuré — vérifier la concordance avec les pièces enregistrées"
             />
+            <Controle texte="Vérifier la concordance avec les pièces enregistrées." />
           </div>
         )}
         <div className="space-y-1.5">

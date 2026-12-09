@@ -43,6 +43,17 @@ export default function FormJustificatifs({
         <FileText className="size-4 text-brand-600" />
         {titre}
       </h4>
+      {/* Cartographie RD : « Structure de gestion recommandée » de la
+          spécification — la demande principale est distinguée de ses pièces
+          individuelles ; contrôle de présence/lisibilité/conformité affiché. */}
+      {categorieDossier === 'REMBOURSEMENT_ASSURE' && (
+        <p className="text-xs text-muted-foreground">
+          Structure de gestion recommandée : une demande RD peut comporter
+          plusieurs pièces justificatives — la demande principale est distinguée
+          de ses pièces individuelles. Contrôle : vérifier la présence, la
+          lisibilité et la conformité des justificatifs.
+        </p>
+      )}
       <div className="rounded-lg border-2 border-dashed border-muted-foreground/25 p-4 text-center hover:border-brand-400 transition-colors cursor-pointer" onClick={() => fileRef.current?.click()}>
         <Upload className="size-5 mx-auto text-muted-foreground mb-1" />
         <p className="text-xs text-muted-foreground">Cliquez pour ajouter des fichiers (PDF, JPG, PNG — max 10 Mo)</p>

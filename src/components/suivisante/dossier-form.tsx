@@ -37,14 +37,24 @@ export default function DossierForm({ onSuccess, defaultCategorie }: DossierForm
   return (
     <Card className="p-6">
       <form onSubmit={form.handleSubmit} className="space-y-6">
+        {/* Miroir de la spécification « Formulaire de réception » : le titre
+            et l'objectif suivent le flux choisi (TP = règlement direct du
+            prestataire ; RD = remboursement de l'assuré). */}
         <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
           <Plus className="size-5 text-brand-600" />
           {form.categorieDossier === 'REGLEMENT_PRESTATAIRE'
-            ? 'Nouveau dossier — Règlement Prestataire'
+            ? 'Formulaire de réception – TP (Tiers payant / Règlement prestataire)'
             : form.categorieDossier === 'REMBOURSEMENT_ASSURE'
-              ? 'Nouveau dossier — Remboursement Assuré'
-              : 'Nouveau dossier'}
+              ? 'Formulaire de réception – RD (Remboursement direct / Remboursement assuré)'
+              : 'Formulaire de réception — sélectionner le flux (TP ou RD)'}
         </h3>
+        <p className="text-sm text-muted-foreground">
+          {form.categorieDossier === 'REGLEMENT_PRESTATAIRE'
+            ? 'Objectif : enregistrer les factures transmises par un prestataire pour permettre leur contrôle, leur validation et leur règlement direct.'
+            : form.categorieDossier === 'REMBOURSEMENT_ASSURE'
+              ? 'Objectif : enregistrer la demande de remboursement présentée par l\u2019assuré après avoir avancé les frais médicaux.'
+              : 'Choisissez la catégorie du flux : TP (règlement direct du prestataire) ou RD (remboursement de l\u2019assuré).'}
+        </p>
 
         {/* Section 1: Bénéficiaire */}
         <FormBeneficiaire

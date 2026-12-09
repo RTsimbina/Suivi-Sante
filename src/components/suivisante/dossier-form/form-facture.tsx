@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Plus, Trash2 } from 'lucide-react';
 import { formatAr } from './types';
+import Controle from './controle';
 
 export interface LigneFacture {
   numeroFacture: string;
@@ -46,9 +47,10 @@ export default function FormFacture({
         Réception TP — Factures du prestataire
       </h4>
       <p className="text-xs text-muted-foreground">
-        Un même numéro TP peut regrouper plusieurs factures individuelles :
-        chaque facture garde son numéro et son montant, et le montant global du
-        dossier est la somme automatique de ses factures.
+        Structure de gestion recommandée : le modèle permet d&apos;enregistrer
+        plusieurs factures sous un même numéro TP — chaque facture garde son
+        numéro et son montant, et le montant global du dossier est la somme
+        automatique de ses factures.
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-1.5">
@@ -60,9 +62,10 @@ export default function FormFacture({
             required
             title="Référence principale du flux TP — les factures individuelles sont regroupées sous ce numéro"
           />
+          <Controle texte={'Vérifier l\u2019existence du numéro TP et éviter les doublons.'} />
         </div>
         <div className="space-y-1.5">
-          <Label>Date de réception *</Label>
+          <Label>Date réception *</Label>
           <Input
             type="date"
             value={dateReception}
@@ -71,6 +74,7 @@ export default function FormFacture({
             required
             title="Date à laquelle la facture ou le dossier est reçu — ne peut pas être dans le futur"
           />
+          <Controle texte="Vérifier la validité de la date." />
         </div>
       </div>
 
@@ -147,6 +151,9 @@ export default function FormFacture({
           </tfoot>
         </table>
       </div>
+      {/* Cartographie TP : contrôles de la spécification sur les factures
+          individuelles (unicité par prestataire) et le montant global. */}
+      <Controle texte={'Vérifier l\u2019unicité de la facture pour le prestataire concerné — le montant global facture correspond à la somme des factures (contrôlé côté serveur).'} />
     </div>
   );
 }
