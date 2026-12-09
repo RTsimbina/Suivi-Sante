@@ -505,6 +505,7 @@ model Assure {
   sexe              String?
   dateEffet         DateTime?                          // Date de début de couverture
   bareme            Float?                             // Coefficient de cotisation / garantie (ex: 0.8)
+  budgetAnnuel      Decimal?   @db.Decimal(18, 2)  // Budget annuel de la FAMILLE (saisi sur l'assuré principal) ; consommation recalculée depuis Dossier.montantPaye
   telephone         String?
   email             String?
   adresse           String?

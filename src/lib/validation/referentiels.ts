@@ -218,6 +218,18 @@ export const assureCreateSchema = assureCoreSchema;
 
 /** PUT /api/assures — tout optionnel sauf l'identifiant (societeId inclus :
  *  le changement de société est refusé côté route si des dossiers existent). */
+// Budget annuel d'une FAMILLE (porté par l'assuré principal) — saisi depuis
+// la vue Assurés > onglet « Budgets par famille ». number >= 0 ou null
+// (retrait du budget) ; stocké en Decimal(18,2), jamais négatif.
+export const assureBudgetSchema = z.object({
+  assureId: idSchema,
+  budgetAnnuel: z
+    .number({ message: "Le champ 'budgetAnnuel' doit être un nombre" })
+    .min(0, 'Le budget ne peut pas être négatif')
+    .max(999_999_999_999, 'Le budget dépasse la limite autorisée')
+    .nullable(),
+});
+
 export const assureUpdateSchema = z.object({
   id: idSchema,
   societeId: idSchema.optional(),

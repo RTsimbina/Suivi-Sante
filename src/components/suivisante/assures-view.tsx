@@ -8,12 +8,16 @@
  *  - orchestration : le hook useAssuresData centralise l'état et les
  *    traitements (listing, filtres, CRUD, import) ;
  *  - délégation : statistiques (stats-cards), barre d'actions (toolbar),
- *    registre des familles (familles-table) et formulaire (assure-form-dialog).
+ *    registre des familles (familles-table) et formulaire (assure-form-dialog) ;
+ *  - onglet « Budgets par famille » : budget annuel de chaque famille, saisi
+ *    sur l'assuré principal, regroupé par société (budgets-familles).
  * Les rôles éditeurs (ADMINISTRATEUR / TECHNIQUE) conservent l'accès aux
  * actions ; le comportement observable est verrouillé par le test de
  * caractérisation assures-view.test.tsx.
  */
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAssuresData } from './assures/use-assures-data';
+import BudgetsFamilles from './assures/budgets-familles';
 import StatsCards from './assures/stats-cards';
 import Toolbar from './assures/toolbar';
 import FamillesTable from './assures/familles-table';
@@ -30,6 +34,14 @@ export default function AssuresView({ userRole }: { userRole: string }) {
         titre="Assurés"
         description="Registre des bénéficiaires : assuré principal et ayants droit (conjoints, enfants) rattachés aux sociétés clientes. Dépliez une famille pour voir ses ayants droit, ajoutez ou modifiez un bénéficiaire."
       />
+      {/* ─── Onglets : registre des familles / budgets par société ─── */}
+      <Tabs defaultValue="familles" className="space-y-6">
+        <TabsList>
+          <TabsTrigger value="familles">Familles</TabsTrigger>
+          <TabsTrigger value="budgets">Budgets par famille</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="familles" className="space-y-6 mt-0">
       {/* ─── Stats ─── */}
       <StatsCards
         nbPrincipaux={d.nbPrincipaux}
@@ -66,6 +78,12 @@ export default function AssuresView({ userRole }: { userRole: string }) {
         changerPage={d.changerPage}
         totalBeneficiaires={d.nbPrincipaux + d.nbConjoints + d.nbEnfants}
       />
+        </TabsContent>
+
+        <TabsContent value="budgets" className="mt-0">
+          <BudgetsFamilles societes={d.societes} canEdit={canEdit} />
+        </TabsContent>
+      </Tabs>
 
       {/* ─── Dialog : Formulaire ─── */}
       <AssureFormDialog

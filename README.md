@@ -12,7 +12,7 @@ Next.js 16 (App Router) · React 19 · TypeScript · Prisma 6 · PostgreSQL (Neo
 
 | Module | Contenu |
 |---|---|
-| Référentiels | Sociétés clientes, prestataires (annuaire, groupes, liaison sociétés ↔ prestataires, exceptions de doublons), assurés et bénéficiaires |
+| Référentiels | Sociétés clientes, prestataires (annuaire, groupes, liaison sociétés ↔ prestataires, exceptions de doublons), assurés et bénéficiaires, budgets par famille (assurés) |
 | Dossiers et suivis | Réception, analyse, kanban, affectation en masse, commentaires, justificatifs, détection de doublons, numérotation automatique |
 | Contrats / appels de fonds | Contrats par société, appels de fonds et modes de calcul, suivi budgétaire |
 | Service technique | Barèmes par société (taux de couverture, plafonds), exclusions, calcul du ticket modérateur, imports ISA |

@@ -66,3 +66,26 @@ export function formatAge(d: string | null): string {
   if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--;
   return age >= 0 ? `${age} ans` : '';
 }
+
+// ─── Budgets par famille (onglet « Budgets » de la vue Assurés) ──────────────
+// Une famille = l'assuré PRINCIPAL + ses ayants droit ; le budget est saisi
+// sur le principal et la consommation est recalculée côté serveur depuis les
+// dossiers payés (montantPaye). Montants sérialisés en number par l'API.
+
+export interface FamilleBudget {
+  id: string;
+  nom: string;
+  prenom: string | null;
+  matricule: string | null;
+  societeId: string;
+  societeNom: string;
+  nbAyantsDroit: number;
+  budgetAnnuel: number | null;
+  budgetUtilise: number;
+  reste: number | null;
+}
+
+export interface FamilleBudgetsReponse {
+  familles: FamilleBudget[];
+  totaux: { familles: number; budgetTotal: number; consommeTotal: number; famillesSansBudget: number };
+}
