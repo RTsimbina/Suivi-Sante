@@ -1,3 +1,4 @@
+import 'dotenv/config';
 /**
  * diag-connexion-demo.ts — Diagnostic LECTURE SEULE de la connexion des comptes de démo.
  * ────────────────────────────────────────────────────────────────────────────
@@ -11,13 +12,14 @@
  * Sortie : rapport + annotation GitHub « Diagnostic connexion démo ».
  */
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { compare } from 'bcryptjs';
 import { COMPTES_DEMO, emailDemoNormalise } from '../src/lib/comptes-demo';
 import { ROLES } from '../src/lib/referentiels';
 import { resoudreLiaisonContactEntreprise } from '../src/lib/liaison-externe';
 import { resoudreLiaisonPrestataireAvecControle } from '../src/lib/liaison-prestataire';
 
-const db = new PrismaClient();
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 const MDP = { INTERNE: 'SuiviSante@2026', EXTERNE: 'Contact@2026' } as const;
 const lignes: string[] = [];
 const log = (l: string) => { lignes.push(l); console.log(l); };

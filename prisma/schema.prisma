@@ -1,5 +1,11 @@
 generator client {
-  provider = "prisma-client-js"
+  provider   = "prisma-client-js"
+  // Moteur client sans Rust (queryCompiler + driver adapters, GA depuis 6.15) :
+  // supprime le binaire query_engine (~45 Mo décompressé) de CHAQUE fonction
+  // serverless — 100 fonctions × 45 Mo ≈ 4,5 Go économisés par déploiement
+  // (Functions Storage Vercel). Toute instanciation de PrismaClient doit
+  // désormais passer un driver adapter (@prisma/adapter-pg) — voir src/lib/db.ts.
+  engineType = "client"
 }
 
 datasource db {

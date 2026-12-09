@@ -1,3 +1,4 @@
+import 'dotenv/config';
 /**
  * migrate-justificatifs-vers-blob.mjs — Migration PROGRESSIVE des
  * justificatifs historiques (data URI en base) vers le stockage objet
@@ -22,6 +23,7 @@
  * Variables : DATABASE_URL (base cible), BLOB_READ_WRITE_TOKEN (requis pour --apply).
  */
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, appendFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -35,7 +37,7 @@ const APPLY = args.includes('--apply');
 const limitIdx = args.indexOf('--limit');
 const LIMITE = limitIdx >= 0 ? parseInt(args[limitIdx + 1], 10) || 0 : 0;
 
-const db = new PrismaClient();
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
 // Même neutralisation que src/lib/storage.ts (nomFichierSecurise) — le module
 // applicatif est en TypeScript avec alias, non importable depuis ce script.

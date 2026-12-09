@@ -1,3 +1,4 @@
+import 'dotenv/config';
 /**
  * ─── Seed complémentaire : comptes de portail pour tester l'assistant ────────
  * Exécuter APRÈS prisma/seed.ts :
@@ -18,9 +19,10 @@
  * Couverture complète des comptes de démonstration : prisma/seed-demo.ts.
  */
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { hash } from 'bcryptjs';
 
-const db = new PrismaClient();
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 const PASSWORD = 'portail123';
 
 async function main() {

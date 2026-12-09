@@ -1,3 +1,4 @@
+import 'dotenv/config';
 /**
  * ─── Seed des comptes de DÉMONSTRATION — Suivi Santé ─────────────────────────
  *
@@ -27,6 +28,7 @@
  * environnements de développement / test).
  */
 import { PrismaClient, Prisma } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { hash } from 'bcryptjs';
 import {
   COMPTES_DEMO,
@@ -43,7 +45,7 @@ import { resoudreLiaisonPrestataireAvecControle } from '../src/lib/liaison-prest
 import { verifierCibleNonProduction } from '../scripts/garde-base.mjs';
 import { semerEtapesKpi, type Rotation } from './lib-seed-demo';
 
-const db = new PrismaClient();
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
 const PWD_INTERNE = 'SuiviSante@2026';
 const PWD_EXTERNE = 'Contact@2026';

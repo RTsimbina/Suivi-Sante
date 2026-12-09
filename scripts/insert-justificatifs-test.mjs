@@ -1,11 +1,13 @@
+import 'dotenv/config';
 /**
  * Insère des justificatifs de test (data URI) dans la base locale pour
  * valider scripts/migrate-justificatifs-vers-blob.mjs :
  * 2 lignes valides (PDF, PNG) + 1 ligne volontairement corrompue.
  */
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 
-const db = new PrismaClient();
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
 // Un dossier réel du seed
 const dossier = await db.dossier.findFirst({ select: { id: true, numeroDossier: true } });

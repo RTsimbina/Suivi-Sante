@@ -1,3 +1,4 @@
+import 'dotenv/config';
 /**
  * R4 — Validation TRACÉE des délais cibles et seuils d'alerte du module KPI.
  * ────────────────────────────────────────────────────────────────────────────
@@ -24,8 +25,9 @@
  */
 
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 
-const db = new PrismaClient();
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
 // ─── Référentiel validé (R4) — miroir des constantes du module KPI ───────────
 

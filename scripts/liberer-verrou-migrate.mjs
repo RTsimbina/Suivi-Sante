@@ -1,3 +1,4 @@
+import 'dotenv/config';
 // liberer-verrou-migrate.mjs — Libération du verrou consultatif Prisma.
 //
 // Incident récurrent : une exécution interrompue de `prisma migrate deploy`
@@ -17,10 +18,11 @@
 // (cf. workflow « Migration base de données » — input liberer_verrou).
 
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 
 const LOCK_ID = 72707369; // verrou consultatif utilisé par prisma migrate
 
-const prisma = new PrismaClient();
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
 const json = (v) => JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? x.toString() : x));
 

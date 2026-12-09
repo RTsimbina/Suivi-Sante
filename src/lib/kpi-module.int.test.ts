@@ -18,6 +18,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 import ExcelJS from 'exceljs';
 import { matchPermission } from '@/lib/api-permissions';
 import { logParametreChange } from '@/lib/audit-log';
@@ -32,7 +33,7 @@ import {
 import { genererExcelKpi } from '@/lib/kpi-export';
 
 const URL_RECETTE = process.env.DATABASE_URL_RECETTE ?? process.env.DATABASE_URL;
-const db = new PrismaClient({ datasourceUrl: URL_RECETTE });
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: URL_RECETTE }) });
 
 const SOC = 'kpi-int-soc';
 const G1 = 'kpi-int-gest1';
@@ -50,6 +51,9 @@ async function sync(ctx: Parameters<typeof synchroniserEtapes>[1]) {
 
 describe.skipIf(!URL_RECETTE)('Module KPI — intégration PostgreSQL réelle', () => {
   beforeAll(async () => {
+    // Vitest v4 exécute les hooks même quand la suite est sautée (skipIf) :
+    // sans URL de recette, on sort immédiatement — aucune requête.
+    if (!URL_RECETTE) return;
     // Nettoyage idempotent
     await db.etapeTraitement.deleteMany({ where: { dossier: { societeId: SOC } } });
     await db.objectifDelai.deleteMany({ where: { service: { in: ['ACCUEIL', 'TECHNIQUE'] }, creeParId: { in: [ADMIN, ''] } } });
@@ -82,6 +86,7 @@ describe.skipIf(!URL_RECETTE)('Module KPI — intégration PostgreSQL réelle', 
   });
 
   afterAll(async () => {
+    if (!URL_RECETTE) return;
     await db.etapeTraitement.deleteMany({ where: { dossier: { societeId: SOC } } });
     await db.objectifDelai.deleteMany({ where: { creeParId: { in: [ADMIN, ''] } } });
     await db.dossier.deleteMany({ where: { societeId: SOC } });

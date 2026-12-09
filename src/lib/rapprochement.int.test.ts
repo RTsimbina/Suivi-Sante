@@ -15,11 +15,12 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { executerRapprochement } from './rapprochement';
 import { RAPPROCHEMENT_CORRESPONDANCES, RAPPROCHEMENT_STATUTS, RAPPROCHEMENT_ANOMALIES } from './statuts';
 
 const URL_RECETTE = process.env.DATABASE_URL_RECETTE ?? process.env.DATABASE_URL;
-const db = new PrismaClient({ datasourceUrl: URL_RECETTE });
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: URL_RECETTE }) });
 
 const SOC = 'rappro-int-soc';
 const D_OK = 'rappro-int-ok';
@@ -27,6 +28,9 @@ const D_ECART = 'rappro-int-ecart';
 
 describe.skipIf(!URL_RECETTE)('Rapprochement ISA × Comptabilité — intégration PostgreSQL réelle', () => {
   beforeAll(async () => {
+    // Vitest v4 exécute les hooks même quand la suite est sautée (skipIf) :
+    // sans URL de recette, on sort immédiatement — aucune requête.
+    if (!URL_RECETTE) return;
     // Nettoyage idempotent (ordre FK inverse)
     await db.rapprochementLigne.deleteMany({ where: { dossier: { societeId: SOC } } });
     await db.dossier.deleteMany({ where: { societeId: SOC } });
@@ -57,6 +61,7 @@ describe.skipIf(!URL_RECETTE)('Rapprochement ISA × Comptabilité — intégrati
   });
 
   afterAll(async () => {
+    if (!URL_RECETTE) return;
     await db.rapprochementLigne.deleteMany({ where: { dossier: { societeId: SOC } } });
     await db.dossier.deleteMany({ where: { societeId: SOC } });
     await db.societe.deleteMany({ where: { id: SOC } });

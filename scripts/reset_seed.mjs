@@ -1,3 +1,4 @@
+import 'dotenv/config';
 // ─── Réinitialisation du jeu de données de test — Suivi-Santé ───────────────
 // Purge des données métier (ordre FK) puis injection d'un nouveau jeu où
 // CHAQUE société cliente possède SES PROPRES données couvrant JANVIER →
@@ -30,13 +31,14 @@
 //           DATABASE_URL_RECETTE=<uri-recette> CIBLE_PURGE=RECETTE
 //           FICHIER_SAUVEGARDE=backups/suivi-sante-….dump node scripts/reset_seed.mjs
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { hash } from 'bcryptjs';
 import {
   verifierCibleRecette,
   exigerSauvegardeVerifiee,
 } from './garde-base.mjs';
 
-const db = new PrismaClient();
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
 const PWD_INTERNE = 'SuiviSante@2026';   // comptes internes de test
 const PWD_EXTERNE = 'Contact@2026';      // comptes externes (CONTACT_ENTREPRISE / PORTAIL_CLIENT)

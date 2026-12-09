@@ -139,7 +139,8 @@ export function deriveStatutFacture(d: DossierPourStatut): StatutFacture {
  * seuls les 4 derniers caractères restent lisibles) — re-exporté ici pour
  * compatibilité avec les imports historiques du portail prestataire.
  */
-export { masquerNss } from './nss';
+// Module PUR (importable côté client) : nss-pure n'atteint jamais db/audit-log.
+export { masquerNss } from './nss-pure';
 
 /** Traduit un statut de dossier (workflow plateforme) en libellé français. */
 export const STATUT_DOSSIER_LABELS: Record<string, string> = {

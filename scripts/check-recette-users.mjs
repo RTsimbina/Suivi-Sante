@@ -1,7 +1,9 @@
+import 'dotenv/config';
 /** Vérifie le contenu de la base de recette locale (comptes créés par le seed). */
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 
-const db = new PrismaClient();
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
 const nb = await db.utilisateur.count();
 console.log('NB_UTILISATEURS =', nb);

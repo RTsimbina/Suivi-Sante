@@ -1,3 +1,4 @@
+import 'dotenv/config';
 /**
  * Backfill KPI — crée les étapes de traçabilité (périodes de responsabilité)
  * pour les dossiers EXISTANTS, à partir des données disponibles :
@@ -17,8 +18,9 @@
  */
 
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 
-const db = new PrismaClient();
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
 interface EntreeHistorique {
   date?: string;

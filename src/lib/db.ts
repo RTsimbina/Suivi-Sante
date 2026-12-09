@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client'
+import { PrismaPg } from '@prisma/adapter-pg'
 // Effet de bord voulu : sérialisation JSON des Decimal en number (affichage).
 // Les calculs métier restent en Decimal — voir src/lib/money.ts.
 import './decimal-serialization'
@@ -49,7 +50,10 @@ export function uriBaseResolue(): string | undefined {
 export const db =
   globalForPrisma.prisma ??
   new PrismaClient({
-    datasourceUrl: resoudreUriBase(),
+    // Moteur client sans Rust (schema.prisma : engineType = "client") — la
+    // connexion passe par node-postgres (@prisma/adapter-pg) au lieu du binaire
+    // query_engine, allégeant chaque fonction serverless de ~45 Mo.
+    adapter: new PrismaPg({ connectionString: resoudreUriBase() }),
     log: ['error'],
   })
 

@@ -23,13 +23,14 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 
 const URL_RECETTE = process.env.DATABASE_URL_RECETTE ?? process.env.DATABASE_URL;
 
 // Deux sessions PostgreSQL DISTINCTES = deux transactions concurrentes réelles.
-const t1 = new PrismaClient({ datasourceUrl: URL_RECETTE });
-const t2 = new PrismaClient({ datasourceUrl: URL_RECETTE });
-const admin = new PrismaClient({ datasourceUrl: URL_RECETTE });
+const t1 = new PrismaClient({ adapter: new PrismaPg({ connectionString: URL_RECETTE }) });
+const t2 = new PrismaClient({ adapter: new PrismaPg({ connectionString: URL_RECETTE }) });
+const admin = new PrismaClient({ adapter: new PrismaPg({ connectionString: URL_RECETTE }) });
 
 const SOC = 'test-conc-soc';
 const ASR = 'test-conc-assure';
@@ -50,6 +51,9 @@ async function consommer(session: PrismaClient): Promise<number> {
 
 describe.skipIf(!URL_RECETTE)('Concurrence PostgreSQL réelle — verrous FOR UPDATE sur plafond annuel', () => {
   beforeAll(async () => {
+    // Vitest v4 exécute les hooks même quand la suite est sautée (skipIf) :
+    // sans URL de recette, on sort immédiatement — aucune requête.
+    if (!URL_RECETTE) return;
     // Nettoyage de tout reste d'exécution précédente (idempotence)
     await admin.dossier.deleteMany({ where: { societeId: SOC } });
     await admin.bareme.deleteMany({ where: { societeId: SOC } });
@@ -65,6 +69,7 @@ describe.skipIf(!URL_RECETTE)('Concurrence PostgreSQL réelle — verrous FOR UP
   });
 
   afterAll(async () => {
+    if (!URL_RECETTE) return;
     await admin.dossier.deleteMany({ where: { societeId: SOC } });
     await admin.bareme.deleteMany({ where: { societeId: SOC } });
     await admin.assure.deleteMany({ where: { societeId: SOC } });

@@ -22,6 +22,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -120,7 +121,7 @@ async function main() {
   executer('npm', ['run', 'db:seed'], URL_SOURCE, 'seed source');
   executer('node', ['scripts/insert-justificatifs-test.mjs'], URL_SOURCE, 'justificatifs test');
 
-  const dbSource = new PrismaClient({ datasources: { db: { url: URL_SOURCE } } });
+  const dbSource = new PrismaClient({ adapter: new PrismaPg({ connectionString: URL_SOURCE }) });
   // Empreintes AVANT sauvegarde
   const justifsAvant = await dbSource.$queryRawUnsafe(
     `SELECT id, "nomFichier", "chemin" FROM "Justificatif" ORDER BY id`
@@ -140,7 +141,7 @@ async function main() {
   pgCible = new EmbeddedPostgres({ databaseDir: `${RACINE}/cible/data`, user: USER, password: PASSWORD, port: PORT_CIBLE, persistent: true });
   await pgCible.initialise(); await pgCible.start(); await pgCible.createDatabase(DATABASE);
   executer('npx', ['prisma', 'migrate', 'deploy'], URL_CIBLE, 'migrate deploy cible (structure)');
-  const dbCible = new PrismaClient({ datasources: { db: { url: URL_CIBLE } } });
+  const dbCible = new PrismaClient({ adapter: new PrismaPg({ connectionString: URL_CIBLE }) });
   const totalLignes = await restaurer(dbCible, dumpDonnees);
   console.log(`   total restauré : ${totalLignes} ligne(s)`);
 

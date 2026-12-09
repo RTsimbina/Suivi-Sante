@@ -1,3 +1,4 @@
+import 'dotenv/config';
 /**
  * verifier-sync-comptes-demo.ts — Contrôle de cohérence BASE ↔ CATALOGUE.
  * ────────────────────────────────────────────────────────────────────────────
@@ -12,9 +13,10 @@
  * Sortie : rapport lisible + code retour 1 si un compte du catalogue manque.
  */
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { COMPTES_DEMO, emailDemoNormalise } from '../src/lib/comptes-demo';
 
-const db = new PrismaClient();
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
 async function main() {
   const enBase = await db.utilisateur.findMany({

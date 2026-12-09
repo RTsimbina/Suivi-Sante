@@ -1,3 +1,4 @@
+import 'dotenv/config';
 /**
  * seed-alignement.ts — ALIGNEMENT des données de test de la plateforme.
  * ────────────────────────────────────────────────────────────────────────────
@@ -32,6 +33,7 @@
  * (réserver aux environnements de développement / test).
  */
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { verifierCibleNonProduction } from '../scripts/garde-base.mjs';
 import {
   semerEtapesKpi, statutFacture, repartir, hashGraine,
@@ -39,7 +41,7 @@ import {
 } from './lib-seed-demo';
 import { COMPTES_DEMO, emailDemoNormalise, type ServiceDemo } from '../src/lib/comptes-demo';
 
-const db = new PrismaClient();
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
 // ─── Noms de démonstration (ayants droit) ────────────────────────────────────
 const NOMS = ['RAKOTO', 'RANDRIA', 'RASOLO', 'RABEMA', 'RAHARI'];

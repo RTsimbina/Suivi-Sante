@@ -1,3 +1,4 @@
+import { PrismaPg } from '@prisma/adapter-pg';
 /**
  * test-audit-immutability.mjs — Test d'échec d'écriture directe du journal
  * d'audit (P1 « Durcir l'immuabilité du journal en base »).
@@ -102,7 +103,7 @@ const PG_URL = "postgresql://postgres:password@127.0.0.1:54333/audit_immutable_t
 const { PrismaClient } = await import("@prisma/client");
 const db = new PrismaClient({
   log: ["error"],
-  datasources: { db: { url: PG_URL } },
+  adapter: new PrismaPg({ connectionString: PG_URL }),
 });
 
 try {
