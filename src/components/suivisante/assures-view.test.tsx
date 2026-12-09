@@ -315,7 +315,7 @@ describe('Assurés — création, édition, suppression (rôle ADMINISTRATEUR)',
     });
   });
 
-  it('supprime en deux temps (confirmation inline puis DELETE)', async () => {
+  it('supprime après confirmation (AlertDialog uniforme) puis DELETE', async () => {
     const user = userEvent.setup();
     const fm = stubFetch();
     renderAssures();
@@ -325,9 +325,9 @@ describe('Assurés — création, édition, suppression (rôle ADMINISTRATEUR)',
     // son bouton de suppression est ciblé via la ligne du tableau.
     const rowP2 = screen.getByText('Be Randria').closest('tr') as HTMLElement;
     await user.click(within(rowP2).getByRole('button', { name: /Supprimer l'assuré/ }));
-    // Confirmation inline : bouton « Oui » + annulation possible
-    expect(within(rowP2).getByRole('button', { name: /Oui/ })).toBeInTheDocument();
-    await user.click(within(rowP2).getByRole('button', { name: /Oui/ }));
+    // Confirmation uniforme : AlertDialog partagé (portail hors de la ligne)
+    const confirmer = await screen.findByRole('button', { name: 'Oui, supprimer' });
+    await user.click(confirmer);
 
     await waitFor(() => {
       const del = fm.mock.calls.find(
@@ -338,7 +338,7 @@ describe('Assurés — création, édition, suppression (rôle ADMINISTRATEUR)',
     });
   });
 
-  it('annule la confirmation de suppression (bouton croix)', async () => {
+  it('annule la confirmation de suppression (bouton Annuler)', async () => {
     const user = userEvent.setup();
     const fm = stubFetch();
     renderAssures();
@@ -346,8 +346,7 @@ describe('Assurés — création, édition, suppression (rôle ADMINISTRATEUR)',
 
     const rowP2 = screen.getByText('Be Randria').closest('tr') as HTMLElement;
     await user.click(within(rowP2).getByRole('button', { name: /Supprimer l'assuré/ }));
-    await user.click(within(rowP2).getByRole('button', { name: /Annuler la suppression/ }));
-    expect(within(rowP2).queryByRole('button', { name: /Oui/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
     expect(fm.mock.calls.some(([u, i]) => (i as RequestInit | undefined)?.method === 'DELETE')).toBe(false);
   });
 });

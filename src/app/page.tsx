@@ -7,7 +7,7 @@ import {
   LayoutDashboard, Inbox, Wrench, Calculator, Brain, MessageCircle,
   FileText, Menu, X, Sparkles, Globe, Upload, FileBarChart, Plus,
   Heart, Stethoscope, Building2, Zap, HeartPulse, Shield, Users,
-  TrendingUp, Gauge,
+  TrendingUp, Gauge, LifeBuoy,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -40,8 +40,9 @@ import JournalView from '@/components/suivisante/journal-view';
 import ProfilView from '@/components/suivisante/profil-view';
 import KpiCollaborateursView from '@/components/suivisante/kpi-collaborateurs/kpi-collaborateurs-view';
 import MaPerformanceView from '@/components/suivisante/kpi-collaborateurs/ma-performance-view';
+import AideView from '@/components/suivisante/aide-view';
 
-type View = 'direction' | 'dossiers' | 'technique' | 'comptabilite' | 'import' | 'reporting' | 'ia' | 'chat' | 'portail' | 'assures' | 'prestataires' | 'societes' | 'utilisateurs' | 'profil' | 'configuration' | 'sante' | 'journal' | 'kpi-collaborateurs' | 'ma-performance';
+type View = 'direction' | 'dossiers' | 'technique' | 'comptabilite' | 'import' | 'reporting' | 'ia' | 'chat' | 'portail' | 'assures' | 'prestataires' | 'societes' | 'utilisateurs' | 'profil' | 'configuration' | 'sante' | 'journal' | 'kpi-collaborateurs' | 'ma-performance' | 'aide';
 
 interface Kpis {
   direction: { totalRecus: number; totalTraites: number; totalPayes: number; totalRejetes: number; delaiMoyenGlobal: number; montantTotalReclame: number; montantTotalPaye: number; tauxRejet: number };
@@ -79,6 +80,10 @@ const allNavItems: { key: View; label: string; icon: typeof LayoutDashboard; bad
   { key: 'ia', label: 'Intelligence IA', icon: Brain, badge: 'IA', section: 'IA', roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
   { key: 'chat', label: 'Assistant IA', icon: MessageCircle, badge: 'Questions', section: 'IA', roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
   { key: 'portail', label: 'Portail Client', icon: Globe, badge: 'Demo', section: 'CLIENT', roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
+  // Aide & prise en main : visible de TOUS les rôles internes — un nouvel
+  // utilisateur y trouve la navigation, le circuit d'un dossier, le rôle de
+  // chaque module et le glossaire (aucune page d'aide n'existait avant).
+  { key: 'aide', label: 'Aide & Prise en main', icon: LifeBuoy, section: 'AIDE', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'RESPONSABLE_SERVICE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
 ];
 
 /** Vues concernées par le filtre de période (la barre n'y est affichée que pour elles). */
@@ -379,6 +384,7 @@ function ContenuSante() {
           {isViewAllowed && view === 'sante' && <SanteView />}
           {isViewAllowed && view === 'kpi-collaborateurs' && <KpiCollaborateursView />}
           {isViewAllowed && view === 'ma-performance' && <MaPerformanceView />}
+          {isViewAllowed && view === 'aide' && <AideView />}
         </main>
       </div>
     </div>

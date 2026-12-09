@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { RefreshCw, MessageSquare, Trash2, XCircle, Loader2, Settings } from 'lucide-react';
+import ConfirmationSuppression from '../confirmation-suppression';
 import { CANAL_COLORS, formatDate } from './types';
 import type { MessageBot } from './types';
 
@@ -92,24 +93,22 @@ export default function BotsHistorique({
                         <p className="text-sm text-foreground whitespace-pre-wrap">{msg.reponse}</p>
                       </div>
                     </div>
-                    {deleteConfirm === msg.id ? (
-                      <div className="flex flex-col gap-1 shrink-0">
-                        <Button variant="destructive" size="sm" className="h-6 text-[10px] px-2" onClick={() => onDelete(msg.id)}>Oui</Button>
-                        <Button variant="ghost" size="sm" className="h-6 text-[10px] px-1" onClick={() => onDeleteConfirmChange(null)} aria-label="Annuler la suppression">
-                          <XCircle className="h-3 w-3" />
-                        </Button>
-                      </div>
-                    ) : (
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400 hover:text-red-600 shrink-0" onClick={() => onDeleteConfirmChange(msg.id)} aria-label="Supprimer ce message">
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400 hover:text-red-600 shrink-0" onClick={() => onDeleteConfirmChange(msg.id)} aria-label="Supprimer ce message">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
                   </div>
                 </div>
               ))}
             </div>
           )}
         </CardContent>
+        <ConfirmationSuppression
+          open={!!deleteConfirm}
+          onOpenChange={(o) => { if (!o) onDeleteConfirmChange(null); }}
+          titre="Supprimer ce message bot ?"
+          description="L'échange question/réponse sera définitivement retiré de l'historique. Cette action est irréversible."
+          onConfirmer={() => { if (deleteConfirm) onDelete(deleteConfirm); }}
+        />
       </Card>
     </div>
   );

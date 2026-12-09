@@ -284,8 +284,8 @@ describe('PrestatairesView — caractérisation', () => {
     expect(unlink).toBeDefined();
     await user.click(unlink!);
 
-    // Confirmation en deux temps
-    const confirmer = await within(row).findByRole('button', { name: 'Confirmer' });
+    // Confirmation uniforme : AlertDialog partagé (portail hors de la ligne)
+    const confirmer = await screen.findByRole('button', { name: 'Oui, supprimer' });
     await user.click(confirmer);
 
     await waitFor(() => {

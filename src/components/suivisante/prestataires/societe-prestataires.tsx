@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import ConfirmationSuppression from '../confirmation-suppression';
 import { cn } from '@/lib/utils';
 
 import { SocieteItem, LienPS, StatutFilter, TYPE_LABELS, TYPE_COLORS } from './types';
@@ -269,29 +270,13 @@ export default function SocietePrestataires({
                         {/* Bouton retirer */}
                         {canEdit && (
                           <td className="py-2.5 px-3 text-right">
-                            {deleteConfirm === l.id ? (
-                              <div className="flex items-center justify-end gap-1">
-                                <button
-                                  onClick={() => onUnlink(l.id)}
-                                  className="px-2 py-1 text-[10px] rounded bg-red-600 text-white hover:bg-red-700 cursor-pointer"
-                                >
-                                  Confirmer
-                                </button>
-                                <button
-                                  onClick={onCancelDelete}
-                                  className="px-2 py-1 text-[10px] rounded bg-muted hover:bg-muted/80 cursor-pointer"
-                                >
-                                  Annuler
-                                </button>
-                              </div>
-                            ) : (
-                              <button
-                                onClick={() => onDeleteConfirm(l.id)}
-                                className="p-1 rounded hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
-                              >
-                                <Unlink className="h-3.5 w-3.5 text-muted-foreground hover:text-red-500" />
-                              </button>
-                            )}
+                            <button
+                              onClick={() => onDeleteConfirm(l.id)}
+                              className="p-1 rounded hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                              aria-label="Retirer ce prestataire"
+                            >
+                              <Unlink className="h-3.5 w-3.5 text-muted-foreground hover:text-red-500" />
+                            </button>
                           </td>
                         )}
                       </tr>
@@ -323,6 +308,13 @@ export default function SocietePrestataires({
           </CardContent>
         </Card>
       )}
+      <ConfirmationSuppression
+        open={!!deleteConfirm}
+        onOpenChange={(o) => { if (!o) onCancelDelete(); }}
+        titre="Retirer ce prestataire ?"
+        description="La société ne sera plus conventionnée avec ce prestataire : ses actes seront refusés automatiquement. Cette action est irréversible."
+        onConfirmer={() => { if (deleteConfirm) onUnlink(deleteConfirm); }}
+      />
     </div>
   );
 }

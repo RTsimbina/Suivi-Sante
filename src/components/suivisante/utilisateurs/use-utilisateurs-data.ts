@@ -32,7 +32,6 @@ export function useUtilisateursData() {
   const [liaison, setLiaison] = useState<LiaisonInfo | null>(null);
 
   // Suppression
-  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   // ─── Fetch ────────────────────────────────────────────────────────────────
@@ -215,7 +214,7 @@ export function useUtilisateursData() {
       setDialogOpen(false);
       fetchUtilisateurs();
     } catch {
-      toast.error('Erreur reseau');
+      toast.error('Erreur réseau');
     } finally {
       setSubmitting(false);
     }
@@ -252,8 +251,7 @@ export function useUtilisateursData() {
         toast.error(data.erreur || 'Erreur lors de la suppression');
         return;
       }
-      toast.success(data.message || 'Utilisateur supprime.');
-      setDeleteConfirm(null);
+      toast.success(data.message || 'Utilisateur supprimé.');
       fetchUtilisateurs();
     } catch {
       toast.error('Erreur reseau');
@@ -279,6 +277,6 @@ export function useUtilisateursData() {
     // liaison CONTACT_ENTREPRISE
     societes, liaison,
     // actions ligne
-    toggleActif, supprimer, deleteConfirm, setDeleteConfirm, deleting,
+    toggleActif, supprimer, deleting,
   };
 }

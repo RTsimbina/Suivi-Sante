@@ -24,6 +24,7 @@ import { useSocietesList } from './societes/use-societes-list';
 import ViewHeader from './view-header';
 import { useContacts } from './societes/use-contacts';
 import SocietesList from './societes/societes-list';
+import ConfirmationSuppression from './confirmation-suppression';
 import SocieteDetail from './societes/societe-detail';
 import type { Societe, DetailTab } from './societes/types';
 
@@ -191,6 +192,10 @@ export default function SocietesView({ userRole }: Props) {
           <CardContent className="text-center py-12 text-muted-foreground">
             <Building2 className="h-10 w-10 mx-auto mb-2 opacity-30" />
             <p className="text-sm">Aucune société trouvée</p>
+            <p className="text-xs mt-1">Créez la première société cliente pour démarrer.</p>
+            <Button onClick={list.openCreate} className="mt-4 bg-brand-600 hover:bg-brand-700 text-white h-9 text-sm">
+              <Plus className="h-4 w-4 mr-1.5" /> Ajouter une société
+            </Button>
           </CardContent>
         </Card>
       ) : (
@@ -307,30 +312,14 @@ export default function SocietesView({ userRole }: Props) {
         </DialogContent>
       </Dialog>
 
-      {/* ─── Dialog : Confirmation de suppression ─── */}
-      <Dialog open={!!list.deleteConfirm} onOpenChange={() => list.setDeleteConfirm(null)}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-red-600">
-              <AlertTriangle className="h-5 w-5" />
-              Confirmer la suppression
-            </DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            Cette action est irréversible. La société et tous ses barèmes associés seront supprimés.
-          </p>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" onClick={() => list.setDeleteConfirm(null)} className="h-8 text-sm">Annuler</Button>
-            <Button
-              variant="destructive"
-              onClick={() => list.deleteConfirm && list.handleDelete(list.deleteConfirm)}
-              className="h-8 text-sm"
-            >
-              Supprimer
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {/* ─── Confirmation de suppression (AlertDialog uniforme) ─── */}
+      <ConfirmationSuppression
+        open={!!list.deleteConfirm}
+        onOpenChange={() => list.setDeleteConfirm(null)}
+        titre="Confirmer la suppression"
+        description="Cette action est irréversible. La société et tous ses barèmes associés seront supprimés."
+        onConfirmer={() => { if (list.deleteConfirm) list.handleDelete(list.deleteConfirm); }}
+      />
 
       {/* ─── Dialog : Formulaire contact ─── */}
       <Dialog open={contacts.contactFormOpen} onOpenChange={contacts.setContactFormOpen}>

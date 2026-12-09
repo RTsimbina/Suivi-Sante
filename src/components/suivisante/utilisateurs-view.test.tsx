@@ -63,7 +63,7 @@ function stubFetch(opts: FetchOpts = {}) {
     if (url.startsWith('/api/utilisateurs?') || url === '/api/utilisateurs') {
       if (method === 'POST' || method === 'PUT') return json({ message: 'Utilisateur cree.' });
       if (method === 'PATCH') return json({ message: 'Utilisateur desactiver.' });
-      if (method === 'DELETE') return json({ message: 'Utilisateur supprime.' });
+      if (method === 'DELETE') return json({ message: 'Utilisateur supprimé.' });
       if (opts.chargementKo) return json({ erreur: 'Erreur interne de la base.' }, false);
       return json({ utilisateurs });
     }
@@ -107,7 +107,7 @@ describe('Utilisateurs — statistiques et tableau', () => {
     // 1 = actifs, inactifs et verrouillés (trois cartes portent ce compteur)
     expect(screen.getAllByText('1').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('Inactifs')).toBeInTheDocument();
-    expect(screen.getByText('Verrouilles')).toBeInTheDocument();
+    expect(screen.getByText('Verrouillés')).toBeInTheDocument();
   });
 
   it('affiche le tableau avec badges rôle, verrou et liaison manquante', async () => {
@@ -120,7 +120,7 @@ describe('Utilisateurs — statistiques et tableau', () => {
     expect(within(table).getByText('Administrateur')).toBeInTheDocument();
     expect(within(table).getByText('contact@cnaps.mg')).toBeInTheDocument();
     expect(within(table).getByText('Entreprise Cliente')).toBeInTheDocument();
-    expect(within(table).getByText('Verrouille')).toBeInTheDocument();
+    expect(within(table).getByText('Verrouillé')).toBeInTheDocument();
     expect(within(table).getByText('Liaison manquante')).toBeInTheDocument();
     // Badges de statut cliquables
     expect(within(table).getAllByText('Actif').length).toBeGreaterThan(0);
@@ -146,7 +146,7 @@ describe('Utilisateurs — statistiques et tableau', () => {
       return Promise.reject(new Error('fetch non mocké : ' + url));
     });
     await user.type(screen.getByPlaceholderText('Rechercher par nom ou e-mail...'), 'zz');
-    expect(await screen.findByText('Aucun utilisateur trouve')).toBeInTheDocument();
+    expect(await screen.findByText('Aucun utilisateur trouvé')).toBeInTheDocument();
   });
 
   it('signale l\'erreur serveur par un toast sans vider la liste', async () => {
@@ -237,7 +237,7 @@ describe('Utilisateurs — activation et suppression', () => {
     expect(toast.success).toHaveBeenCalledWith('Utilisateur desactiver.');
   });
 
-  it('supprime en deux temps (confirmation inline puis DELETE)', async () => {
+  it('supprime après confirmation (AlertDialog uniforme) puis DELETE', async () => {
     const user = userEvent.setup();
     const fm = stubFetch();
     renderUtilisateurs();
@@ -245,8 +245,9 @@ describe('Utilisateurs — activation et suppression', () => {
 
     const rowU2 = screen.getByText('contact@cnaps.mg').closest('tr') as HTMLElement;
     await user.click(within(rowU2).getByRole('button', { name: /Supprimer l'utilisateur/ }));
-    expect(within(rowU2).getByRole('button', { name: /Oui/ })).toBeInTheDocument();
-    await user.click(within(rowU2).getByRole('button', { name: /Oui/ }));
+    // Confirmation uniforme : AlertDialog partagé (portail hors de la ligne)
+    const confirmer = await screen.findByRole('button', { name: 'Oui, supprimer' });
+    await user.click(confirmer);
 
     await waitFor(() => {
       const del = fm.mock.calls.find(
@@ -255,7 +256,7 @@ describe('Utilisateurs — activation et suppression', () => {
       expect(del).toBeDefined();
       expect(String(del![0])).toContain('id=u2');
     });
-    expect(toast.success).toHaveBeenCalledWith('Utilisateur supprime.');
+    expect(toast.success).toHaveBeenCalledWith('Utilisateur supprimé.');
   });
 });
 

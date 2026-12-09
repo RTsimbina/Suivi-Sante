@@ -59,8 +59,6 @@ export default function AssuresView({ userRole }: { userRole: string }) {
         expandedFamilies={d.expandedFamilies}
         toggleFamily={d.toggleFamily}
         canEdit={canEdit}
-        deleteConfirm={d.deleteConfirm}
-        setDeleteConfirm={d.setDeleteConfirm}
         saving={d.saving}
         supprimer={d.supprimer}
         openEdit={d.openEdit}

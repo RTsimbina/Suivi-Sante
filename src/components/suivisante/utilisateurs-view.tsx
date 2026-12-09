@@ -82,8 +82,6 @@ export default function UtilisateursView() {
         onToggleActif={d.toggleActif}
         onEdit={d.openEditDialog}
         onDelete={d.supprimer}
-        deleteConfirm={d.deleteConfirm}
-        setDeleteConfirm={d.setDeleteConfirm}
         deleting={d.deleting}
       />
 

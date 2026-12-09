@@ -29,7 +29,6 @@ export function useAssuresData() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingAssure, setEditingAssure] = useState<Assure | null>(null);
   const [saving, setSaving] = useState(false);
-  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [expandedFamilies, setExpandedFamilies] = useState<Set<string>>(new Set());
 
   // Form
@@ -190,7 +189,6 @@ export function useAssuresData() {
         toast.error(data?.erreur || 'Erreur');
         return;
       }
-      setDeleteConfirm(null);
       fetchAssures();
     } catch {
       toast.error('Erreur réseau');
@@ -256,7 +254,6 @@ export function useAssuresData() {
     // formulaire
     dialogOpen, setDialogOpen, editingAssure, saving,
     openCreate, openEdit, enregistrer, supprimer,
-    deleteConfirm, setDeleteConfirm,
     formSocieteId, setFormSocieteId, formNom, setFormNom, formPrenom, setFormPrenom,
     formNSS, setFormNSS, formMatricule, setFormMatricule, formTypeBenef, setFormTypeBenef,
     formAssurePrincipalId, setFormAssurePrincipalId, formCodeFamille, setFormCodeFamille,

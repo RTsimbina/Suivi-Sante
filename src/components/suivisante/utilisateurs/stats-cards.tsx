@@ -56,7 +56,7 @@ export default function StatsCards({ totalUsers, actifs, inactifs, lockedUsers }
             <Lock className="h-4 w-4 text-red-600" />
             <div>
               <p className="text-lg font-bold text-red-700 dark:text-red-300">{lockedUsers}</p>
-              <p className="text-[10px] text-red-600 dark:text-red-400">Verrouilles</p>
+              <p className="text-[10px] text-red-600 dark:text-red-400">Verrouillés</p>
             </div>
           </div>
         </CardContent>

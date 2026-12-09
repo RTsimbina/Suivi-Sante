@@ -2,13 +2,18 @@
 
 /**
  * Registre des bénéficiaires : tableau des familles (principal + ayants droit
- * expandables), confirmation de suppression inline en deux temps, état vide
- * et pagination partagée. Extrait tel quel de l'ancien monolithe
- * assures-view.tsx, y compris le sous-composant AssureFamilyRow.
+ * expandables), état vide et pagination partagée. Extrait tel quel de l'ancien
+ * monolithe assures-view.tsx, y compris le sous-composant AssureFamilyRow.
+ *
+ * Confirmation de suppression UNIFORME (ConfirmationSuppression) : l'état
+ * « à supprimer » est local au tableau, et les AYANTS DROIT sont désormais
+ * couverts — ils étaient supprimés sans aucune confirmation avant.
  */
+import { useState } from 'react';
 import {
-  Pencil, Trash2, Loader2, X, FileText, ChevronRight, ChevronDown, Users,
+  Pencil, Trash2, Loader2, FileText, ChevronRight, ChevronDown, Users,
 } from 'lucide-react';
+import ConfirmationSuppression from '../confirmation-suppression';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -27,8 +32,6 @@ interface FamillesTableProps {
   expandedFamilies: Set<string>;
   toggleFamily: (id: string) => void;
   canEdit: boolean;
-  deleteConfirm: string | null;
-  setDeleteConfirm: (id: string | null) => void;
   saving: boolean;
   supprimer: (id: string) => void;
   openEdit: (a: Assure) => void;
@@ -39,11 +42,15 @@ interface FamillesTableProps {
 
 export default function FamillesTable({
   familles, loading, expandedFamilies, toggleFamily, canEdit,
-  deleteConfirm, setDeleteConfirm, saving, supprimer, openEdit,
+  saving, supprimer, openEdit,
   pagination, changerPage, totalBeneficiaires,
 }: FamillesTableProps) {
+  // Assuré sélectionné pour suppression (principal OU ayant droit) : le
+  // dialogue uniforme remplace l'ancienne confirmation inline 2-temps.
+  const [aSupprimer, setASupprimer] = useState<{ id: string; nom: string } | null>(null);
   return (
-    <Card>
+    <>
+      <Card>
       <CardHeader className="pb-3">
         <CardTitle className="text-base font-semibold">
           Registre des bénéficiaires ({totalBeneficiaires})
@@ -82,12 +89,9 @@ export default function FamillesTable({
                       isExpanded={isExpanded}
                       hasAyantsDroit={hasAyantsDroit}
                       canEdit={canEdit}
-                      deleteConfirm={deleteConfirm}
-                      saving={saving}
                       onToggle={() => toggleFamily(principal.id)}
                       onEdit={openEdit}
-                      onDelete={setDeleteConfirm}
-                      handleDelete={supprimer}
+                      onDemanderSuppression={setASupprimer}
                     />
                   );
                 })}
@@ -100,15 +104,26 @@ export default function FamillesTable({
               </div>
             )}
             </div>
-            <SharedPagination
-              pagination={pagination}
-              onPageChange={changerPage}
-              label="bénéficiaire"
-            />
+              <SharedPagination
+                pagination={pagination}
+                onPageChange={changerPage}
+                label="bénéficiaire"
+              />
           </>
         )}
-      </CardContent>
-    </Card>
+        </CardContent>
+        <ConfirmationSuppression
+          open={!!aSupprimer}
+          onOpenChange={(o) => { if (!o) setASupprimer(null); }}
+          titre="Supprimer cet assuré ?"
+          description={aSupprimer
+            ? `${aSupprimer.nom} sera définitivement supprimé(e), ainsi que ses données associées. Cette action est irréversible.`
+            : ''}
+          onConfirmer={() => { if (aSupprimer) supprimer(aSupprimer.id); }}
+          enCours={saving}
+        />
+      </Card>
+    </>
   );
 }
 
@@ -120,26 +135,21 @@ function AssureFamilyRow({
   isExpanded,
   hasAyantsDroit,
   canEdit,
-  deleteConfirm,
-  saving,
   onToggle,
   onEdit,
-  onDelete,
-  handleDelete,
+  onDemanderSuppression,
 }: {
   assure: Assure;
   ayantsDroit: Assure[];
   isExpanded: boolean;
   hasAyantsDroit: boolean;
   canEdit: boolean;
-  deleteConfirm: string | null;
-  saving: boolean;
   onToggle: () => void;
   onEdit: (a: Assure) => void;
-  onDelete: (id: string | null) => void;
-  handleDelete: (id: string) => void;
+  onDemanderSuppression: (assure: { id: string; nom: string }) => void;
 }) {
   const age = formatAge(principal.dateNaissance);
+  const nomComplet = principal.prenom ? `${principal.prenom} ${principal.nom}` : principal.nom;
 
   return (
     <>
@@ -212,14 +222,7 @@ function AssureFamilyRow({
           <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-end gap-1">
               <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onEdit(principal)} aria-label="Modifier l'assuré"><Pencil className="h-3.5 w-3.5" /></Button>
-              {deleteConfirm === principal.id ? (
-                <div className="flex items-center gap-1">
-                  <Button variant="destructive" size="sm" className="h-7 text-xs px-2" onClick={() => handleDelete(principal.id)} disabled={saving}>{saving ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Oui'}</Button>
-                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onDelete(null)} aria-label="Annuler la suppression"><X className="h-3.5 w-3.5" /></Button>
-                </div>
-              ) : (
-                <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500 hover:text-red-600 hover:bg-red-50 dark:bg-red-950/40" onClick={() => onDelete(principal.id)} aria-label="Supprimer l'assuré"><Trash2 className="h-3.5 w-3.5" /></Button>
-              )}
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500 hover:text-red-600 hover:bg-red-50 dark:bg-red-950/40" onClick={() => onDemanderSuppression({ id: principal.id, nom: nomComplet })} aria-label="Supprimer l'assuré"><Trash2 className="h-3.5 w-3.5" /></Button>
             </div>
           </td>
         )}
@@ -265,8 +268,8 @@ function AssureFamilyRow({
           {canEdit && (
             <td className="px-4 py-2.5 text-right">
               <div className="flex items-center justify-end gap-1">
-                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onEdit(ad)} aria-label="Modifier l'adresse"><Pencil className="h-3 w-3" /></Button>
-                <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500 hover:text-red-600 hover:bg-red-50 dark:bg-red-950/40" onClick={() => handleDelete(ad.id)} aria-label="Supprimer l'adresse"><Trash2 className="h-3 w-3" /></Button>
+                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onEdit(ad)} aria-label="Modifier l'ayant droit"><Pencil className="h-3 w-3" /></Button>
+                <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500 hover:text-red-600 hover:bg-red-50 dark:bg-red-950/40" onClick={() => onDemanderSuppression({ id: ad.id, nom: ad.prenom ? `${ad.prenom} ${ad.nom}` : ad.nom })} aria-label="Supprimer l'ayant droit"><Trash2 className="h-3 w-3" /></Button>
               </div>
             </td>
           )}

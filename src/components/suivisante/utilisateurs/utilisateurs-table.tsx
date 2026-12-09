@@ -3,12 +3,16 @@
 /**
  * Tableau des comptes utilisateurs : identité, badges (rôle, verrou,
  * liaison manquante), statut cliquable (bascule d'activation), dates et
- * actions (édition, suppression en deux temps). Présentateur pur — extraits
- * tels quels de l'ancien monolithe utilisateurs-view.tsx.
+ * actions (édition, suppression confirmée). Présentateur pur — extraits
+ * tels quels de l'ancien monolithe utilisateurs-view.tsx. La confirmation de
+ * suppression utilise le gabarit uniforme (ConfirmationSuppression) : l'état
+ * « à supprimer » est local au tableau.
  */
+import { useState } from 'react';
 import {
-  Users, Loader2, Pencil, Trash2, X, Lock, CheckCircle, XCircle, AlertTriangle,
+  Users, Loader2, Pencil, Trash2, Lock, CheckCircle, XCircle, AlertTriangle,
 } from 'lucide-react';
+import ConfirmationSuppression from '../confirmation-suppression';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -21,16 +25,18 @@ interface UtilisateursTableProps {
   onToggleActif: (user: Utilisateur) => void;
   onEdit: (user: Utilisateur) => void;
   onDelete: (id: string) => void;
-  deleteConfirm: string | null;
-  setDeleteConfirm: (id: string | null) => void;
   deleting: boolean;
 }
 
 export default function UtilisateursTable({
-  utilisateurs, loading, onToggleActif, onEdit, onDelete, deleteConfirm, setDeleteConfirm, deleting,
+  utilisateurs, loading, onToggleActif, onEdit, onDelete, deleting,
 }: UtilisateursTableProps) {
+  // Utilisateur sélectionné pour suppression — le dialogue uniforme gère
+  // la confirmation (Échap / Annuler possibles, focus piégé).
+  const [aSupprimer, setASupprimer] = useState<string | null>(null);
   return (
-    <Card className="border shadow-sm">
+    <>
+      <Card className="border shadow-sm">
       <CardContent className="p-0">
         {loading ? (
           <div className="flex items-center justify-center py-16">
@@ -39,8 +45,8 @@ export default function UtilisateursTable({
         ) : utilisateurs.length === 0 ? (
           <div className="text-center py-16 text-muted-foreground">
             <Users className="h-10 w-10 mx-auto mb-2 opacity-30" />
-            <p className="text-sm font-medium">Aucun utilisateur trouve</p>
-            <p className="text-xs mt-1">Modifiez les filtres ou creez un nouvel utilisateur</p>
+            <p className="text-sm font-medium">Aucun utilisateur trouvé</p>
+            <p className="text-xs mt-1">Modifiez les filtres ou créez un nouvel utilisateur</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -48,10 +54,10 @@ export default function UtilisateursTable({
               <thead>
                 <tr className="border-b bg-muted/30">
                   <th className="text-left py-2.5 px-3 text-[11px] font-semibold text-muted-foreground uppercase">Utilisateur</th>
-                  <th className="text-left py-2.5 px-3 text-[11px] font-semibold text-muted-foreground uppercase">Role</th>
+                  <th className="text-left py-2.5 px-3 text-[11px] font-semibold text-muted-foreground uppercase">Rôle</th>
                   <th className="text-left py-2.5 px-3 text-[11px] font-semibold text-muted-foreground uppercase">Statut</th>
-                  <th className="text-left py-2.5 px-3 text-[11px] font-semibold text-muted-foreground uppercase hidden md:table-cell">Derniere connexion</th>
-                  <th className="text-left py-2.5 px-3 text-[11px] font-semibold text-muted-foreground uppercase hidden lg:table-cell">Cree le</th>
+                  <th className="text-left py-2.5 px-3 text-[11px] font-semibold text-muted-foreground uppercase hidden md:table-cell">Dernière connexion</th>
+                  <th className="text-left py-2.5 px-3 text-[11px] font-semibold text-muted-foreground uppercase hidden lg:table-cell">Créé le</th>
                   <th className="text-right py-2.5 px-3 text-[11px] font-semibold text-muted-foreground uppercase">Actions</th>
                 </tr>
               </thead>
@@ -94,7 +100,7 @@ export default function UtilisateursTable({
                         )}
                         {isLocked && (
                           <Badge className="ml-1 text-[10px] bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300">
-                            <Lock className="h-2.5 w-2.5 mr-0.5" /> Verrouille
+                            <Lock className="h-2.5 w-2.5 mr-0.5" /> Verrouillé
                           </Badge>
                         )}
                         {user.liaisonExterne === false && (
@@ -117,14 +123,14 @@ export default function UtilisateursTable({
                               ? 'bg-brand-100 text-brand-700 hover:bg-brand-200 dark:bg-brand-950/40 dark:text-brand-300 dark:hover:bg-brand-950/60'
                               : 'bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/60'
                           )}
-                          title={user.actif ? 'Cliquer pour desactiver' : 'Cliquer pour activer'}
+                          title={user.actif ? 'Cliquer pour désactiver' : 'Cliquer pour activer'}
                         >
                           {user.actif ? <CheckCircle className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
                           {user.actif ? 'Actif' : 'Inactif'}
                         </button>
                       </td>
 
-                      {/* Derniere connexion */}
+                      {/* Dernière connexion */}
                       <td className="py-2.5 px-3 text-xs text-muted-foreground hidden md:table-cell">
                         {user.dernierLogin || 'Jamais'}
                       </td>
@@ -147,39 +153,16 @@ export default function UtilisateursTable({
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </Button>
-                          {deleteConfirm === user.id ? (
-                            <div className="flex items-center gap-1">
-                              <Button
-                                variant="destructive"
-                                size="sm"
-                                className="h-7 text-[10px] px-2"
-                                onClick={() => onDelete(user.id)}
-                                disabled={deleting}
-                              >
-                                {deleting ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Oui'}
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7"
-                                onClick={() => setDeleteConfirm(null)}
-                                aria-label="Annuler la suppression"
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </Button>
-                            </div>
-                          ) : (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
-                              onClick={() => setDeleteConfirm(user.id)}
-                              title="Supprimer"
-                              aria-label="Supprimer l'utilisateur"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          )}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
+                            onClick={() => setASupprimer(user.id)}
+                            title="Supprimer"
+                            aria-label="Supprimer l'utilisateur"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
                         </div>
                       </td>
                     </tr>
@@ -189,7 +172,15 @@ export default function UtilisateursTable({
             </table>
           </div>
         )}
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+      <ConfirmationSuppression
+        open={!!aSupprimer}
+        onOpenChange={(o) => { if (!o) setASupprimer(null); }}
+        titre="Supprimer cet utilisateur ?"
+        description="Le compte sera définitivement supprimé et ne pourra plus se connecter. Cette action est irréversible."
+        onConfirmer={() => { if (aSupprimer) onDelete(aSupprimer); }}
+      />
+    </>
   );
 }
