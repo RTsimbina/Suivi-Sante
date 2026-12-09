@@ -5,22 +5,27 @@ import 'dotenv/config';
  * Demande : « alignement à la base de données Neon + mise à jour des données
  * au mois de décembre 2026 ».
  *
- * Crée (IDEMPOTENT — ré-exécutable sans doublon) les dossiers d'EXEMPLE de la
- * spécification des formulaires de réception TP/RD, datés du mois cible
- * (MOIS_CIBLE=YYYY-MM, défaut : mois courant) :
+ * Objectif : les références d'exemple de la spécification TP/RD et des
+ * dossiers datés du MOIS CIBLE (MOIS_CIBLE=YYYY-MM, défaut : mois courant).
+ * Idempotent — ré-exécutable sans doublon.
  *
- *   TP-2026-001 — Clinique A — FAC-001 150 000 / FAC-002 250 000 /
- *                 FAC-003 100 000 → somme 500 000 Ar (1 TP → 3 factures)
- *   TP-2026-002 — Pharmacie B — FAC-004 80 000 Ar (1 TP → 1 facture)
- *   RD-2026-001 — Jean R. (MAT-001) — 3 pièces — 250 000 Ar
- *   RD-2026-002 — Marie R. (MAT-002) — 2 pièces — 120 000 Ar
+ * Les quatre références d'exemple de la spécification :
+ *   TP-2026-001, TP-2026-002, RD-2026-001, RD-2026-002
+ * sont RECHERCHÉES PAR RÉFÉRENCE (un numéro TP/demande appartient à un seul
+ * dossier) : si elles existent déjà (semées par l'alignement), elles sont
+ * vérifiées sur place — jamais dupliquées. Sinon elles sont créées.
  *
- * Les référentiels (société cliente, prestataires, assurés) sont réutilisés
- * s'ils existent, sinon créés — même comportement que les autres semoirs.
+ * Deux dossiers TP supplémentaires garantissent la démonstration « 1 TP →
+ * N factures » DATÉS du mois cible (les références existantes pouvant être
+ * antérieures) :
+ *   TP-2026-901 — Clinique A — FAC-901-1 150 000 / FAC-901-2 250 000 /
+ *                 FAC-901-3 100 000 → somme 500 000 Ar
+ *   TP-2026-902 — Pharmacie B — FAC-902-1 80 000 Ar
  *
- * Vérifications intégrées : somme des factures = montant réclamé (TP), pièces
- * enregistrées = nombre déclaré (RD), numéros TP/demande uniques, dates dans
- * le mois cible. Tout échec met le script (et le run) en échec visiblement.
+ * Vérifications intégrées : présence des références, somme des factures =
+ * montant réclamé (TP), pièces enregistrées = nombre déclaré (RD), numéros
+ * TP/demande uniques (SQL HAVING), dates des nouveautés dans le mois cible.
+ * Tout échec met le script (et le run) en échec visiblement.
  *
  * Garde : refuse une base de production (scripts/garde-base.mjs) et exige
  * l'acquittement explicite : MOIS_DEC=OUI npx tsx prisma/mise-a-jour-mois.ts
@@ -51,15 +56,16 @@ function dansMois(jour: number): Date {
   return new Date(Date.UTC(cible.annee, cible.mois - 1, j, 12, 0, 0));
 }
 
-// ─── Les 4 dossiers d'exemple de la spécification TP/RD ──────────────────────
+// ─── Références de la spécification + nouveautés du mois cible ───────────────
 type DossierMois = {
   cle: string;
-  numeroDossier: string;
+  numeroDossier: string; // clé de création (si la référence n'existe pas déjà)
   categorie: 'REGLEMENT_PRESTATAIRE' | 'REMBOURSEMENT_ASSURE';
   beneficiaire: string;
   typeDossier: string;
   jour: number;
   montant: number;
+  attenduDansMois: boolean; // date dans le mois cible exigée (nouveautés)
   numeroTP?: string;
   prestataireNormalise?: string;
   prestataireNom?: string;
@@ -72,12 +78,15 @@ type DossierMois = {
 };
 
 const DOSSIERS: DossierMois[] = [
+  // Références d'exemple de la spécification (peuvent déjà être en base —
+  // l'alignement les a semées : vérifiées sur place, jamais dupliquées).
   {
     cle: 'TP-2026-001', numeroDossier: 'DOS-2026-912001',
     categorie: 'REGLEMENT_PRESTATAIRE', numeroTP: 'TP-2026-001',
     beneficiaire: 'Clinique A', prestataireNormalise: 'clinique a',
     prestataireNom: 'Clinique A', prestataireType: 'CLINIQUE',
     typeDossier: 'CONSULTATION_SIMPLE', jour: 5, montant: 500000,
+    attenduDansMois: false,
     factures: [
       { numeroFacture: 'FAC-001', montant: 150000 },
       { numeroFacture: 'FAC-002', montant: 250000 },
@@ -90,6 +99,7 @@ const DOSSIERS: DossierMois[] = [
     beneficiaire: 'Pharmacie B', prestataireNormalise: 'pharmacie b',
     prestataireNom: 'Pharmacie B', prestataireType: 'PHARMACIE',
     typeDossier: 'CONSULTATION_SIMPLE', jour: 8, montant: 80000,
+    attenduDansMois: false,
     factures: [{ numeroFacture: 'FAC-004', montant: 80000 }],
   },
   {
@@ -97,14 +107,51 @@ const DOSSIERS: DossierMois[] = [
     categorie: 'REMBOURSEMENT_ASSURE', numeroDemande: 'RD-2026-001',
     matriculeAssure: 'MAT-001', nomAssure: 'Jean R.', beneficiaire: 'Jean R.',
     typeDossier: 'CONSULTATION_SIMPLE', jour: 4, montant: 250000, pieces: 3,
+    attenduDansMois: true,
   },
   {
     cle: 'RD-2026-002', numeroDossier: 'DOS-2026-912004',
     categorie: 'REMBOURSEMENT_ASSURE', numeroDemande: 'RD-2026-002',
     matriculeAssure: 'MAT-002', nomAssure: 'Marie R.', beneficiaire: 'Marie R.',
     typeDossier: 'CONSULTATION_SIMPLE', jour: 7, montant: 120000, pieces: 2,
+    attenduDansMois: true,
+  },
+  // Démonstration « 1 TP → N factures » datée du mois cible (numéros TP et
+  // factures sans collision avec les références existantes).
+  {
+    cle: 'TP-2026-901', numeroDossier: 'DOS-2026-912005',
+    categorie: 'REGLEMENT_PRESTATAIRE', numeroTP: 'TP-2026-901',
+    beneficiaire: 'Clinique A', prestataireNormalise: 'clinique a',
+    prestataireNom: 'Clinique A', prestataireType: 'CLINIQUE',
+    typeDossier: 'CONSULTATION_SIMPLE', jour: 12, montant: 500000,
+    attenduDansMois: true,
+    factures: [
+      { numeroFacture: 'FAC-901-1', montant: 150000 },
+      { numeroFacture: 'FAC-901-2', montant: 250000 },
+      { numeroFacture: 'FAC-901-3', montant: 100000 },
+    ],
+  },
+  {
+    cle: 'TP-2026-902', numeroDossier: 'DOS-2026-912006',
+    categorie: 'REGLEMENT_PRESTATAIRE', numeroTP: 'TP-2026-902',
+    beneficiaire: 'Pharmacie B', prestataireNormalise: 'pharmacie b',
+    prestataireNom: 'Pharmacie B', prestataireType: 'PHARMACIE',
+    typeDossier: 'CONSULTATION_SIMPLE', jour: 15, montant: 80000,
+    attenduDansMois: true,
+    factures: [{ numeroFacture: 'FAC-902-1', montant: 80000 }],
   },
 ];
+
+/** Recherche par référence : numéro interne, TP ou demande (OR idempotent). */
+function critere(d: DossierMois) {
+  return {
+    OR: [
+      { numeroDossier: d.numeroDossier },
+      ...(d.numeroTP ? [{ numeroTP: d.numeroTP }] : []),
+      ...(d.numeroDemande ? [{ numeroDemande: d.numeroDemande }] : []),
+    ],
+  };
+}
 
 // ─── Vérifications intégrées ──────────────────────────────────────────────────
 const checks: [string, boolean][] = [];
@@ -116,33 +163,36 @@ function chk(libelle: string, ok: boolean): void {
 async function verifier(): Promise<void> {
   for (const d of DOSSIERS) {
     const dossier = await db.dossier.findFirst({
-      where: { numeroDossier: d.numeroDossier },
+      where: critere(d),
       select: {
         numeroDossier: true, montantReclame: true, dateReception: true,
-        numeroTP: true, numeroDemande: true, nombrePiecesDeclare: true,
+        nombrePiecesDeclare: true,
         factures: { select: { numeroFacture: true, montant: true } },
         _count: { select: { justificatifs: true } },
       },
     });
     if (!dossier) {
-      chk(`dossier ${d.cle} (${d.numeroDossier}) présent`, false);
+      chk(`référence ${d.cle} présente en base`, false);
       continue;
     }
     if (d.categorie === 'REGLEMENT_PRESTATAIRE') {
       const somme = dossier.factures.reduce((s, f) => s + Number(f.montant), 0);
-      const numeros = dossier.factures.map(f => f.numeroFacture).sort().join(', ');
-      chk(`${d.cle} : ${dossier.factures.length} facture(s) [${numeros}], somme ${somme} = réclamé ${Number(dossier.montantReclame)}`,
-          somme === Number(dossier.montantReclame));
+      chk(`${d.cle} porté par ${dossier.numeroDossier} — ${dossier.factures.length} facture(s), somme ${somme} = réclamé ${Number(dossier.montantReclame)}`,
+          dossier.factures.length >= 1 && somme === Number(dossier.montantReclame));
     } else {
-      chk(`${d.cle} : ${dossier._count.justificatifs} pièce(s) enregistrée(s) = déclarées ${dossier.nombrePiecesDeclare}`,
+      chk(`${d.cle} porté par ${dossier.numeroDossier} — ${dossier._count.justificatifs} pièce(s) enregistrée(s) = déclarées ${dossier.nombrePiecesDeclare}`,
           dossier._count.justificatifs === dossier.nombrePiecesDeclare);
     }
-    const dans = dossier.dateReception >= cible.debut && dossier.dateReception < cible.fin;
-    chk(`${d.cle} : réception ${dossier.dateReception.toISOString().slice(0, 10)} dans ${cible.libelle}`, dans);
+    if (d.attenduDansMois) {
+      const dans = dossier.dateReception >= cible.debut && dossier.dateReception < cible.fin;
+      chk(`${d.cle} daté de ${cible.libelle} (réception ${dossier.dateReception.toISOString().slice(0, 10)})`, dans);
+    } else {
+      console.log(`  ℹ️  ${d.cle} porté par ${dossier.numeroDossier} (réception ${dossier.dateReception.toISOString().slice(0, 10)}) — déjà en place avant la mise à jour`);
+    }
   }
 
   // Numéros uniques : contrôle SQL direct (HAVING COUNT > 1), léger même sur
-  // un gros volume — Un numéro TP ou de demande ne peut être porté que par un
+  // un gros volume — un numéro TP ou de demande ne peut être porté que par un
   // seul dossier.
   for (const [colonne, modele] of [['numeroTP', 'TP'], ['numeroDemande', 'RD']] as const) {
     const doublons = await db.$queryRaw<{ n: bigint }[]>(
@@ -174,10 +224,10 @@ async function main(): Promise<void> {
   console.log(`📊 Dossiers déjà datés de ${cible.libelle} : ${avant}`);
 
   // ─── Référentiels : réutilisés s'ils existent, créés sinon ─────────────────
-  const societe = await db.societe.findFirst({
+  const societe = (await db.societe.findFirst({
     where: { actif: true }, orderBy: { createdAt: 'asc' },
     select: { id: true, nom: true },
-  }) ?? await db.societe.create({ data: { nom: 'SANLAM Assurances', nomNormalise: 'sanlam assurances' }, select: { id: true, nom: true } });
+  })) ?? (await db.societe.create({ data: { nom: 'SANLAM Assurances', nomNormalise: 'sanlam assurances' }, select: { id: true, nom: true } }));
   console.log(`🏢 Société cliente : ${societe.nom}`);
 
   async function prestataire(nomNormalise: string, nom: string, type: string) {
@@ -200,23 +250,17 @@ async function main(): Promise<void> {
   let dejaLa = 0;
   for (const d of DOSSIERS) {
     const existant = await db.dossier.findFirst({
-      where: {
-        OR: [
-          { numeroDossier: d.numeroDossier },
-          ...(d.numeroTP ? [{ numeroTP: d.numeroTP }] : []),
-          ...(d.numeroDemande ? [{ numeroDemande: d.numeroDemande }] : []),
-        ],
-      },
+      where: critere(d),
       select: { id: true, numeroDossier: true },
     });
     if (existant) {
       dejaLa++;
-      console.log(`  ⏭️  ${d.cle} — déjà présent (${existant.numeroDossier}), idempotence : rien à faire`);
+      console.log(`  ⏭️  ${d.cle} — déjà en place (${existant.numeroDossier}), idempotence : rien à faire`);
       continue;
     }
 
     if (d.categorie === 'REGLEMENT_PRESTATAIRE' && d.prestataireNormalise && d.factures) {
-      const prestataireRef = await prestataire(d.prestataireNormalise, d.prestataireNom!, d.prestataireType!);
+      const prestataireRef = await prestataire(d.prestataireNormalise, d.prestataireNom, d.prestataireType);
       const dossier = await db.dossier.create({
         data: {
           numeroDossier: d.numeroDossier,
@@ -233,7 +277,7 @@ async function main(): Promise<void> {
           montantReclame: d.montant,
           statut: 'RECU',
           source: 'MANUEL',
-          observations: 'Exemple de la spécification — mise à jour mensuelle',
+          observations: 'Mise à jour mensuelle — démonstration de la spécification',
         },
       });
       await db.factureDossier.createMany({
@@ -242,13 +286,13 @@ async function main(): Promise<void> {
           numeroFacture: f.numeroFacture,
           montant: f.montant,
           statut: statutFacture('RECU'),
-          commentaire: 'Mise à jour mensuelle — exemple de la spécification',
+          commentaire: 'Mise à jour mensuelle — démonstration de la spécification',
         })),
       });
       crees++;
       console.log(`  ✅ ${d.cle} créé (${dossier.numeroDossier}) — ${d.factures.length} facture(s), montant ${d.montant} Ar`);
     } else if (d.categorie === 'REMBOURSEMENT_ASSURE' && d.matriculeAssure && d.pieces) {
-      const assureRef = await assure(d.matriculeAssure, d.nomAssure!);
+      const assureRef = await assure(d.matriculeAssure, d.nomAssure);
       const dossier = await db.dossier.create({
         data: {
           numeroDossier: d.numeroDossier,
@@ -264,7 +308,7 @@ async function main(): Promise<void> {
           montantReclame: d.montant,
           statut: 'RECU',
           source: 'MANUEL',
-          observations: 'Exemple de la spécification — mise à jour mensuelle',
+          observations: 'Mise à jour mensuelle — démonstration de la spécification',
         },
       });
       await db.justificatif.createMany({
@@ -281,7 +325,7 @@ async function main(): Promise<void> {
     }
   }
 
-  console.log(`\n📈 Bilan : ${crees} dossier(s) créé(s), ${dejaLa} déjà présent(s) (idempotence)`);
+  console.log(`\n📈 Bilan : ${crees} dossier(s) créé(s), ${dejaLa} déjà en place (idempotence)`);
 
   // ─── Vue du mois après mise à jour ─────────────────────────────────────────
   const parCategorie = await db.dossier.groupBy({
