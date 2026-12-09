@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { Building2, DollarSign, Clock, CheckCircle2, Plus, FileBarChart, TrendingUp, Loader2 } from 'lucide-react';
+import { Building2, DollarSign, Clock, CheckCircle2, Plus, FileBarChart, TrendingUp, Loader2, SlidersHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -14,6 +14,7 @@ import { CONTRAT_STATUTS, APPEL_FONDS_STATUTS, APPEL_FONDS_STATUT_VALEURS } from
 import { formatMontant, formatDate } from './format';
 import { usePeriode } from '@/lib/periode-context';
 import { useOngletUrl } from '@/lib/use-url-state';
+import ParametrageAppelsTab from './reporting/parametrage-appels';
 
 interface Contrat {
   id: string; reference: string; budgetAnnuel: number; budgetUtilise: number;
@@ -47,7 +48,7 @@ const STATUT_BADGE_LOOKUP: Record<string, string> = { ...CONTRAT_BADGE, ...APPEL
 const STATUT_LABEL_LOOKUP: Record<string, string> = { ...CONTRAT_LABEL, ...APPEL_LABEL };
 
 /** Onglets de la vue Reporting, adressables par URL : /?vue=reporting&onglet=<key> */
-const ONGLETS_REPORTING = ['contrats', 'appels', 'rapport'] as const;
+const ONGLETS_REPORTING = ['contrats', 'appels', 'parametrage', 'rapport'] as const;
 
 export default function ReportingView() {
   const { queryString: qsPeriode, selection: selectionPeriode } = usePeriode();
@@ -149,7 +150,7 @@ export default function ReportingView() {
     <div className="space-y-6">
       {/* Tabs */}
       <div className="flex gap-1 border-b">
-        {([['contrats', 'Suivi des Contrats', Building2], ['appels', 'Appels de Fonds', DollarSign], ['rapport', 'Rapport Mensuel', FileBarChart]] as const).map(([key, label, Icon]) => (
+        {([['contrats', 'Suivi des Contrats', Building2], ['appels', 'Appels de Fonds', DollarSign], ['parametrage', 'Paramétrage des appels', SlidersHorizontal], ['rapport', 'Rapport Mensuel', FileBarChart]] as const).map(([key, label, Icon]) => (
           <button key={key} onClick={() => setTab(key)} className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${tab === key ? 'border-brand-600 text-brand-700 dark:text-brand-300' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
             <Icon className="size-4" />{label}
           </button>
@@ -287,6 +288,9 @@ export default function ReportingView() {
           </Card>
         </div>
       )}
+
+      {/* Tab Paramétrage des appels de fonds — mode de calcul par société */}
+      {tab === 'parametrage' && <ParametrageAppelsTab annee={selectionPeriode.annee} />}
 
       {/* Tab Rapport Mensuel */}
       {tab === 'rapport' && (

@@ -13,6 +13,10 @@ import 'dotenv/config';
  *      sessionVersion++ : révocation des sessions périmées) et déverrouillage
  *      du catalogue COMPTES_DEMO (les comptes absents restent à créer par le
  *      seed de démonstration — workflow « Comptes de démonstration ») ;
+ *   5. Appels de fonds — paramétrage du MODE DE CALCUL par société (5 cas
+ *      canoniques : dépenses réelles mensuelles/trimestrielles, fonds de
+ *      roulement, budget annuel, formule spécifique) — création UNIQUEMENT
+ *      si la société n'est pas déjà paramétrée (choix UI conservé) ;
  *   1. KPI — CORRECTION de la cartographie : les étapes MIGRATION créées par
  *      l'ancien semoir attribuaient la phase EN_ANALYSE au service TECHNIQUE
  *      (ancienne cartographie). Purge + re-seed via semerEtapesKpi
@@ -405,9 +409,74 @@ async function verifier(): Promise<void> {
   const bloques = catalogues.filter((u) => !u.actif || u.lockoutUntil);
   chk(`comptes du catalogue actifs et déverrouillés (${catalogues.length}/${emailsCatalogue.length} présents, ${bloques.length} bloqué(s))`,
       bloques.length === 0);
+
+  // Paramétrage des appels de fonds : chaque société du jeu présente a un mode de calcul
+  const societesDemo = await db.societe.findMany({
+    where: { nom: { in: CAS_APPELS_FONDS.map((c) => c.nom) } },
+    select: { nom: true, modeCalculAppelFonds: { select: { mode: true } } },
+  });
+  const sansParametrage = societesDemo.filter((s) => !s.modeCalculAppelFonds);
+  chk(`sociétés du jeu paramétrées pour les appels de fonds (${societesDemo.length}/${CAS_APPELS_FONDS.length} présentes, ${sansParametrage.length} sans paramétrage)`,
+      sansParametrage.length === 0);
 }
 
 // ─── Programme principal ──────────────────────────────────────────────────────
+
+// ─── 5. Appels de fonds : paramétrage du mode de calcul par société ───────────
+
+/**
+ * Les 5 couples canoniques de la table de paramétrage « Appels de fonds » :
+ *   1. DEPENSE_MENSUELLE  + MENSUELLE     → dépenses réelles du mois (12 appels variables)
+ *   2. FONDS_ROULEMENT    + TRIMESTRIELLE → 15 000 000 Ar/trimestre (60 000 000 Ar/an)
+ *   3. BUDGET_ANNUEL      + SEMESTRIELLE  → budget annuel ÷ 2 (janv. + juil.)
+ *   4. DEPENSE_MENSUELLE  + TRIMESTRIELLE → cumul des dépenses du trimestre (4 appels variables)
+ *   5. FORMULE_SPECIFIQUE + MENSUELLE     → 2 % × masse salariale trimestrielle ÷ 3 (12 appels)
+ */
+const CAS_APPELS_FONDS: Array<{
+  nom: string; mode: string; periodicite: string; parametres: Record<string, unknown>;
+}> = [
+  { nom: 'SANLAM MADAGASCAR ASSURANCE', mode: 'DEPENSE_MENSUELLE', periodicite: 'MENSUELLE', parametres: {} },
+  { nom: 'TELMA MADAGASCAR', mode: 'FONDS_ROULEMENT', periodicite: 'TRIMESTRIELLE', parametres: { fondsRoulement: 15_000_000 } },
+  { nom: 'JIRAMA', mode: 'BUDGET_ANNUEL', periodicite: 'SEMESTRIELLE', parametres: {} },
+  { nom: 'AIRTEL MADAGASCAR', mode: 'DEPENSE_MENSUELLE', periodicite: 'TRIMESTRIELLE', parametres: {} },
+  { nom: 'BNI MADAGASCAR', mode: 'FORMULE_SPECIFIQUE', periodicite: 'MENSUELLE',
+    parametres: { formule: '2% masse salariale trimestrielle', tauxPourcent: 2, masseSalarialeTrimestrielle: 90_000_000 } },
+];
+
+/**
+ * Pose le paramétrage des sociétés du jeu de démonstration présentes en
+ * base — UNIQUEMENT si elles n'en ont pas encore : NON DESTRUCTIF, le choix
+ * effectué depuis l'UI « Paramétrage des appels » est toujours conservé.
+ */
+async function parametrerAppelsFondsDemo(): Promise<{ crees: number; dejaParametres: number; absents: number; total: number }> {
+  let crees = 0;
+  let dejaParametres = 0;
+  let absents = 0;
+  for (const cas of CAS_APPELS_FONDS) {
+    const societe = await db.societe.findFirst({ where: { nom: cas.nom }, select: { id: true } });
+    if (!societe) {
+      absents++;
+      continue;
+    }
+    const existant = await db.modeCalculAppelFonds.findUnique({ where: { societeId: societe.id } });
+    if (existant) {
+      dejaParametres++;
+      continue;
+    }
+    await db.modeCalculAppelFonds.create({
+      data: {
+        societeId: societe.id,
+        mode: cas.mode,
+        periodicite: cas.periodicite,
+        parametres: JSON.stringify(cas.parametres),
+        dateDebut: new Date('2026-01-01T00:00:00.000Z'),
+        actif: true,
+      },
+    });
+    crees++;
+  }
+  return { crees, dejaParametres, absents, total: CAS_APPELS_FONDS.length };
+}
 
 async function main(): Promise<void> {
   verifierCibleNonProduction({
@@ -445,6 +514,10 @@ async function main(): Promise<void> {
   console.log(`  ✅ ${tp.factures} facture(s) individuelle(s) créée(s) sur ${tp.dossiers} dossier(s) TP`);
   const rd = await alignerRd();
   console.log(`  ✅ ${rd} dossier(s) RD complété(s) (nombre de pièces déclaré)`);
+
+  console.log('\n💵 5. Appels de fonds — paramétrage du mode de calcul par société (5 cas canoniques)');
+  const appels = await parametrerAppelsFondsDemo();
+  console.log(`  ✅ ${appels.crees} paramétrage(s) créé(s), ${appels.dejaParametres} déjà en place (choix conservé) — ${appels.total - appels.absents}/${appels.total} sociétés du jeu présentes${appels.absents ? ` (${appels.absents} société(s) absente(s) : créer le jeu via le seed de recette)` : ''}`);
 
   console.log('\n🔍 VÉRIFICATIONS INTÉGRÉES');
   await verifier();

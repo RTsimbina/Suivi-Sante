@@ -334,7 +334,8 @@ async function main() {
         [9, 5, '6000000.00', 'EN_ATTENTE'],
       ],
       modeCalcul: { mode: 'FORMULE_SPECIFIQUE', periodicite: 'MENSUELLE',
-                    parametres: { formule: '2% masse salariale trimestrielle' } },
+                    parametres: { formule: '2% masse salariale trimestrielle', tauxPourcent: 2,
+                                  masseSalarialeTrimestrielle: 90000000 } },
     },
   ];
 

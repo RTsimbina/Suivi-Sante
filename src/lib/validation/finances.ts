@@ -71,6 +71,65 @@ export const appelFondsUpdateSchema = z.object({
   montant: montantNonNegatif.optional(),
 });
 
+// ─── Paramétrage des appels de fonds (mode de calcul par société) ───────────
+// Référentiel des 5 couples canoniques (mode + périodicité) — cf. moteur
+// src/lib/appels-fonds-moteur.ts :
+//   1. DEPENSE_MENSUELLE  + MENSUELLE     → dépenses réelles du mois
+//   2. FONDS_ROULEMENT    + TRIMESTRIELLE → fondsRoulement par trimestre
+//   3. BUDGET_ANNUEL      + SEMESTRIELLE  → budget annuel ÷ 2 (janv. + juil.)
+//   4. DEPENSE_MENSUELLE  + TRIMESTRIELLE → cumul des dépenses du trimestre
+//   5. FORMULE_SPECIFIQUE + MENSUELLE     → p % × masse salariale trimestrielle ÷ 3
+
+/** PUT /api/appels-fonds/parametrage */
+export const parametrageAppelFondsSchema = z
+  .object({
+    societeId: idSchema,
+    mode: z.enum([
+      "DEPENSE_MENSUELLE",
+      "FONDS_ROULEMENT",
+      "BUDGET_ANNUEL",
+      "FORMULE_SPECIFIQUE",
+    ]),
+    periodicite: z.enum(["MENSUELLE", "TRIMESTRIELLE", "SEMESTRIELLE"]),
+    parametres: z
+      .object({
+        fondsRoulement: montantNonNegatifOptionnel,
+        formule: texteOptionnel(200),
+        tauxPourcent: z.coerce
+          .number()
+          .min(0, "Le taux doit être entre 0 et 100 %")
+          .max(100, "Le taux doit être entre 0 et 100 %")
+          .optional(),
+        masseSalarialeTrimestrielle: montantNonNegatifOptionnel,
+      })
+      .default({}),
+    // Activation du calcul (les périodes finies avant restent sans appel)
+    dateDebut: dateOptionnelle,
+    actif: z.boolean().default(true),
+    // Année de l'aperçu renvoyé dans la réponse (défaut : année courante)
+    annee: z.coerce
+      .number()
+      .int("L'année doit être un entier")
+      .min(2000, "Année invalide")
+      .max(2100, "Année invalide")
+      .optional(),
+  })
+  .refine(
+    (d) => d.mode !== "FONDS_ROULEMENT" || (d.parametres.fondsRoulement ?? 0) > 0,
+    {
+      message:
+        "Le fonds de roulement trimestriel est requis pour le mode FONDS_ROULEMENT",
+      path: ["parametres", "fondsRoulement"],
+    }
+  )
+  .refine(
+    (d) => d.mode !== "FORMULE_SPECIFIQUE" || !!d.parametres.formule,
+    {
+      message: "La formule est requise pour le mode FORMULE_SPECIFIQUE",
+      path: ["parametres", "formule"],
+    }
+  );
+
 // ─── Barèmes ────────────────────────────────────────────────────────────────
 
 /** Ligne de barème (réutilisée par /api/baremes et /api/technique/societes). */
