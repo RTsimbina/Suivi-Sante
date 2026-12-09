@@ -61,6 +61,12 @@ export const appelFondsCreateSchema = z.object({
   montant: montantPositif,
   dateAppel: dateRequise,
   observations: texteOptionnel(2000),
+  // ─── Traçabilité du calcul (choix fait dans le formulaire) ────────────────
+  // Couple « MODE/PÉRIODICITÉ » choisi parmi les 5 cas canoniques (le montant
+  // proposé vient de /api/appels-fonds/parametrage/montant) et justification
+  // du calcul. Optionnels : les appels sans choix de mode restent admissibles.
+  modeCalcul: texteOptionnel(60),
+  sourceCalcul: texteOptionnel(500),
 });
 
 /** PATCH /api/appels-fonds/[id] */

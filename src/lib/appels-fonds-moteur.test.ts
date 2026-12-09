@@ -4,6 +4,7 @@ import {
   periodesPourAnnee,
   extraireTauxPourcent,
   indexPeriodeDepuisMois,
+  ligneAppelPourDate,
   type ParametresAppelFonds,
 } from './appels-fonds-moteur';
 
@@ -211,5 +212,89 @@ describe('calculerCalendrierAppels — cas limites', () => {
     });
     // 3 % × 90 000 000 / 3 = 900 000 Ar/mois
     expect(calendrier.lignes[0].montant).toBe(900_000);
+  });
+});
+
+describe('ligneAppelPourDate — montant proposé à la création d\'un appel', () => {
+  it('cas 1 : mars + DEPENSE_MENSUELLE/MENSUELLE → dépenses réelles du mois', () => {
+    const ligne = ligneAppelPourDate({
+      mode: 'DEPENSE_MENSUELLE',
+      periodicite: 'MENSUELLE',
+      parametres: {},
+      annee: 2026,
+      depensesParPeriode: [2_400_000, 1_850_000, 2_100_000, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    }, '2026-03-15');
+    expect(ligne?.libelle).toBe('Mars 2026');
+    expect(ligne?.montant).toBe(2_100_000);
+    expect(ligne?.source).toContain('Dépenses réelles');
+  });
+
+  it('cas 2 : mai + FONDS_ROULEMENT/TRIMESTRIELLE (15 M) → 15 000 000 Ar pour T2', () => {
+    const ligne = ligneAppelPourDate({
+      mode: 'FONDS_ROULEMENT',
+      periodicite: 'TRIMESTRIELLE',
+      parametres: { fondsRoulement: 15_000_000 },
+      annee: 2026,
+    }, '2026-05-20');
+    expect(ligne?.libelle).toContain('T2 2026');
+    expect(ligne?.debut).toBe('2026-04-01');
+    expect(ligne?.fin).toBe('2026-06-30');
+    expect(ligne?.montant).toBe(15_000_000);
+  });
+
+  it('cas 3 : juillet + BUDGET_ANNUEL/SEMESTRIELLE → budget ÷ 2 (S2)', () => {
+    const ligne = ligneAppelPourDate({
+      mode: 'BUDGET_ANNUEL',
+      periodicite: 'SEMESTRIELLE',
+      parametres: {},
+      annee: 2026,
+      budgetAnnuel: 40_000_000,
+    }, '2026-07-10');
+    expect(ligne?.debut).toBe('2026-07-01');
+    expect(ligne?.montant).toBe(20_000_000);
+  });
+
+  it('cas 4 : février + DEPENSE_MENSUELLE/TRIMESTRIELLE → cumul des dépenses de T1', () => {
+    const ligne = ligneAppelPourDate({
+      mode: 'DEPENSE_MENSUELLE',
+      periodicite: 'TRIMESTRIELLE',
+      parametres: {},
+      annee: 2026,
+      depensesParPeriode: [6_350_000, 0, 0, 0],
+    }, '2026-02-08');
+    expect(ligne?.libelle).toContain('T1 2026');
+    expect(ligne?.montant).toBe(6_350_000);
+    expect(ligne?.source).toContain('cumul trimestre');
+  });
+
+  it('cas 5 : avril + FORMULE_SPECIFIQUE/MENSUELLE (« 2 % masse salariale ») → 600 000 Ar', () => {
+    const ligne = ligneAppelPourDate({
+      mode: 'FORMULE_SPECIFIQUE',
+      periodicite: 'MENSUELLE',
+      parametres: { formule: '2% masse salariale trimestrielle', masseSalarialeTrimestrielle: 90_000_000 },
+      annee: 2026,
+    }, '2026-04-25');
+    expect(ligne?.montant).toBe(600_000);
+    expect(ligne?.source).toContain('2 % × masse salariale trimestrielle');
+  });
+
+  it('date hors du calendrier → null ; période avant activation → non applicable', () => {
+    expect(ligneAppelPourDate(
+      { mode: 'FONDS_ROULEMENT', periodicite: 'TRIMESTRIELLE', parametres: { fondsRoulement: 15_000_000 }, annee: 2026 },
+      '2025-05-20'
+    )).toBeNull();
+    const avant = ligneAppelPourDate(
+      {
+        mode: 'FONDS_ROULEMENT',
+        periodicite: 'TRIMESTRIELLE',
+        parametres: { fondsRoulement: 15_000_000 },
+        annee: 2026,
+        dateDebut: '2026-04-05',
+      },
+      '2026-03-15'
+    );
+    expect(avant?.applicable).toBe(false);
+    expect(avant?.montant).toBe(0);
+    expect(avant?.note).toContain('avant activation');
   });
 });

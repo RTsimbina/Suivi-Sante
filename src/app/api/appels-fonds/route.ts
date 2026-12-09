@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
     // montantPositif garantit maintenant un nombre > 0 (montant strictement positif).
     const parsed = await parseJsonBody(request, appelFondsCreateSchema);
     if (!parsed.success) return parsed.response;
-    const { contratId, montant, dateAppel, observations } = parsed.data;
+    const { contratId, montant, dateAppel, observations, modeCalcul, sourceCalcul } = parsed.data;
 
     // FIX audit P2 : création de l'appel ET synchronisation du budgetUtilise
     // dans UNE SEULE transaction — avant, un échec entre les deux écrivait
@@ -112,6 +112,10 @@ export async function POST(request: NextRequest) {
           dateAppel,
           observations: observations ?? null,
           statut: "EN_ATTENTE",
+          // Traçabilité du calcul : couple MODE/PÉRIODICITÉ choisi dans le
+          // formulaire (5 cas canoniques) et justification du montant proposé.
+          modeCalcul: modeCalcul ?? null,
+          sourceCalcul: sourceCalcul ?? null,
         },
         include: { contrat: { include: { societe: true } } },
       });
@@ -133,7 +137,7 @@ export async function POST(request: NextRequest) {
       modifieParId: auditId,
       objet: `Appel de fonds — ${appel.contrat?.reference ?? ''}`,
       societeId: appel.contrat?.societeId ?? undefined,
-      resume: `Montant : ${appel.montant} Ar`,
+      resume: `Montant : ${appel.montant} Ar${appel.modeCalcul ? ` — calcul : ${appel.modeCalcul}` : ""}`,
       request,
     });
 

@@ -241,6 +241,22 @@ export function calculerCalendrierAppels(entree: EntreeCalendrierAppels): Calend
   };
 }
 
+/**
+ * Ligne de calendrier de la période CONTENANT la date d'appel : c'est le
+ * montant proposé à la création d'un appel de fonds pour un couple
+ * (mode, périodicité) choisi dans le formulaire.
+ * Retourne null si aucune période ne contient la date (format invalide).
+ */
+export function ligneAppelPourDate(
+  entree: EntreeCalendrierAppels,
+  dateAppel: string
+): LigneCalendrierAppel | null {
+  const date = dateAppel.slice(0, 10);
+  return calculerCalendrierAppels(entree).lignes.find(
+    (ligne) => ligne.debut <= date && date <= ligne.fin
+  ) ?? null;
+}
+
 /** Libellés lisibles des modes (UI + audit). */
 export const LIBELLES_MODES: Record<ModeCalculAppel, string> = {
   DEPENSE_MENSUELLE: 'Dépenses réelles',

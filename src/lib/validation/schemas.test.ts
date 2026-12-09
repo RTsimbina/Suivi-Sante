@@ -163,6 +163,20 @@ describe("appelFondsCreateSchema", () => {
     const r = appelFondsCreateSchema.safeParse({ ...VALID, montant: 0 });
     expect(r.success).toBe(false);
   });
+
+  it("accepte la traçabilité du calcul (modeCalcul + sourceCalcul optionnels)", () => {
+    const r = appelFondsCreateSchema.safeParse({
+      ...VALID,
+      modeCalcul: "FONDS_ROULEMENT/TRIMESTRIELLE",
+      sourceCalcul: "Fonds de roulement 15 000 000 Ar/trimestre",
+    });
+    expect(r.success).toBe(true);
+    expect(r.success && r.data.modeCalcul).toBe("FONDS_ROULEMENT/TRIMESTRIELLE");
+  });
+
+  it("accepte une création sans choix de mode (champs absents)", () => {
+    expect(appelFondsCreateSchema.safeParse(VALID).success).toBe(true);
+  });
 });
 
 describe("appelFondsUpdateSchema (PATCH)", () => {

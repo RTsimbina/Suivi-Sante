@@ -132,6 +132,14 @@ model AppelDeFonds {
   reference     String?
   statut        String    @default("EN_ATTENTE")
   observations  String?
+  // ─── Traçabilité du calcul (choix fait à la création) ────────────────────
+  // Le formulaire « Nouvel appel de fonds » propose un des 5 couples
+  // canoniques de paramétrage du calcul (mode + périodicité) et propose le
+  // montant calculé (moteur appels-fonds-moteur.ts). Ces deux colonnes
+  // NULLables figent le choix et sa justification sur chaque appel ; NULL
+  // pour les appels antérieurs au correctif ou saisis sans choix de mode.
+  modeCalcul   String?   // couple « MODE/PÉRIODICITÉ », ex FONDS_ROULEMENT/TRIMESTRIELLE
+  sourceCalcul String?   // justification affichée, ex « Fonds de roulement 15 000 000 Ar/trimestre »
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }

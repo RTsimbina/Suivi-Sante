@@ -50,6 +50,19 @@ const STATUT_LABEL_LOOKUP: Record<string, string> = { ...CONTRAT_LABEL, ...APPEL
 /** Onglets de la vue Reporting, adressables par URL : /?vue=reporting&onglet=<key> */
 const ONGLETS_REPORTING = ['contrats', 'appels', 'parametrage', 'rapport'] as const;
 
+// ─── Choix du mode de calcul à la création d'un appel (5 cas canoniques) ────
+// Le montant proposé est calculé par /api/appels-fonds/parametrage/montant
+// pour la période contenant la date d'appel ; il reste ajustable avant
+// enregistrement. Le couple choisi et sa justification sont figés sur
+// l'appel (AppelDeFonds.modeCalcul / sourceCalcul).
+const CHOIX_MODE_CALCUL = [
+  { couple: 'DEPENSE_MENSUELLE/MENSUELLE', label: 'Dépenses réelles du mois' },
+  { couple: 'FONDS_ROULEMENT/TRIMESTRIELLE', label: 'Fonds de roulement (par trimestre)' },
+  { couple: 'BUDGET_ANNUEL/SEMESTRIELLE', label: 'Budget annuel ÷ 2 (janv. + juil.)' },
+  { couple: 'DEPENSE_MENSUELLE/TRIMESTRIELLE', label: 'Cumul des dépenses du trimestre' },
+  { couple: 'FORMULE_SPECIFIQUE/MENSUELLE', label: 'Formule spécifique (% masse salariale ÷ 3)' },
+];
+
 export default function ReportingView() {
   const { queryString: qsPeriode, selection: selectionPeriode } = usePeriode();
   // L'onglet actif vit dans l'URL (contrats / appels de fonds / rapport) :
@@ -96,6 +109,16 @@ export default function ReportingView() {
   const [formDate, setFormDate] = useState('');
   const [formObs, setFormObs] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // ─── Paramétrage du calcul : un des 5 couples canoniques (mode/périodicité) ─
+  const [formMode, setFormMode] = useState(CHOIX_MODE_CALCUL[0].couple);
+  const [formFondsRoulement, setFormFondsRoulement] = useState('');
+  const [formTaux, setFormTaux] = useState('');
+  const [formMasse, setFormMasse] = useState('');
+  const [sourceCalcul, setSourceCalcul] = useState<string | null>(null);
+  const [noteCalcul, setNoteCalcul] = useState<string | null>(null);
+  const [calculEnCours, setCalculEnCours] = useState(false);
+  // Paramétrage sauvegardé par société (préremplissage du choix)
+  const [parametrages, setParametrages] = useState<Record<string, { mode: string; periodicite: string; parametres: { fondsRoulement?: number; tauxPourcent?: number; masseSalarialeTrimestrielle?: number; formule?: string } }>>({});
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -115,6 +138,71 @@ export default function ReportingView() {
 
   useEffect(() => { loadData(); }, [loadData]);
 
+  // Société et paramétrage sauvegardé du contrat sélectionné
+  const contratSelectionne = contrats.find(c => c.id === formContratId);
+  const parametrageSauvegarde = contratSelectionne ? parametrages[contratSelectionne.societe.id] : undefined;
+  const coupleSauvegarde = parametrageSauvegarde
+    ? `${parametrageSauvegarde.mode}/${parametrageSauvegarde.periodicite === 'PERSONNALISEE' ? 'MENSUELLE' : parametrageSauvegarde.periodicite}`
+    : null;
+  // Les 5 cas canoniques +, si la société a un couple personnalisé hors
+  // référentiel, son paramétrage sauvegardé en option supplémentaire.
+  const optionsMode = coupleSauvegarde && !CHOIX_MODE_CALCUL.some(o => o.couple === coupleSauvegarde)
+    ? [...CHOIX_MODE_CALCUL, { couple: coupleSauvegarde, label: 'Paramétrage de la société (personnalisé)' }]
+    : CHOIX_MODE_CALCUL;
+
+  // Paramétrages des sociétés — chargés à l'ouverture du dialogue (une fois)
+  // pour préremplir le choix du mode avec le paramétrage sauvegardé.
+  useEffect(() => {
+    if (!dialogOpen || Object.keys(parametrages).length > 0) return;
+    fetch('/api/appels-fonds/parametrage')
+      .then(res => res.ok ? res.json() : null)
+      .then(data => {
+        const map: typeof parametrages = {};
+        for (const e of data?.societes ?? []) {
+          if (e.societe?.id && e.parametrage) map[e.societe.id] = e.parametrage;
+        }
+        setParametrages(map);
+      })
+      .catch(() => { /* silencieux : le choix reste manuel */ });
+  }, [dialogOpen, parametrages]);
+
+  // Préremplissage quand la société change : son paramétrage sauvegardé
+  // (mode + fonds de roulement / taux / masse salariale éventuels).
+  useEffect(() => {
+    if (!dialogOpen || !parametrageSauvegarde) return;
+    setFormMode(coupleSauvegarde ?? CHOIX_MODE_CALCUL[0].couple);
+    const pm = parametrageSauvegarde.parametres;
+    setFormFondsRoulement(pm.fondsRoulement != null ? String(pm.fondsRoulement) : '');
+    setFormTaux(pm.tauxPourcent != null ? String(pm.tauxPourcent) : '');
+    setFormMasse(pm.masseSalarialeTrimestrielle != null ? String(pm.masseSalarialeTrimestrielle) : '');
+  }, [dialogOpen, formContratId, parametrageSauvegarde, coupleSauvegarde]);
+
+  // Montant proposé : calculé par l'endpoint montant pour la période
+  // contenant la date d'appel, selon le couple choisi. Le montant reste
+  // ajustable manuellement (recalculé seulement si les entrées changent).
+  useEffect(() => {
+    const societeId = contratSelectionne?.societe.id;
+    if (!dialogOpen || !societeId || !formDate) { setSourceCalcul(null); setNoteCalcul(null); return; }
+    const [mode, periodicite] = formMode.split('/');
+    const qs = new URLSearchParams({ societeId, dateAppel: formDate, mode, periodicite });
+    if (formFondsRoulement !== '') qs.set('fondsRoulement', formFondsRoulement);
+    if (formTaux !== '') qs.set('tauxPourcent', formTaux);
+    if (formMasse !== '') qs.set('masseSalarialeTrimestrielle', formMasse);
+    let annule = false;
+    setCalculEnCours(true);
+    fetch(`/api/appels-fonds/parametrage/montant?${qs.toString()}`)
+      .then(res => res.ok ? res.json() : null)
+      .then(data => {
+        if (annule || !data) return;
+        setFormMontant(data.montant != null ? String(data.montant) : '');
+        setSourceCalcul(data.source ?? null);
+        setNoteCalcul(data.note ?? null);
+      })
+      .catch(() => { /* silencieux : saisie manuelle possible */ })
+      .finally(() => { if (!annule) setCalculEnCours(false); });
+    return () => { annule = true; };
+  }, [dialogOpen, formContratId, formDate, formMode, formFondsRoulement, formTaux, formMasse, contratSelectionne]);
+
   async function handleSubmitAppel() {
     if (!formContratId || !formMontant || !formDate) { toast.error('Champs obligatoires manquants'); return; }
     setSubmitting(true);
@@ -122,12 +210,13 @@ export default function ReportingView() {
       const res = await fetch('/api/appels-fonds', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contratId: formContratId, montant: formMontant, dateAppel: formDate, observations: formObs }),
+        body: JSON.stringify({ contratId: formContratId, montant: formMontant, dateAppel: formDate, observations: formObs, modeCalcul: formMode, sourceCalcul: sourceCalcul ?? undefined }),
       });
       if (!res.ok) throw new Error();
       toast.success('Appel de fonds enregistré');
       setDialogOpen(false);
       setFormContratId(''); setFormMontant(''); setFormDate(''); setFormObs('');
+      setFormMode(CHOIX_MODE_CALCUL[0].couple); setFormFondsRoulement(''); setFormTaux(''); setFormMasse(''); setSourceCalcul(null); setNoteCalcul(null);
       loadData();
     } catch { toast.error('Erreur lors de l\'enregistrement'); }
     finally { setSubmitting(false); }
@@ -232,8 +321,59 @@ export default function ReportingView() {
                       {contrats.filter(c => c.statut === 'ACTIF').map(c => <option key={c.id} value={c.id}>{c.societe.nom} ({c.reference})</option>)}
                     </select>
                   </div>
+                  {/* ─── Paramétrage du calcul : un des 5 cas canoniques ─── */}
+                  <div className="space-y-1.5">
+                    <Label>Mode de calcul du montant *</Label>
+                    <select value={formMode} onChange={e => setFormMode(e.target.value)} className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm">
+                      {optionsMode.map(o => <option key={o.couple} value={o.couple}>{o.label}</option>)}
+                    </select>
+                    <p className="text-xs text-muted-foreground">
+                      {formMode === 'DEPENSE_MENSUELLE/MENSUELLE' && 'Montant = dépenses réellement payées sur le mois de la date d\'appel.'}
+                      {formMode === 'FONDS_ROULEMENT/TRIMESTRIELLE' && 'Montant = fonds de roulement fixe appelé chaque trimestre.'}
+                      {formMode === 'BUDGET_ANNUEL/SEMESTRIELLE' && 'Montant = budget annuel du contrat ÷ 2 (janvier et juillet).'}
+                      {formMode === 'DEPENSE_MENSUELLE/TRIMESTRIELLE' && 'Montant = cumul des dépenses payées sur le trimestre de la date d\'appel.'}
+                      {formMode === 'FORMULE_SPECIFIQUE/MENSUELLE' && 'Montant = taux % × masse salariale trimestrielle ÷ 3 (mois de la date d\'appel).'}
+                      {formMode === coupleSauvegarde && !CHOIX_MODE_CALCUL.some(o => o.couple === coupleSauvegarde) && 'Couple issu du paramétrage sauvegardé de la société.'}
+                    </p>
+                  </div>
+                  {formMode.startsWith('FONDS_ROULEMENT') && (
+                    <div className="space-y-1.5">
+                      <Label>Fonds de roulement trimestriel (Ar)</Label>
+                      <Input type="number" min="0" value={formFondsRoulement} onChange={e => setFormFondsRoulement(e.target.value)} placeholder="ex : 15000000" />
+                    </div>
+                  )}
+                  {formMode.startsWith('FORMULE_SPECIFIQUE') && (
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <Label>Taux (%)</Label>
+                        <Input type="number" min="0" max="100" step="0.1" value={formTaux} onChange={e => setFormTaux(e.target.value)} placeholder="ex : 2" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>Masse salariale trimestrielle (Ar)</Label>
+                        <Input type="number" min="0" value={formMasse} onChange={e => setFormMasse(e.target.value)} placeholder="ex : 90000000" />
+                      </div>
+                    </div>
+                  )}
+                  {formMode === 'BUDGET_ANNUEL/SEMESTRIELLE' && (
+                    <p className="text-xs text-muted-foreground">
+                      Budget de référence : {contratSelectionne ? formatMontant(contratSelectionne.budgetAnnuel) : '—'} par an → appel de {contratSelectionne ? formatMontant(contratSelectionne.budgetAnnuel / 2) : '—'}.
+                    </p>
+                  )}
                   <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-1.5"><Label>Montant (Ar) *</Label><Input type="number" value={formMontant} onChange={e => setFormMontant(e.target.value)} /></div>
+                    <div className="space-y-1.5">
+                      <Label>Montant (Ar) *</Label>
+                      <Input type="number" value={formMontant} onChange={e => setFormMontant(e.target.value)} />
+                      {calculEnCours && (
+                        <p className="text-xs text-muted-foreground flex items-center gap-1">
+                          <Loader2 className="size-3 animate-spin" />Calcul du montant…
+                        </p>
+                      )}
+                      {!calculEnCours && sourceCalcul && (
+                        <p className="text-xs text-muted-foreground">
+                          {sourceCalcul}{noteCalcul ? ` — ${noteCalcul}` : ''}
+                        </p>
+                      )}
+                    </div>
                     <div className="space-y-1.5"><Label>Date d'appel *</Label><Input type="date" value={formDate} onChange={e => setFormDate(e.target.value)} /></div>
                   </div>
                   <div className="space-y-1.5"><Label>Observations</Label><Input value={formObs} onChange={e => setFormObs(e.target.value)} placeholder="Optionnel" /></div>
