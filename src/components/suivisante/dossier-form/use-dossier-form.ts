@@ -199,6 +199,13 @@ export function useDossierForm({ onSuccess, defaultCategorie }: UseDossierFormOp
       toast.error('Veuillez remplir les champs obligatoires (*)');
       return;
     }
+    // Cartographie — « Vérifier la validité de la date » (spécification TP et
+    // RD) : une date de réception/demande dans le futur est une erreur de
+    // saisie (le sélecteur la borne déjà ; garde au cas de saisie manuelle).
+    if (dateReception > new Date().toISOString().split('T')[0]) {
+      toast.error('La date de réception (RD : date de demande) ne peut pas être dans le futur');
+      return;
+    }
     // Cartographie TP : le prestataire est la contrepartie du règlement — il
     // doit être sélectionné dans le référentiel (contrôle serveur en doublon).
     if (estReglement && !prestataire) {

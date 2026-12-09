@@ -41,6 +41,7 @@ export default function FormBeneficiaire({
 }: FormBeneficiaireProps) {
   // Flux Règlement Prestataire : le prestataire est l'émetteur de la facture.
   const estReglement = categorieDossier === 'REGLEMENT_PRESTATAIRE';
+  const estRemboursement = categorieDossier === 'REMBOURSEMENT_ASSURE';
   // Cartographie RD : matricule du patient sélectionné (assuré principal ou
   // bénéficiaire rattaché) — dérivé de la sélection, jamais saisi à la main.
   const matriculePatient = assuresList.find(a => a.id === assure)?.matricule ?? '';
@@ -87,7 +88,17 @@ export default function FormBeneficiaire({
           <Input value={nSS} onChange={e => onNSSChange(e.target.value)} placeholder="SS-XXXXXX" />
         </div>
         <div className="space-y-1.5">
-          <Label>Entreprise cliente *</Label>
+          {/* Cartographie : libellé du souscripteur selon le flux — TP :
+              « Nom Société » (entreprise cliente du tiers payant) ; RD :
+              « Souscripteur » (entreprise ou personne ayant souscrit le
+              contrat, rattachement vérifié par l'affiliation du patient). */}
+          <Label>
+            {estReglement
+              ? 'Nom Société *'
+              : estRemboursement
+                ? 'Souscripteur (entreprise souscriptrice) *'
+                : 'Entreprise cliente *'}
+          </Label>
           <select value={societeId} onChange={e => onSocieteChange(e.target.value)} className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors" required>
             <option value="">Sélectionner...</option>
             {societes.map(s => <option key={s.id} value={s.id}>{s.nom}</option>)}

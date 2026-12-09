@@ -85,6 +85,11 @@ export default function DossierForm({ onSuccess, defaultCategorie }: DossierForm
           // Cartographie RD : référence principale de la demande.
           numeroDemande={form.numeroDemande}
           onNumeroDemandeChange={form.setNumeroDemande}
+          // Cartographie : « Date de demande » (RD) / « Date de réception »
+          // (TP, dans la section Réception TP) — le même état sert aux deux
+          // flux, seul le libellé change.
+          dateReception={form.dateReception}
+          onDateReceptionChange={form.setDateReception}
         />
 
         {/* Auto-calculation: Ticket modérateur */}
@@ -108,9 +113,10 @@ export default function DossierForm({ onSuccess, defaultCategorie }: DossierForm
 
         <Separator />
 
-        {/* Section 3: Observations */}
+        {/* Section 3: Observations — cartographie TP : « Commentaire —
+            observation ou information complémentaire » de la spécification. */}
         <div className="space-y-1.5">
-          <Label>Observations</Label>
+          <Label>{form.categorieDossier === 'REGLEMENT_PRESTATAIRE' ? 'Commentaire' : 'Observations'}</Label>
           <Textarea value={form.observations} onChange={e => form.setObservations(e.target.value)} placeholder="Observations éventuelles..." rows={3} />
         </div>
 

@@ -25,6 +25,7 @@ import { masquerDossierPourRole } from "@/lib/services/serialisation-dossier";
 import {
   verifierFacturesTp,
   verifierAffiliationPatient,
+  verifierNumeroDemande,
   sommeFactures,
 } from "@/lib/services/creation-factures";
 
@@ -188,6 +189,50 @@ export async function POST(request: NextRequest) {
     // (voir numéro-dossier.ts — avant : total+1 calculé sur la liste du
     // demandeur, source de doublons dès deux créations simultanées).
 
+    // ─── Cartographie TP/RD — validité de la date de réception/demande ──────
+    // Spécification réception (« Vérifier la validité de la date ») : une date
+    // dans le futur est une erreur de saisie — tolérance de 24 h pour les
+    // décalages de fuseau entre le navigateur et le serveur.
+    if (dateReception.getTime() > Date.now() + 24 * 60 * 60 * 1000) {
+      return NextResponse.json(
+        { erreur: 'La date de réception (RD : date de demande) ne peut pas être dans le futur.' },
+        { status: 422 }
+      );
+    }
+
+    // ─── Cartographie TP/RD — champs de référence exigés à la saisie manuelle
+    // Les réceptions manuelles portent toujours la référence principale de
+    // leur flux (TP : numéro TP + prestataire du référentiel + factures
+    // individuelles ; RD : numéro de demande). Les imports Excel historiques
+    // (source EXCEL) ne portent pas ces références et restent acceptés.
+    if (source === 'MANUEL') {
+      if (categorieDossier === 'REGLEMENT_PRESTATAIRE') {
+        if (!numeroTP?.trim()) {
+          return NextResponse.json(
+            { erreur: 'Le numéro TP (référence principale) est obligatoire pour un règlement prestataire (TP).' },
+            { status: 422 }
+          );
+        }
+        if (!prestataireId) {
+          return NextResponse.json(
+            { erreur: 'Le prestataire est obligatoire pour un règlement prestataire (TP) : il doit exister dans le référentiel.' },
+            { status: 422 }
+          );
+        }
+        if ((factures ?? []).length === 0) {
+          return NextResponse.json(
+            { erreur: 'Au moins une facture individuelle est requise sous le numéro TP (structure de gestion : 1..N factures par numéro TP).' },
+            { status: 422 }
+          );
+        }
+      } else if (categorieDossier === 'REMBOURSEMENT_ASSURE' && !numeroDemande?.trim()) {
+        return NextResponse.json(
+          { erreur: 'Le numéro de demande (référence principale) est obligatoire pour un remboursement assuré (RD).' },
+          { status: 422 }
+        );
+      }
+    }
+
     // ─── Vérification du plafond annuel ────────────────────────────────────
     // Si un assureId est fourni, vérifier que le plafond n'est pas atteint.
     // Ce contrôle est le même que simuler-acte, appliqué automatiquement.
@@ -247,6 +292,18 @@ export async function POST(request: NextRequest) {
       const erreurAffiliation = await verifierAffiliationPatient(db, { assureId, societeId });
       if (erreurAffiliation) {
         return NextResponse.json({ erreur: erreurAffiliation }, { status: 422 });
+      }
+    }
+
+    // ─── Cartographie réception RD — unicité du numéro de demande ──────────
+    // Spécification RD (« Vérifier l'unicité du numéro ») : un même numéro de
+    // demande ne peut pas regrouper deux dépôts distincts — un doublon signe
+    // une resoumission. Contrôle appliqué dès que la référence est fournie
+    // (saisie manuelle comme imports la portant).
+    if (numeroDemande?.trim()) {
+      const erreurDemande = await verifierNumeroDemande(db, numeroDemande);
+      if (erreurDemande) {
+        return NextResponse.json({ erreur: erreurDemande }, { status: 422 });
       }
     }
 

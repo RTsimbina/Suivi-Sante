@@ -66,8 +66,10 @@ export default function FormFacture({
           <Input
             type="date"
             value={dateReception}
+            max={new Date().toISOString().split('T')[0]}
             onChange={e => onDateReceptionChange(e.target.value)}
             required
+            title="Date à laquelle la facture ou le dossier est reçu — ne peut pas être dans le futur"
           />
         </div>
       </div>

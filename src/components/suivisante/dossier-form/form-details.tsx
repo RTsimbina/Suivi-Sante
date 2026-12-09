@@ -28,6 +28,10 @@ interface FormDetailsProps {
   // TP) — les pièces justificatives sont déposées sous ce numéro.
   numeroDemande: string;
   onNumeroDemandeChange: (valeur: string) => void;
+  // Cartographie RD : « Date de demande » — date de dépôt de la demande de
+  // remboursement (le même état sert de « Date de réception » au flux TP).
+  dateReception: string;
+  onDateReceptionChange: (valeur: string) => void;
 }
 
 export default function FormDetails({
@@ -37,12 +41,16 @@ export default function FormDetails({
   moyenPaiement, onMoyenPaiementChange,
   nombrePiecesDeclare, onNombrePiecesChange,
   numeroDemande, onNumeroDemandeChange,
+  dateReception, onDateReceptionChange,
 }: FormDetailsProps) {
   // Flux Règlement Prestataire : libellés métier « factures » — le montant
   // global EST la somme des factures individuelles saisies dans la section TP
   // (calcul automatique, champ en lecture seule).
   const estReglement = categorieDossier === 'REGLEMENT_PRESTATAIRE';
   const estRemboursement = categorieDossier === 'REMBOURSEMENT_ASSURE';
+  // « Vérifier la validité de la date » : une date future est refusée
+  // (garde serveur en doublon) — le sélecteur borne la saisie à aujourd'hui.
+  const aujourdhui = new Date().toISOString().split('T')[0];
   return (
     <div className="space-y-1">
       <h4 className="text-sm font-semibold text-foreground">Détails du dossier</h4>
@@ -97,6 +105,23 @@ export default function FormDetails({
               required
               aria-label="Numéro de demande déclaré par l'assuré"
               title="Référence principale du flux RD — les pièces justificatives sont regroupées sous ce numéro"
+            />
+          </div>
+        )}
+        {/* Cartographie RD : « Date de demande — vérifier la validité de la
+            date » (spécification RD, 1er champ) — le même état sert de
+            « Date de réception » au flux TP (section Réception TP). */}
+        {estRemboursement && (
+          <div className="space-y-1.5">
+            <Label>Date de demande *</Label>
+            <Input
+              type="date"
+              value={dateReception}
+              max={aujourdhui}
+              onChange={e => onDateReceptionChange(e.target.value)}
+              required
+              aria-label="Date de dépôt de la demande de remboursement"
+              title="Date à laquelle l'assuré a déposé sa demande de remboursement — ne peut pas être dans le futur"
             />
           </div>
         )}

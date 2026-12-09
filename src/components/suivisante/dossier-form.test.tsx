@@ -15,7 +15,7 @@
  */
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import DossierForm from './dossier-form';
 
@@ -240,6 +240,40 @@ describe('Formulaire de réception RD — remboursement direct de l\u2019assuré
     await REMPLIR_RD(user);
     await user.type(screen.getByPlaceholderText('0.00'), '250000');
     await user.type(screen.getByLabelText('Nombre de pièces justificatives déclarées'), '3');
+    await user.click(screen.getByRole('button', { name: /Enregistrer le dossier/ }));
+
+    await attendreSansPost(postDossier);
+  });
+
+  it('affiche le champ Date de demande borné à aujourd\u2019hui (validité de la date)', async () => {
+    installerFetch();
+    render(<DossierForm defaultCategorie="REMBOURSEMENT_ASSURE" />);
+    await screen.findByText('Nouveau dossier — Remboursement Assuré');
+
+    const champ = screen.getByLabelText('Date de dépôt de la demande de remboursement') as HTMLInputElement;
+    expect(champ).toBeInTheDocument();
+    expect(champ.type).toBe('date');
+    // Cartographie RD : la date de demande est préremplie au jour courant et
+    // le sélecteur borne la saisie — pas de date future.
+    expect(champ.value).toBe(new Date().toISOString().split('T')[0]);
+    expect(champ.max).toBe(new Date().toISOString().split('T')[0]);
+  });
+
+  it('refuse la soumission avec une date de demande dans le futur sans appeler l\u2019API', async () => {
+    const { postDossier } = installerFetch();
+    const user = userEvent.setup();
+    render(<DossierForm defaultCategorie="REMBOURSEMENT_ASSURE" />);
+    await screen.findByText('Nouveau dossier — Remboursement Assuré');
+
+    await REMPLIR_RD(user);
+    await user.type(screen.getByLabelText('Numéro de demande déclaré par l\'assuré'), 'RD-2026-001');
+    await user.type(screen.getByPlaceholderText('0.00'), '250000');
+    // Erreur de saisie typique : date de demande dans le futur (garde du
+    // hook, en doublon du contrôle serveur).
+    const futur = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString().split('T')[0];
+    fireEvent.change(screen.getByLabelText('Date de dépôt de la demande de remboursement'), {
+      target: { value: futur },
+    });
     await user.click(screen.getByRole('button', { name: /Enregistrer le dossier/ }));
 
     await attendreSansPost(postDossier);

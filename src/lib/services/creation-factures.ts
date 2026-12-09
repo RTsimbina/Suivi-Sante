@@ -117,6 +117,28 @@ interface AffiliationOptions {
   societeId: string;
 }
 
+/**
+ * Contrôle RD — unicité de la référence principale de la demande.
+ * Spécification « Formulaire de réception – RD », champ Numéro demande :
+ * « Vérifier l'unicité du numéro ». Un même numéro de demande ne peut pas
+ * regrouper deux dépôts distincts — un doublon signe une resoumission.
+ */
+export async function verifierNumeroDemande(
+  db: FacturesDb,
+  numeroDemande: string
+): Promise<string | null> {
+  const numero = numeroDemande.trim();
+  if (!numero) return null;
+  const existant = await db.dossier.findFirst({
+    where: { numeroDemande: numero },
+    select: { numeroDossier: true },
+  });
+  if (existant) {
+    return `Le numéro de demande « ${numero} » est déjà utilisé par le dossier ${existant.numeroDossier}.`;
+  }
+  return null;
+}
+
 /** Contrôle d'affiliation du patient (RD) — rattaché au souscripteur et couvert. */
 export async function verifierAffiliationPatient(
   db: FacturesDb,

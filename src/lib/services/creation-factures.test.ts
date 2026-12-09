@@ -13,6 +13,7 @@ import {
   sommeFactures,
   verifierFacturesTp,
   verifierAffiliationPatient,
+  verifierNumeroDemande,
   type FacturesDb,
 } from './creation-factures';
 
@@ -125,6 +126,25 @@ describe('verifierFacturesTp — contrôles du formulaire de réception TP', () 
     const db = dbMock();
     await expect(verifierFacturesTp(db, { factures: [], prestataireId: 'p1' })).resolves.toBeNull();
     expect(db.prestataire.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe('verifierNumeroDemande — unicité de la référence principale RD', () => {
+  it('accepte un numéro de demande libre', async () => {
+    const db = dbMock();
+    await expect(verifierNumeroDemande(db, 'RD-2026-001')).resolves.toBeNull();
+  });
+
+  it('refuse un numéro de demande déjà utilisé (unicité du numéro)', async () => {
+    const db = dbMock({ numeroTPPris: { numeroDossier: 'DOS-2026-042' } });
+    const erreur = await verifierNumeroDemande(db, 'RD-2026-001');
+    expect(erreur).toContain('RD-2026-001');
+    expect(erreur).toContain('DOS-2026-042');
+  });
+
+  it('ne contrôle rien sans numéro (imports historiques sans référence)', async () => {
+    const db = dbMock();
+    await expect(verifierNumeroDemande(db, '   ')).resolves.toBeNull();
   });
 });
 
