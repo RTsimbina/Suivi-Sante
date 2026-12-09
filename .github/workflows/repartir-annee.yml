@@ -1,0 +1,130 @@
+# ─── Répartition annuelle des données (base contrôlée) ───────────────────────
+#
+# Demande : « la mise à jour des données doit aller de janvier 2026 à
+# décembre 2026 ». Le semoir initial ne couvrait que janv. → juin 2026 ;
+# ce workflow répartit tous les dossiers sur les 12 mois de l'année cible
+# (ANNEE, défaut 2026), décale les dates dérivées du même delta (soins,
+# technique, décompte, paiement, rapprochement, historique, étapes CIRCUIT),
+# puis purge et re-sème les étapes KPI de démonstration (MIGRATION) depuis
+# les nouvelles dates de réception.
+#
+# Les dossiers d'exemple de la spécification (DOS-2026-912* : TP-2026-901/902,
+# RD-2026-001/002) sont ÉPINGLÉS — jamais déplacés.
+# IDEMPOTENT : ré-exécutable sans effet de bord.
+#
+# SÉCURITÉ (double acquittement obligatoire) :
+#   • input « confirmer » = OUI ;
+#   • case « base_plateforme_confirmee » cochée : la cible est la base de la
+#     plateforme (secret DATABASE_URL).
+# URI masquée (::add-mask) dans tous les logs ; réveil préalable (pg_isready,
+# 6 tentatives) ; connect_timeout étendu pour absorber un réveil Neon.
+#
+# Lancer : GitHub → Actions → « Répartition annuelle des données ».
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: Répartition annuelle des données
+
+on:
+  workflow_dispatch:
+    inputs:
+      annee:
+        description: "Année cible YYYY (défaut 2026)"
+        type: string
+        required: false
+        default: "2026"
+      confirmer:
+        description: "Taper OUI pour confirmer (REPARTIR=OUI)"
+        type: string
+        required: true
+        default: ""
+      base_plateforme_confirmee:
+        description: "Je confirme que la cible DATABASE_URL est la base de la plateforme"
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-repartir-annee
+  cancel-in-progress: false
+
+jobs:
+  repartir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Générer le client Prisma
+        run: npx prisma generate
+
+      - name: Contrôle de confirmation
+        run: |
+          if [ "${{ inputs.confirmer }}" != "OUI" ]; then
+            echo "::error::Confirmation absente — tapez OUI dans l'input « confirmer »."
+            exit 1
+          fi
+          if [ "${{ inputs.base_plateforme_confirmee }}" != "true" ]; then
+            echo "::error title=Confirmation manquante::Cochez « base_plateforme_confirmee » : la cible est la base de la plateforme (secret DATABASE_URL)."
+            exit 1
+          fi
+          echo "Garde workflow : cible = secret DATABASE_URL (base de la plateforme) — acquittement double."
+
+      - name: Réveil de la base (compute Neon en veille)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          # Retrait de channel_binding (valeur invalide « exiger » héritée de Vercel → rejetée par libpq)
+          DATABASE_URL=$(printf '%s' "$DATABASE_URL" | sed -E -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g' -e 's/([?&])sslmode=[^&]*/\1sslmode=require/')
+          echo "::add-mask::${DATABASE_URL}"
+          pg_isready -d "$DATABASE_URL" --timeout=60 || true
+          ERR=""
+          for i in 1 2 3 4 5 6; do
+            if ERR="$(psql "$DATABASE_URL" -tAc "SELECT 1" 2>&1 >/dev/null)"; then
+              echo "Base joignable (tentative $i)."
+              exit 0
+            fi
+            echo "Base pas encore prête (tentative $i/6), nouvel essai dans 10 s…"
+            sleep 10
+          done
+          DETAIL="$(printf '%s' "$ERR" | tr '\n' ' ' | sed -E 's#postgres(ql)?://[^ ]+#<url-masquée>#g' | cut -c1-500)"
+          echo "::error title=Base injoignable::Neon n'a pas répondu après 6 tentatives. Détail psql : ${DETAIL}"
+          exit 1
+
+      - name: Répartition des dossiers sur l'année cible
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ANNEE: ${{ inputs.annee }}
+          REPARTIR: "OUI"
+          DECLENCHEUR: ${{ github.triggering_actor || github.actor }}
+          CONTEXTE_DECLENCHEMENT: ${{ github.event_name }} / run ${{ github.run_id }}
+        run: |
+          DATABASE_URL=$(printf '%s' "$DATABASE_URL" | sed -E -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g' -e 's/([?&])sslmode=[^&]*/\1sslmode=require/')
+          echo "::add-mask::${DATABASE_URL}"
+          # Délai de connexion Prisma étendu (défaut 5 s) pour absorber un réveil Neon.
+          case "$DATABASE_URL" in
+            *connect_timeout=*) ;;
+            *\?*) export DATABASE_URL="${DATABASE_URL}&connect_timeout=30" ;;
+            *)    export DATABASE_URL="${DATABASE_URL}?connect_timeout=30" ;;
+          esac
+          npx tsx prisma/repartir-2026.ts
+
+      - name: Synthèse
+        if: always()
+        run: |
+          echo "Année cible : « ${{ inputs.annee }} » (défaut 2026)."
+          echo "Déclencheur humain : ${{ github.triggering_actor || github.actor }} (${{ github.event_name }})."
+          echo "Cible : secret DATABASE_URL (base de la plateforme — double acquittement)."
+          echo "Le run répartit tous les dossiers de janvier à décembre de l'année cible"
+          echo "(idempotent, exemples de la spécification épinglés), décale les dates"
+          echo "dérivées du même delta et re-sème les étapes KPI aux nouvelles dates."
