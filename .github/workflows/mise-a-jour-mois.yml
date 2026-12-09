@@ -1,0 +1,130 @@
+# ─── Mise à jour mensuelle des données de la plateforme (base contrôlée) ─────
+#
+# Demande : « alignement à la base de données Neon + mise à jour des données au
+# mois de décembre 2026 ».
+#
+# Ce workflow crée (idempotent) les dossiers d'exemple de la spécification des
+# formulaires de réception TP/RD, datés du mois cible :
+#   TP-2026-001 — Clinique A — FAC-001 150 000 / FAC-002 250 000 / FAC-003
+#                 100 000 → somme 500 000 Ar (1 TP → N factures)
+#   TP-2026-002 — Pharmacie B — FAC-004 80 000 Ar
+#   RD-2026-001 — Jean R. (MAT-001) — 3 pièces — 250 000 Ar
+#   RD-2026-002 — Marie R. (MAT-002) — 2 pièces — 120 000 Ar
+#
+# SÉCURITÉ (double acquittement obligatoire, comme l'alignement) :
+#   • input « confirmer » = OUI ;
+#   • case « base_plateforme_confirmee » cochée : la cible est la base de la
+#     plateforme (secret DATABASE_URL).
+# URI masquée (::add-mask) dans tous les logs ; réveil préalable (pg_isready,
+# 6 tentatives) ; connect_timeout étendu pour absorber un réveil Neon.
+#
+# Lancer : GitHub → Actions → « Mise à jour mensuelle des données (plateforme) »
+# (ou POST …/actions/workflows/mise-a-jour-mois.yml/dispatches).
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: Mise à jour mensuelle des données (plateforme)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mois:
+        description: "Mois cible YYYY-MM (vide = mois courant)"
+        type: string
+        required: false
+        default: ""
+      confirmer:
+        description: "Taper OUI pour confirmer (MOIS_DEC=OUI)"
+        type: string
+        required: true
+        default: ""
+      base_plateforme_confirmee:
+        description: "Je confirme que la cible DATABASE_URL est la base de la plateforme"
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-mise-a-jour-mois
+  cancel-in-progress: false
+
+jobs:
+  mise-a-jour:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Générer le client Prisma
+        run: npx prisma generate
+
+      - name: Contrôle de confirmation
+        run: |
+          if [ "${{ inputs.confirmer }}" != "OUI" ]; then
+            echo "::error::Confirmation absente — tapez OUI dans l'input « confirmer »."
+            exit 1
+          fi
+          if [ "${{ inputs.base_plateforme_confirmee }}" != "true" ]; then
+            echo "::error title=Confirmation manquante::Cochez « base_plateforme_confirmee » : la cible est la base de la plateforme (secret DATABASE_URL)."
+            exit 1
+          fi
+          echo "Garde workflow : cible = secret DATABASE_URL (base de la plateforme) — acquittement double."
+
+      - name: Réveil de la base (compute Neon en veille)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          # Retrait de channel_binding (valeur invalide « exiger » héritée de Vercel → rejetée par libpq)
+          DATABASE_URL=$(printf '%s' "$DATABASE_URL" | sed -E -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g' -e 's/([?&])sslmode=[^&]*/\1sslmode=require/')
+          echo "::add-mask::${DATABASE_URL}"
+          pg_isready -d "$DATABASE_URL" --timeout=60 || true
+          ERR=""
+          for i in 1 2 3 4 5 6; do
+            if ERR="$(psql "$DATABASE_URL" -tAc "SELECT 1" 2>&1 >/dev/null)"; then
+              echo "Base joignable (tentative $i)."
+              exit 0
+            fi
+            echo "Base pas encore prête (tentative $i/6), nouvel essai dans 10 s…"
+            sleep 10
+          done
+          DETAIL="$(printf '%s' "$ERR" | tr '\n' ' ' | sed -E 's#postgres(ql)?://[^ ]+#<url-masquée>#g' | cut -c1-500)"
+          echo "::error title=Base injoignable::Neon n'a pas répondu après 6 tentatives. Détail psql : ${DETAIL}"
+          exit 1
+
+      - name: Mise à jour des données du mois cible
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          MOIS_CIBLE: ${{ inputs.mois }}
+          MOIS_DEC: "OUI"
+          DECLENCHEUR: ${{ github.triggering_actor || github.actor }}
+          CONTEXTE_DECLENCHEMENT: ${{ github.event_name }} / run ${{ github.run_id }}
+        run: |
+          DATABASE_URL=$(printf '%s' "$DATABASE_URL" | sed -E -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g' -e 's/([?&])sslmode=[^&]*/\1sslmode=require/')
+          echo "::add-mask::${DATABASE_URL}"
+          # Délai de connexion Prisma étendu (défaut 5 s) pour absorber un réveil Neon.
+          case "$DATABASE_URL" in
+            *connect_timeout=*) ;;
+            *\?*) export DATABASE_URL="${DATABASE_URL}&connect_timeout=30" ;;
+            *)    export DATABASE_URL="${DATABASE_URL}?connect_timeout=30" ;;
+          esac
+          npx tsx prisma/mise-a-jour-mois.ts
+
+      - name: Synthèse
+        if: always()
+        run: |
+          echo "Mois cible : « ${{ inputs.mois }} » (vide = mois courant)."
+          echo "Déclencheur humain : ${{ github.triggering_actor || github.actor }} (${{ github.event_name }})."
+          echo "Cible : secret DATABASE_URL (base de la plateforme — double acquittement)."
+          echo "Le run crée les dossiers d'exemple TP-2026-001/002 et RD-2026-001/002 du mois"
+          echo "cible (idempotent) et vérifie : somme des factures = montant réclamé (TP),"
+          echo "pièces enregistrées = nombre déclaré (RD), numéros TP/demande uniques."
