@@ -149,7 +149,8 @@ async function verifier(): Promise<void> {
       // colonne provient de la constante ci-dessus (jamais d'entrée utilisateur).
       Prisma.sql`SELECT COUNT(*) AS n FROM (SELECT ${Prisma.raw(`"${colonne}"`)} FROM "Dossier" WHERE ${Prisma.raw(`"${colonne}"`)} IS NOT NULL GROUP BY ${Prisma.raw(`"${colonne}"`)} HAVING COUNT(*) > 1) t`
     );
-    chk(`numéros ${modele} uniques (${doublons[0]?.n ?? 0} doublon(s))`, (doublons[0]?.n ?? 0n) === 0n);
+    const nb = doublons[0]?.n ?? BigInt(0);
+    chk(`numéros ${modele} uniques (${nb} doublon(s))`, nb === BigInt(0));
   }
 }
 
@@ -180,18 +181,18 @@ async function main(): Promise<void> {
   console.log(`🏢 Société cliente : ${societe.nom}`);
 
   async function prestataire(nomNormalise: string, nom: string, type: string) {
-    return db.prestataire.findFirst({ where: { nomNormalise }, select: { id: true, nom: true } })
-      ?? db.prestataire.create({
+    return (await db.prestataire.findFirst({ where: { nomNormalise }, select: { id: true, nom: true } }))
+      ?? (await db.prestataire.create({
         data: { nom, nomNormalise, type, actif: true, statut: 'CONVENTIONNE' },
         select: { id: true, nom: true },
-      });
+      }));
   }
   async function assure(matricule: string, nom: string) {
-    return db.assure.findFirst({ where: { matricule }, select: { id: true, nom: true, matricule: true } })
-      ?? db.assure.create({
+    return (await db.assure.findFirst({ where: { matricule }, select: { id: true, nom: true, matricule: true } }))
+      ?? (await db.assure.create({
         data: { societeId: societe.id, nom, matricule, typeBeneficiaire: 'ASSURE', actif: true },
         select: { id: true, nom: true, matricule: true },
-      });
+      }));
   }
 
   // ─── Création des dossiers du mois ─────────────────────────────────────────
