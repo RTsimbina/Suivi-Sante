@@ -23,6 +23,19 @@ Cette procédure prépare la bascule vers un domaine de la marque (par exemple
 
 ## 2. Exécution de la bascule (workflow gardienné)
 
+**Prérequis (état du 10/12/2026) :**
+
+1. Le domaine `innova.mg` est **enregistré** (DNS chez Cloudflare : NS
+   `paige`/`giancarlo.ns.cloudflare.com`) mais **aucun record Resend n'y est
+   publié** (pas de DKIM `resend._domainkey`, MX de type parking) ;
+2. le secret GitHub **`MAIL_API_KEY` n'existe pas** (le garde-fou du mode
+   PRÉPARER l'a confirmé le 10/12/2026). Le créer en copiant la clé API
+   Resend du compte (visible dans Vercel → Settings → Environment Variables
+   → `MAIL_API_KEY`, ou dans Resend → API Keys) :
+   `gh secret set MAIL_API_KEY --repo RTsimbina/InnovA --body "<clé>"` —
+   l'application de test d'envoi « mail-test-send.yml » utilise le même
+   secret.
+
 La bascule est automatisée par le workflow
 « Emails — bascule du domaine des identifiants »
 (`.github/workflows/migrer-domaine-emails.yml`), en deux modes :
