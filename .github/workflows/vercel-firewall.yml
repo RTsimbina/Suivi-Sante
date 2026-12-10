@@ -59,7 +59,7 @@ on:
         description: "Nom du projet Vercel — l'ID est résolu par NOM (le secret VERCEL_PROJECT_ID peut pointer vers un ancien projet)"
         type: string
         required: false
-        default: smart-flow-ia
+        default: innova
 
 permissions: {} # aucun droit GitHub nécessaire (appels API Vercel via curl)
 

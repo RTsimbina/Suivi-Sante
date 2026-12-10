@@ -34,7 +34,7 @@ on:
         description: "Nom du projet Vercel (résolution fiable par nom)"
         type: string
         required: false
-        default: smart-flow-ia
+        default: innova
       url_app:
         description: "URL publique pour la sonde finale (sans / final)"
         type: string

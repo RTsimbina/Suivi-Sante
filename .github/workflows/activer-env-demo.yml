@@ -40,7 +40,7 @@ on:
         description: "Nom du projet Vercel — résolution fiable par nom (repli : VERCEL_PROJECT_ID)"
         type: string
         required: false
-        default: smart-flow-ia
+        default: innova
       url_app:
         description: "URL publique de l'application pour la vérification finale (sans / final)"
         type: string

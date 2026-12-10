@@ -6,6 +6,9 @@
 # vercel.app (global) — un projet homonyme d'un autre compte peut détenir
 # smart-flow-ia.vercel.app, le projet réel étant servi sur un domaine suffixé
 # (ex. smart-flow-ia-xxxxx.vercel.app). Ce workflow établit la vérité terrain :
+# NB 2026-12-10 : le projet Vercel a été renommé « innova » (workflow gardienné
+# « Vercel — renommage du projet ») ; le domaine par défaut smart-flow-ia.vercel.app
+# reste actif — innova.vercel.app était indisponible globalement au renommage.
 #   1. liste les projets visibles par le jeton (noms, séparés par des points) ;
 #   2. résout le projet cible par nom et liste SES domaines déclarés ;
 #   3. sonde /api/health et /login sur CHAQUE domaine (code HTTP + détection
@@ -25,7 +28,7 @@ on:
         description: "Nom du projet Vercel à diagnostiquer"
         type: string
         required: false
-        default: smart-flow-ia
+        default: innova
 
 permissions: {}
 
