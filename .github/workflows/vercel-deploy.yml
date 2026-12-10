@@ -49,7 +49,7 @@ jobs:
       VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
       VERCEL_APP_URL: ${{ secrets.VERCEL_APP_URL }}
       GH_ORG: RTsimbina
-      GH_REPO: Suivi-Sante
+      GH_REPO: InnovA
 
     steps:
       - name: Garde-fou — secrets requis présents

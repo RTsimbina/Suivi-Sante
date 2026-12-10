@@ -25,7 +25,7 @@
 #   DATABASE_URL_RECETTE (postgresql://… — base de test DÉCLARÉE, masquée)
 #   DATABASE_URL         (postgresql://… — production, référence de refus)
 # Lancer : GitHub → Actions → « Jeu de données de test » → Run workflow.
-# (Ou via API : POST /repos/RTsimbina/Suivi-Sante/actions/workflows/seed.yml/dispatches)
+# (Ou via API : POST /repos/RTsimbina/InnovA/actions/workflows/seed.yml/dispatches)
 
 name: Jeu de données de test (reset + seed)
 

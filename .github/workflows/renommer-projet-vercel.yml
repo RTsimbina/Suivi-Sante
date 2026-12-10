@@ -1,0 +1,88 @@
+# Renommage du projet Vercel — opération exceptionnelle gardiennée.
+#
+# Utilisation : onglet Actions → « Vercel — renommage du projet » → Run
+# workflow → saisir le nouveau nom (unique globalement chez Vercel :
+# minuscules, chiffres, tirets).
+#
+# Effets :
+#   - PATCH /v9/projects/{VERCEL_PROJECT_ID} {"name": <nouveau_nom>} ;
+#   - le sous-domaine par défaut <projet>.vercel.app suit le nouveau nom ;
+#     l'ancien sous-domaine cesse de répondre — communiquer la nouvelle URL ;
+#   - les workflows de déploiement utilisent VERCEL_PROJECT_ID (invariant)
+#     et restent valides après renommage.
+#
+# Garde-fous : lecture de l'état avant, refus si le nom est identique,
+# échec explicite si l'API Vercel refuse (nom déjà pris, réserved, …),
+# aucune donnée d'application touchée (renommage de projet uniquement).
+name: "Vercel — renommage du projet"
+
+on:
+  workflow_dispatch:
+    inputs:
+      nouveau_nom:
+        description: "Nouveau nom du projet Vercel (unique, minuscules/tirets)"
+        required: true
+        default: "innova"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: renommer-projet-vercel
+
+jobs:
+  renommer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: État actuel du projet
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          curl -sS -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v9/projects/${VERCEL_PROJECT_ID}?teamId=${VERCEL_TEAM_ID}" \
+            -o /tmp/projet-avant.json
+          NOM_ACTUEL=$(python3 -c "import json; print(json.load(open('/tmp/projet-avant.json')).get('name',''))")
+          echo "Nom actuel : ${NOM_ACTUEL}"
+          echo "Cible      : ${NOUVEAU_NOM}"
+          if [ "${NOM_ACTUEL}" = "${NOUVEAU_NOM}" ]; then
+            echo "Le projet porte déjà ce nom — rien à faire."
+            exit 0
+          fi
+
+      - name: Renommage via l'API Vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+          NOUVEAU_NOM: ${{ inputs.nouveau_nom }}
+        run: |
+          set -euo pipefail
+          HTTP=$(curl -sS -o /tmp/projet-apres.json -w "%{http_code}" -X PATCH \
+            -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" \
+            "https://api.vercel.com/v9/projects/${VERCEL_PROJECT_ID}?teamId=${VERCEL_TEAM_ID}" \
+            -d "{\"name\":\"${NOUVEAU_NOM}\"}")
+          echo "PATCH → HTTP ${HTTP}"
+          if [ "${HTTP}" != "200" ]; then
+            echo "::error::L'API Vercel a refusé le renommage — vérifier la disponibilité du nom."
+            head -c 400 /tmp/projet-apres.json; echo
+            exit 1
+          fi
+          NOUVEAU=$(python3 -c "import json; print(json.load(open('/tmp/projet-apres.json')).get('name',''))")
+          echo "✅ Projet renommé : ${NOUVEAU}"
+
+      - name: Domaines du projet après renommage
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          curl -sS -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v9/projects/${VERCEL_PROJECT_ID}/domains?teamId=${VERCEL_TEAM_ID}" \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); print('Domaines :', [x.get('name') for x in d.get('domains', [])])"
+          shred -u /tmp/projet-avant.json /tmp/projet-apres.json 2>/dev/null || true

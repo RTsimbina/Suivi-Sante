@@ -99,6 +99,37 @@ describe('ARC-01 — executerInstallation', () => {
     expect(modele('societe').create).not.toHaveBeenCalled();
   });
 
+  it('SEED_EMAIL_DOMAIN défini → les emails des deux domaines source migrent vers le domaine cible', async () => {
+    const ancien = process.env.SEED_EMAIL_DOMAIN;
+    process.env.SEED_EMAIL_DOMAIN = 'innova.mg';
+    try {
+      // Le mock findMany est indépendant du where : les deux appels (source
+      // smartflow.mg puis suivisante.mg) renvoient le même jeu — seuls les
+      // emails finissant par le suffixe source cherché sont réécrits.
+      modele('utilisateur').findMany.mockResolvedValue([
+        { id: 'u-1', email: 'admin@suivisante.mg' },
+        { id: 'u-2', email: 'accueil@smartflow.mg' },
+      ]);
+      modele('utilisateur').count.mockResolvedValue(2);
+
+      const res = await executerInstallation();
+
+      expect(res.success).toBe(true);
+      expect(res.migrated).toBe(2);
+      expect(modele('utilisateur').update).toHaveBeenCalledWith({
+        where: { id: 'u-1' },
+        data: { email: 'admin@innova.mg' },
+      });
+      expect(modele('utilisateur').update).toHaveBeenCalledWith({
+        where: { id: 'u-2' },
+        data: { email: 'accueil@innova.mg' },
+      });
+    } finally {
+      if (ancien === undefined) delete process.env.SEED_EMAIL_DOMAIN;
+      else process.env.SEED_EMAIL_DOMAIN = ancien;
+    }
+  });
+
   it('base vierge → référentiels de démonstration créés, AUCUN compte utilisateur (P0)', async () => {
     const findMany = modele('utilisateur').findMany;
     findMany.mockResolvedValue([]); // aucun email @smartflow.mg à migrer

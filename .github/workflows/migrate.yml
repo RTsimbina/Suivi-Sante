@@ -51,7 +51,7 @@
 # logs ; elle n'est jamais affichée.
 #
 # Lancer : GitHub → Actions → « Migration base de données » → Run workflow.
-# (Ou via API : POST /repos/RTsimbina/Suivi-Sante/actions/workflows/migrate.yml/dispatches)
+# (Ou via API : POST /repos/RTsimbina/InnovA/actions/workflows/migrate.yml/dispatches)
 
 name: Migration base de données
 

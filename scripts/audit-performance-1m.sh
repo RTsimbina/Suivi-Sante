@@ -8,8 +8,12 @@
 # sauf la connexion elle-même qui met à jour dernierLogin).
 #
 # Usage : BASE=http://localhost:3000 ./scripts/audit-performance-1m.sh
+#         (EMAIL_ADMIN / MOT_PASSE_ADMIN surchargent l'identité admin)
 set -uo pipefail
 BASE=${BASE:-http://localhost:3000}
+# Identité de session paramétrable (défauts : compte admin de démonstration)
+EMAIL_ADMIN=${EMAIL_ADMIN:-admin@suivisante.mg}
+MOT_PASSE_ADMIN=${MOT_PASSE_ADMIN:-SuiviSante@2026}
 JAR=$(mktemp)
 trap 'rm -f "$JAR"' EXIT
 
@@ -21,8 +25,8 @@ if [ -z "$CSRF" ]; then echo "ÉCHEC : CSRF indisponible (application démarrée
 CODE=$(curl -s -b "$JAR" -c "$JAR" -o /dev/null -w "%{http_code}" \
   -X POST "$BASE/api/auth/callback/credentials" \
   -H "Content-Type: application/x-www-form-urlencoded" \
-  --data-urlencode "csrfToken=$CSRF" --data-urlencode "email=admin@suivisante.mg" \
-  --data-urlencode "password=SuiviSante@2026" --data-urlencode "json=true")
+  --data-urlencode "csrfToken=$CSRF" --data-urlencode "email=$EMAIL_ADMIN" \
+  --data-urlencode "password=$MOT_PASSE_ADMIN" --data-urlencode "json=true")
 echo "Connexion admin : HTTP $CODE"
 
 # 2) Mesures (temps total de réponse, code HTTP)

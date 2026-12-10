@@ -133,7 +133,7 @@ jobs:
             echo "KO : secret GH_SECRETS_WRITER absent — impossible de réécrire DATABASE_URL."
             exit 1
           fi
-          gh secret set DATABASE_URL --repo RTsimbina/Suivi-Sante < /tmp/uri_direct.txt
+          gh secret set DATABASE_URL --repo RTsimbina/InnovA < /tmp/uri_direct.txt
           shred -u /tmp/uri_direct.txt 2>/dev/null || rm -f /tmp/uri_direct.txt
           echo "Secret DATABASE_URL réécrit (valeur masquée, jamais affichée)."
 
@@ -143,7 +143,7 @@ jobs:
         run: |
           set -euo pipefail
           UPDATED=$(curl -sf -H "Authorization: Bearer ${GH_TOKEN}" \
-            "https://api.github.com/repos/RTsimbina/Suivi-Sante/actions/secrets" \
+            "https://api.github.com/repos/RTsimbina/InnovA/actions/secrets" \
             | jq -r '.secrets[] | select(.name=="DATABASE_URL") | .updated_at')
           if [ -z "$UPDATED" ]; then
             echo "::error::Impossible de relire DATABASE_URL.updated_at."

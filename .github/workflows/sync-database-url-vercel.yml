@@ -161,7 +161,7 @@ jobs:
           HTTP=$(curl -sS -o /tmp/redeploy.json -w '%{http_code}' -X POST \
             -H "Authorization: Bearer ${VERCEL_TOKEN}" -H "Content-Type: application/json" \
             "https://api.vercel.com/v13/deployments${TEAM_Q}" \
-            -d "{\"name\":\"${PROJET_NOM:-${NOM_PROJET}}\",\"target\":\"production\",\"gitSource\":{\"type\":\"github\",\"org\":\"RTsimbina\",\"repo\":\"Suivi-Sante\",\"ref\":\"main\"}}")
+            -d "{\"name\":\"${PROJET_NOM:-${NOM_PROJET}}\",\"target\":\"production\",\"gitSource\":{\"type\":\"github\",\"org\":\"RTsimbina\",\"repo\":\"InnovA\",\"ref\":\"main\"}}")
           echo "POST /v13/deployments → HTTP ${HTTP}"
           [ "$HTTP" = "200" ] || [ "$HTTP" = "201" ] || { head -c 400 /tmp/redeploy.json; echo; exit 1; }
           echo "DEPLOYMENT_ID=$(jq -r '.id // empty' /tmp/redeploy.json)" >> "$GITHUB_ENV"

@@ -193,11 +193,11 @@ jobs:
         if: inputs.corriger == 'CORRIGER' && inputs.redeployer == true
         run: |
           set -euo pipefail
-          SHA=$(git ls-remote https://github.com/RTsimbina/Suivi-Sante refs/heads/main | cut -f1)
+          SHA=$(git ls-remote https://github.com/RTsimbina/InnovA refs/heads/main | cut -f1)
           echo "Redéploiement production depuis main @ ${SHA:0:12}…"
           DEP=$(curl -sS -X POST "https://api.vercel.com/v13/deployments" \
             -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" \
-            -d "{\"name\":\"${VERCEL_PROJECT_ID}\",\"target\":\"production\",\"gitSource\":{\"type\":\"github\",\"org\":\"RTsimbina\",\"repo\":\"Suivi-Sante\",\"ref\":\"${SHA}\"}}")
+            -d "{\"name\":\"${VERCEL_PROJECT_ID}\",\"target\":\"production\",\"gitSource\":{\"type\":\"github\",\"org\":\"RTsimbina\",\"repo\":\"InnovA\",\"ref\":\"${SHA}\"}}")
           DPL_ID=$(printf '%s' "$DEP" | python3 -c "import json,sys; print(json.load(sys.stdin).get('id',''))")
           [ -n "$DPL_ID" ] || { printf '%s' "$DEP" | head -c 500; echo; exit 1; }
           echo "deployment_id=$DPL_ID"

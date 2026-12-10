@@ -132,7 +132,7 @@ jobs:
           HTTP=$(curl -sS -o /tmp/redeploy.json -w '%{http_code}' -X POST \
             -H "Authorization: Bearer ${VERCEL_TOKEN}" -H "Content-Type: application/json" \
             "https://api.vercel.com/v13/deployments${TEAM_Q}" \
-            -d "{\"name\":\"${NOM_PROJET}\",\"target\":\"production\",\"gitSource\":{\"type\":\"github\",\"org\":\"RTsimbina\",\"repo\":\"Suivi-Sante\",\"ref\":\"main\"}}") || HTTP="échec-curl"
+            -d "{\"name\":\"${NOM_PROJET}\",\"target\":\"production\",\"gitSource\":{\"type\":\"github\",\"org\":\"RTsimbina\",\"repo\":\"InnovA\",\"ref\":\"main\"}}") || HTTP="échec-curl"
           echo "POST /v13/deployments → HTTP ${HTTP}"
           if [ "$HTTP" = "200" ] || [ "$HTTP" = "201" ]; then
             DEP_ID=$(jq -r '.id // empty' /tmp/redeploy.json)
@@ -177,8 +177,8 @@ jobs:
             fi
             exit 1
           fi
-          if grep -q "suivisante.mg" /tmp/login.html; then
-            N=$(grep -oE "[a-z0-9.-]+@suivisante\.mg" /tmp/login.html | sort -u | wc -l)
+          if grep -qE "[a-z0-9.-]+@[a-z0-9.-]+\.[a-z]{2,}" /tmp/login.html; then
+            N=$(grep -oE "[a-z0-9.-]+@[a-z0-9.-]+\.[a-z]{2,}" /tmp/login.html | sort -u | wc -l)
             echo "✅ Bloc « Comptes de démonstration » visible sur /login (${N} e-mails distincts du catalogue)."
           else
             echo "::error::Bloc démo ABSENT de /login — NEXT_PUBLIC_ENV_DEMO n'a pas été inlinée au build. Vérifier le projet résolu et relancer."

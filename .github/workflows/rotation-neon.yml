@@ -207,7 +207,7 @@ jobs:
             -H "Authorization: Bearer ${VERCEL_TOKEN}" \
             -H "Content-Type: application/json" \
             "https://api.vercel.com/v13/deployments" \
-            -d '{"name":"smart-flow-ia","target":"production","gitSource":{"type":"github","org":"RTsimbina","repo":"Suivi-Sante","ref":"main"}}') || HTTP="échec-curl"
+            -d '{"name":"smart-flow-ia","target":"production","gitSource":{"type":"github","org":"RTsimbina","repo":"InnovA","ref":"main"}}') || HTTP="échec-curl"
           echo "POST /v13/deployments → HTTP ${HTTP}"
           if [ "$HTTP" = "200" ] || [ "$HTTP" = "201" ]; then
             jq -r '"Déploiement lancé : id=\(.id) état=\(.readyState // "QUEUED") url=\(.url // "")"' /tmp/redeploy.json || true

@@ -122,7 +122,7 @@ jobs:
           if grep -q "Login – Vercel" /tmp/login.html || grep -q "Protected by Vercel Authentication" /tmp/login.html; then
             echo "::warning::La page /login sert encore l'authentification Vercel (la propagation peut prendre quelques secondes — relancer « statut » pour re-sonder)."
           elif [ "${CODE}" = "200" ]; then
-            N=$(grep -oE "[a-z0-9.-]+@suivisante\.mg" /tmp/login.html | sort -u | wc -l)
+            N=$(grep -oE "[a-z0-9.-]+@[a-z0-9.-]+\.[a-z]{2,}" /tmp/login.html | sort -u | wc -l)
             echo "✅ L'application répond sur /login (HTTP 200)."
             echo "   Comptes de démonstration dans le HTML : ${N}"
             if [ "${N}" -eq 0 ]; then

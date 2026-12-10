@@ -35,7 +35,7 @@
 #
 # Lancer : GitHub → Actions → « Vérifier migrations (lecture seule) » →
 # Run workflow (branche hotfix/migrations-neon-20261204). Ou via API :
-# POST /repos/RTsimbina/Suivi-Sante/actions/workflows/verifier-migrations.yml/dispatches
+# POST /repos/RTsimbina/InnovA/actions/workflows/verifier-migrations.yml/dispatches
 
 name: Vérifier migrations (lecture seule)
 

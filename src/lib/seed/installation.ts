@@ -11,7 +11,8 @@
  *   - la migration de DONNÉES idempotente du budgetUtilise (recalcul depuis
  *     les appels de fonds — correction de désynchronisation antérieure à P2,
  *     à ne pas confondre avec une modification structurelle) ;
- *   - la migration des emails @smartflow.mg → @suivisante.mg ;
+ *   - la migration des emails vers SEED_EMAIL_DOMAIN (défaut @suivisante.mg ;
+ *     précédent @smartflow.mg — procédure : docs/migration-domaine-emails.md) ;
  *   - le seed de démonstration des référentiels et données SANS compte
  *     (sociétés, barèmes, prestataires, assurés, gestionnaires, contrats,
  *     appels de fonds).
@@ -82,15 +83,31 @@ export async function executerInstallation(): Promise<ReponseInstallation> {
     }
 
     // ── Migration des emails (démo) ──
-    const oldDomain = 'smartflow.mg';
-    const newDomain = 'suivisante.mg';
-    const oldUsers = await db.utilisateur.findMany({
-      where: { email: { endsWith: oldDomain } },
-    });
-    for (const u of oldUsers) {
-      const newEmail = u.email.replace(oldDomain, newDomain);
-      await db.utilisateur.update({ where: { id: u.id }, data: { email: newEmail } });
-      log.push(`Email migré: ${u.email} → ${newEmail}`);
+    // Domaine cible paramétrable via SEED_EMAIL_DOMAIN (défaut : suivisante.mg
+    // — comportement historique inchangé). Une bascule de domaine exige au
+    // préalable que le nouveau domaine soit vérifié chez le fournisseur
+    // d'emails (Resend) — procédure complète : docs/migration-domaine-emails.md.
+    const newDomain = process.env.SEED_EMAIL_DOMAIN?.trim() || 'suivisante.mg';
+    // Domaines source connus : l'ancien smartflow.mg (ARC-01) et, dès que le
+    // domaine cible diffère de suivisante.mg, celui-ci devient lui aussi une
+    // source à migrer (idempotence : ré-exécuter avec le même domaine ne
+    // réécrit rien — les emails déjà au domaine cible sont ignorés).
+    const anciensDomaines =
+      newDomain === 'suivisante.mg' ? ['smartflow.mg'] : ['smartflow.mg', 'suivisante.mg'];
+    let emailsMigrés = 0;
+    for (const ancien of anciensDomaines) {
+      const oldUsers = await db.utilisateur.findMany({
+        where: { email: { endsWith: `@${ancien}` } },
+      });
+      for (const u of oldUsers) {
+        // Remplacement du seul suffixe @ancien — sûr même pour une donnée
+        // incohérente : si le suffixe ne correspond pas, l'email est ignoré.
+        const newEmail = u.email.replace(new RegExp(`@${ancien}$`), `@${newDomain}`);
+        if (newEmail === u.email) continue;
+        await db.utilisateur.update({ where: { id: u.id }, data: { email: newEmail } });
+        log.push(`Email migré: ${u.email} → ${newEmail}`);
+        emailsMigrés += 1;
+      }
     }
 
     // Si des utilisateurs existent déjà, on ne touche PAS aux mots de passe.
@@ -101,7 +118,7 @@ export async function executerInstallation(): Promise<ReponseInstallation> {
         success: true,
         message: 'Base de données déjà initialisée — données conservées',
         users: existingUsers,
-        migrated: oldUsers.length,
+        migrated: emailsMigrés,
         details: log,
       };
     }
