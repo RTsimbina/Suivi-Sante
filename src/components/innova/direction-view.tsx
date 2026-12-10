@@ -135,8 +135,8 @@ export default function DirectionView({ kpis, loading, erreur, onReessayer }: Di
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Productivité par gestionnaire</CardTitle></CardHeader>
         <CardContent className="max-h-96 overflow-y-auto">
-          <div className="min-w-[600px]">
-            <table className="w-full text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[600px] text-sm">
               <thead className="bg-background">
                 <tr className="border-b text-left text-muted-foreground">
                   <th className="pb-2 font-medium">Gestionnaire</th>

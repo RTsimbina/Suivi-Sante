@@ -94,8 +94,8 @@ function TableauResultat({ colonnes, lignes, total }: { colonnes: ResultColonne[
     return <p className="text-xs text-muted-foreground">Aucune donnée correspondant aux critères sélectionnés.</p>;
   }
   return (
-    <div className="max-h-80 overflow-y-auto rounded-lg border">
-      <table className="w-full text-xs">
+    <div className="max-h-80 overflow-auto rounded-lg border">
+      <table className="w-full min-w-[640px] text-xs">
         <thead className="bg-muted/80 backdrop-blur">
           <tr>
             {colonnes.map((c) => (

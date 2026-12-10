@@ -152,7 +152,7 @@ export default function SocietePrestataires({
                 <p className="text-xs">Aucun prestataire ne correspond à vos filtres</p>
               </div>
             ) : (
-              <div className="rounded-lg border overflow-hidden">
+              <div className="rounded-lg border overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="border-b bg-muted/50">
                     <tr className="text-left">

@@ -80,7 +80,8 @@ export default function PortailAssure({
 
       {/* Onglets principaux */}
       <Tabs value={onglet} onValueChange={setOnglet} className='w-full'>
-        <TabsList className='bg-card'>
+        <div className='overflow-x-auto'>
+          <TabsList className='bg-card'>
           <TabsTrigger value='dossiers' className='gap-1.5 data-[state=active]:bg-brand-600 data-[state=active]:text-white'>
             <FileText className='h-3.5 w-3.5' /> Mes dossiers
           </TabsTrigger>
@@ -96,7 +97,8 @@ export default function PortailAssure({
           <TabsTrigger value='assistant' className='gap-1.5 data-[state=active]:bg-brand-600 data-[state=active]:text-white'>
             <Bot className='h-3.5 w-3.5' /> Assistant IA
           </TabsTrigger>
-        </TabsList>
+          </TabsList>
+        </div>
 
         {/* Tab : Dossiers — P2-02 : pagination / recherche / export serveur */}
         <TabsContent value='dossiers' className='mt-4'>

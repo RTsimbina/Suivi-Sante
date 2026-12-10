@@ -162,6 +162,7 @@ export default function TechniqueView({ kpis, loading, erreur, onReessayer }: Te
                 <p className="text-xs mt-1">Les données apparaîtront une fois les dossiers traités par le service technique.</p>
               </div>
             ) : (
+              <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-background">
                   <tr className="border-b text-left text-muted-foreground">
@@ -182,6 +183,7 @@ export default function TechniqueView({ kpis, loading, erreur, onReessayer }: Te
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </CardContent>
         </Card>

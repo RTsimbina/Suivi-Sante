@@ -38,8 +38,8 @@ export function ResumeFinancier({ parSociete }: { parSociete: ParSociete }) {
     <Card>
       <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Résumé financier par société</CardTitle></CardHeader>
       <CardContent className="max-h-96 overflow-y-auto">
-        <div className="min-w-[500px]">
-          <table className="w-full text-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[500px] text-sm">
             <thead className="bg-background">
               <tr className="border-b text-left text-muted-foreground">
                 <th className="pb-2 font-medium">Société</th>

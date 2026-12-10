@@ -108,6 +108,7 @@ export function DashboardTab({ data }: { data: DonneesPortail }) {
           {societes.length === 0 ? (
             <p className='text-sm text-muted-foreground'>Aucune convention enregistrée.</p>
           ) : (
+            <div className='overflow-x-auto'>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -126,6 +127,7 @@ export function DashboardTab({ data }: { data: DonneesPortail }) {
                 ))}
               </TableBody>
             </Table>
+            </div>
           )}
         </CardContent>
       </Card>

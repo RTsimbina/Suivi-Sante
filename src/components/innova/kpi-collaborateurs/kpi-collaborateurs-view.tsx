@@ -205,8 +205,8 @@ export default function KpiCollaborateursView() {
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Performance par service</CardTitle></CardHeader>
           <CardContent>
-            <div className="min-w-[700px]">
-              <table className="w-full text-sm">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[700px] text-sm">
                 <thead className="bg-background">
                   <tr className="border-b text-left text-muted-foreground">
                     <th className="pb-2 font-medium">Service</th>
@@ -246,8 +246,8 @@ export default function KpiCollaborateursView() {
           <Card>
             <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Performance individuelle</CardTitle></CardHeader>
             <CardContent>
-              <div className="min-w-[760px]">
-                <table className="w-full text-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] text-sm">
                   <thead className="bg-background">
                     <tr className="border-b text-left text-muted-foreground">
                       <th className="pb-2 font-medium">Collaborateur</th>
