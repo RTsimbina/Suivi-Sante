@@ -1,5 +1,9 @@
 # InnovA
 
+<p align="center">
+  <img src="public/logo-innova.png" alt="Logo InnovA — monogramme « IA » avec pulsation cardiaque et wordmark" width="380" />
+</p>
+
 Application de gestion de mutuelle/santé d'entreprise : dossiers, assurés, contrats,
 plafonds, remboursements et appels de fonds — avec portails client et prestataire,
 assistant IA à questions prédéfinies et bot de suivi multi-canaux.
