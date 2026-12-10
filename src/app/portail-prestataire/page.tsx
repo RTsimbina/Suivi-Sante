@@ -12,16 +12,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Sparkles, LogOut, Stethoscope, Scale, Receipt, FileText, AlertTriangle, RefreshCw, Bot, Users,
 } from 'lucide-react';
-import AssistantView from '@/components/suivisante/assistant-view';
+import AssistantView from '@/components/innova/assistant-view';
 import { PeriodeProvider, usePeriode } from '@/lib/periode-context';
 import { useOngletUrl } from '@/lib/use-url-state';
-import PeriodFilter from '@/components/suivisante/period-filter';
-import { DashboardTab } from '@/components/suivisante/portail-prestataire/dashboard-tab';
-import { BaremesTab } from '@/components/suivisante/portail-prestataire/baremes-tab';
-import { ActesTab } from '@/components/suivisante/portail-prestataire/actes-tab';
-import { FacturesTab } from '@/components/suivisante/portail-prestataire/factures-tab';
-import { AssuresTab } from '@/components/suivisante/portail-prestataire/assures-tab';
-import type { DonneesPortail, SocieteBaremes } from '@/components/suivisante/portail-prestataire/types';
+import PeriodFilter from '@/components/innova/period-filter';
+import { DashboardTab } from '@/components/innova/portail-prestataire/dashboard-tab';
+import { BaremesTab } from '@/components/innova/portail-prestataire/baremes-tab';
+import { ActesTab } from '@/components/innova/portail-prestataire/actes-tab';
+import { FacturesTab } from '@/components/innova/portail-prestataire/factures-tab';
+import { AssuresTab } from '@/components/innova/portail-prestataire/assures-tab';
+import type { DonneesPortail, SocieteBaremes } from '@/components/innova/portail-prestataire/types';
 
 // ─── Portail Prestataire ────────────────────────────────────────────────────
 // Espace dédié aux prestataires de soins. L'isolation est garantie côté

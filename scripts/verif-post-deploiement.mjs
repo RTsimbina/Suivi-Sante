@@ -15,7 +15,7 @@
  * JAMAIS les crons (seul le refus sans secret est vérifié).
  *
  * Usage :
- *   node scripts/verif-post-deploiement.mjs --url https://suivi-sante.example.com
+ *   node scripts/verif-post-deploiement.mjs --url https://innova.example.com
  *   node scripts/verif-post-deploiement.mjs --url http://localhost:3000 --recette
  * Sortie : 0 si tous les contrôles passent, 1 sinon.
  */

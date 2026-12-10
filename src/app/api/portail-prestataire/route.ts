@@ -3,7 +3,7 @@ import { db } from '@/lib/db';
 import { enNombre, versDecimal } from '@/lib/money';
 import { plageDepuisParams, filtreDateChamp } from '@/lib/periodes';
 import { getPrestationLabel } from '@/lib/prestations';
-import { TYPE_LABELS as TYPES_PRESTATAIRE_LABELS } from '@/components/suivisante/prestataires/types';
+import { TYPE_LABELS as TYPES_PRESTATAIRE_LABELS } from '@/components/innova/prestataires/types';
 import {
   resoudreIdentitePortailPrestataire,
   estPrestataire,

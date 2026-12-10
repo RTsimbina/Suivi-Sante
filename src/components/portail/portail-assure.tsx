@@ -14,7 +14,7 @@ import {
   Building2, FileText, Heart, Users, FolderOpen, Shield, CreditCard,
   Clock, XCircle, Phone, Baby, UserCheck, Bot, BarChart3, TrendingUp,
 } from 'lucide-react';
-import AssistantView from '@/components/suivisante/assistant-view';
+import AssistantView from '@/components/innova/assistant-view';
 import { cn } from '@/lib/utils';
 import { useOngletUrl } from '@/lib/use-url-state';
 import { CONTRAT_STATUTS, getStatutConfig } from '@/lib/statuts';

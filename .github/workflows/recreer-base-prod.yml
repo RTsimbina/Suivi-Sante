@@ -109,7 +109,7 @@ jobs:
         run: |
           set -euo pipefail
           bash scripts/backup-db.sh
-          DUMP="$(ls -1t backups/suivi-sante-*.dump 2>/dev/null | head -1 || true)"
+          DUMP="$(ls -1t backups/innova-*.dump backups/suivi-sante-*.dump 2>/dev/null | head -1 || true)"
           if [ -z "$DUMP" ] || [ ! -s "$DUMP" ]; then
             echo "::error::Sauvegarde absente ou vide — purge refusée."
             exit 1
@@ -122,6 +122,8 @@ jobs:
         with:
           name: sauvegarde-avant-recreation-${{ github.run_id }}
           path: |
+            backups/innova-*.dump
+            backups/innova-*.dump.sha256
             backups/suivi-sante-*.dump
             backups/suivi-sante-*.dump.sha256
           retention-days: 14

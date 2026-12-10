@@ -9,7 +9,7 @@ import {
   Stethoscope, Users, FileText, Clock, CheckCircle2, Receipt,
   Banknote, Hourglass, Building2, Info,
 } from 'lucide-react';
-import { formatMontant, formatDate } from '@/components/suivisante/format';
+import { formatMontant, formatDate } from '@/components/innova/format';
 import { KPICard, StatutDossierBadge, ConventionBadge } from './ui-commun';
 import type { DonneesPortail } from './types';
 

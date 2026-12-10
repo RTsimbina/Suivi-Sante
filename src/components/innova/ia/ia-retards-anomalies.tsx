@@ -16,7 +16,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { AlertTriangle, ShieldAlert } from 'lucide-react';
-import { statutLabel, statutColor } from '@/components/suivisante/format';
+import { statutLabel, statutColor } from '@/components/innova/format';
 import { anomalieLabel } from './types';
 import type { RetardIa, AnomalieIa } from './types';
 

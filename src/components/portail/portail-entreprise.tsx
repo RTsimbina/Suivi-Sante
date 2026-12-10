@@ -16,7 +16,7 @@ import {
   Building2, FileText, Users, FolderOpen, CreditCard,
   Clock, XCircle, Phone, Mail, MapPin, Baby, Bot, BarChart3, TrendingUp,
 } from 'lucide-react';
-import AssistantView from '@/components/suivisante/assistant-view';
+import AssistantView from '@/components/innova/assistant-view';
 import { cn } from '@/lib/utils';
 import { useOngletUrl } from '@/lib/use-url-state';
 import { formatMontant, formatDate, TYPE_BENEF_LABELS } from './utils';

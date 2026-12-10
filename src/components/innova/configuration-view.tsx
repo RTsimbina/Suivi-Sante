@@ -18,7 +18,7 @@ import { Separator } from '@/components/ui/separator';
 import {
   Zap, Mail, Loader2, CheckCircle2, XCircle,
 } from 'lucide-react';
-import MailServiceCard from '@/components/suivisante/mail-service-card';
+import MailServiceCard from '@/components/innova/mail-service-card';
 import BotsStatut from './configuration/bots-statut';
 import SmtpForm from './configuration/smtp-form';
 import EmailActions from './configuration/email-actions';

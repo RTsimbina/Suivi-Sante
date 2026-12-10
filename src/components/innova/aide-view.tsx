@@ -2,7 +2,7 @@
 
 /**
  * Aide & Prise en main — la plateforme n'avait AUCUNE page d'aide (constat
- * du chantier UX : grep « aide|guide|glossaire » vide sur tout suivisante/).
+ * du chantier UX : grep « aide|guide|glossaire » vide sur tout innova/).
  * Un nouvel utilisateur découvrait ~18 modules à plat, sans description ni
  * vocabulaire.
  *

@@ -57,7 +57,7 @@ fi
 mkdir -p "$BACKUP_DIR"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 EXT="dump"; [ "$FORMAT" = "sql" ] && EXT="sql"
-FILE="$BACKUP_DIR/suivi-sante-$STAMP.$EXT"
+FILE="$BACKUP_DIR/innova-$STAMP.$EXT"
 
 echo "── Sauvegarde de la base ($DATABASE_MASK)"
 echo "   Format : $FORMAT"
@@ -120,7 +120,7 @@ fi
 if [ "$KEEP" -gt 0 ]; then
   # NB : « || true » indispensable — si un des globs (*.sql) ne matche rien,
   # ls renvoie un code non nul qui, combiné à pipefail + set -e, tuerait le script.
-  ALL_BACKUPS="$(ls -1t "$BACKUP_DIR"/suivi-sante-*.dump "$BACKUP_DIR"/suivi-sante-*.sql 2>/dev/null || true)"
+  ALL_BACKUPS="$(ls -1t "$BACKUP_DIR"/innova-*.dump "$BACKUP_DIR"/innova-*.sql "$BACKUP_DIR"/suivi-sante-*.dump "$BACKUP_DIR"/suivi-sante-*.sql 2>/dev/null || true)"
   PURGED=0
   if [ -n "$ALL_BACKUPS" ]; then
     while IFS= read -r old; do

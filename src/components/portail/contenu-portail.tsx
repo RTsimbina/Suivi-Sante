@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Sparkles, LogOut, AlertTriangle } from 'lucide-react';
-import PeriodFilter from '@/components/suivisante/period-filter';
+import PeriodFilter from '@/components/innova/period-filter';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { usePortailData } from './use-portail-data';
 import PortailAssure from './portail-assure';

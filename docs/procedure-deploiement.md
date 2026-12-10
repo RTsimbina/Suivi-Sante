@@ -83,7 +83,7 @@ Si une migration se passe mal, la sauvegarde horodatée de l'étape 4 est le moy
 
 ```bash
 # Restauration d'urgence (destructive, demande confirmation par saisie du nom de base)
-DATABASE_URL="postgresql://..." bash scripts/restore-db.sh backups/suivi-sante-YYYYMMDD-HHMMSS.dump
+DATABASE_URL="postgresql://..." bash scripts/restore-db.sh backups/innova-YYYYMMDD-HHMMSS.dump
 ```
 
 Rétention par défaut : 10 sauvegardes (`KEEP=10` dans `backup-db.sh`). Conservez la sauvegarde

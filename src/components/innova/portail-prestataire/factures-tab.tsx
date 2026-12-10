@@ -12,7 +12,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { Info, Receipt, Search, ChevronLeft, ChevronRight } from 'lucide-react';
-import { formatMontant, formatDate } from '@/components/suivisante/format';
+import { formatMontant, formatDate } from '@/components/innova/format';
 import { StatutFactureBadge } from './ui-commun';
 import type { FactureItem, SocieteCliente, TotauxFactures, FiltreOption } from './types';
 

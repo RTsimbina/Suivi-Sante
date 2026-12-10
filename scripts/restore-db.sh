@@ -3,7 +3,7 @@
 # restore-db.sh — Restauration d'urgence d'une sauvegarde (ÉCRASE la base cible)
 #
 # Usage :
-#   DATABASE_URL="postgresql://..." bash scripts/restore-db.sh backups/suivi-sante-XXXX.dump
+#   DATABASE_URL="postgresql://..." bash scripts/restore-db.sh backups/innova-XXXX.dump
 #
 # ⚠️  DANGER : cette commande REMPLACE TOUT le contenu de la base cible
 #     (structure et données) par celui de la sauvegarde.
@@ -25,7 +25,7 @@ fi
 FILE="${1:-}"
 if [ -z "$FILE" ] || [ ! -f "$FILE" ]; then
   echo "ERREUR : fichier de sauvegarde introuvable : '${FILE}'"
-  echo "Usage : DATABASE_URL=\"postgresql://...\" bash scripts/restore-db.sh backups/suivi-sante-XXXX.dump"
+  echo "Usage : DATABASE_URL=\"postgresql://...\" bash scripts/restore-db.sh backups/innova-XXXX.dump"
   ls -1t backups/ 2>/dev/null | head -5 | sed 's/^/  disponible : /' || true
   exit 1
 fi

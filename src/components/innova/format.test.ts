@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatMontant, formatMontantCourt, formatDate, statutLabel, typeDossierLabel } from '@/components/suivisante/format';
+import { formatMontant, formatMontantCourt, formatDate, statutLabel, typeDossierLabel } from '@/components/innova/format';
 
 describe('formatMontant', () => {
   it('formate un montant normal en français', () => {

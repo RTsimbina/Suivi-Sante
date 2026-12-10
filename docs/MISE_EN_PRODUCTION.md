@@ -132,7 +132,7 @@ node scripts/migrate-justificatifs-vers-blob.mjs --apply --limit 50   # par lots
    (Deployments → Redeploy) — le code est versionné sur `main`.
 2. **Base** : ne restaurer qu'en dernier recours, après avoir stoppé
    l'application et sauvegardé l'état actuel :
-   `DATABASE_URL="…" bash scripts/restore-db.sh backups/suivi-sante-XXXX.dump`
+   `DATABASE_URL="…" bash scripts/restore-db.sh backups/innova-XXXX.dump`
    (confirmation par nom de base, empreinte vérifiée avant exécution).
 3. Rejouer l'étape 6 après toute restauration.
 

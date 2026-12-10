@@ -29,7 +29,7 @@ import 'dotenv/config';
 //   FICHIER_SAUVEGARDE         sauvegarde préalable VÉRIFIÉE (backup-db.sh).
 // Exemple : DATABASE_URL=<uri-recette> DATABASE_URL_PRODUCTION=<uri-prod>
 //           DATABASE_URL_RECETTE=<uri-recette> CIBLE_PURGE=RECETTE
-//           FICHIER_SAUVEGARDE=backups/suivi-sante-….dump node scripts/reset_seed.mjs
+//           FICHIER_SAUVEGARDE=backups/innova-….dump node scripts/reset_seed.mjs
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { hash } from 'bcryptjs';

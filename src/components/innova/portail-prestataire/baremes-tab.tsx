@@ -16,7 +16,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Scale, Building2, Search, UserSearch, Info, CheckCircle2, XCircle,
 } from 'lucide-react';
-import { formatMontant } from '@/components/suivisante/format';
+import { formatMontant } from '@/components/innova/format';
 import { ConventionBadge } from './ui-commun';
 import type { SocieteBaremes, AssureMinimal } from './types';
 

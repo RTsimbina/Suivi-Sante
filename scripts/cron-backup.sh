@@ -32,7 +32,7 @@ if [ -z "${DATABASE_URL:-}" ]; then
 fi
 
 mkdir -p backups
-LOCK=/tmp/suivi-sante-backup.lock
+LOCK=/tmp/innova-backup.lock
 exec 9>"$LOCK"
 if ! flock -n 9; then
   echo "$(date '+%F %T') Sauvegarde déjà en cours — abandon de ce déclenchement." >> backups/cron-backup.log
@@ -41,7 +41,7 @@ fi
 
 echo "$(date '+%F %T') Sauvegarde programmée démarrée" >> backups/cron-backup.log
 if bash scripts/backup-db.sh >> backups/cron-backup.log 2>&1; then
-  DERNIER="$(ls -1t backups/suivi-sante-*.dump backups/suivi-sante-*.sql 2>/dev/null | head -1)"
+  DERNIER="$(ls -1t backups/innova-*.dump backups/innova-*.sql backups/suivi-sante-*.dump backups/suivi-sante-*.sql 2>/dev/null | head -1)"
   echo "$(date '+%F %T') OK : $DERNIER" >> backups/cron-backup.log
   # Copie hors site (dump + empreinte) — recommandé : une autre machine/volume
   if [ -n "${COPY_TO_DIR:-}" ] && [ -n "$DERNIER" ]; then
