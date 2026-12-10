@@ -37,7 +37,10 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  /* Jetons de la page de connexion (src/app/login) — déclinés clair/sombre ci-dessous */
+  /* Jetons de la page de connexion (src/app/login) — déclinés clair/sombre
+     ci-dessous. CE SONT LA RÉFÉRENCE de l'identité visuelle : toute la
+     plateforme partage désormais le même univers (bleu médical, bleu nuit,
+     blanc, turquoise). */
   --color-suivi-brand: var(--suivi-brand);
   --color-suivi-brand-forte: var(--suivi-brand-forte);
   --color-suivi-brand-clair: var(--suivi-brand-clair);
@@ -45,10 +48,11 @@
   --color-suivi-ink: var(--suivi-ink);
   --color-suivi-ink-soft: var(--suivi-ink-soft);
   --color-suivi-rose: var(--suivi-rose);
-  /* Jetons de la charte plateforme — référence : page d'accueil (Dashboard).
-     brand = emerald (marque : boutons, navigation active, badges), info = sky
-     (information). Les classes bg-brand-600, text-info-700… remplacent les
-     teintes codées en dur dans les modules. */
+  /* Charte plateforme unifiée — référence : page de connexion.
+     brand = bleu médical (ancre institutionnelle #0C42A0 : boutons,
+     navigation active, badges, KPI). info = bleu ciel (information).
+     Les classes bg-brand-600, text-info-700… sont utilisées par tous les
+     modules : les valeurs ci-dessous garantissent l'uniformité. */
   --color-brand-50: var(--brand-50);
   --color-brand-100: var(--brand-100);
   --color-brand-200: var(--brand-200);
@@ -71,6 +75,31 @@
   --color-info-800: var(--info-800);
   --color-info-900: var(--info-900);
   --color-info-950: var(--info-950);
+  /* nuit = bleu nuit — surfaces structurantes : menu latéral, en-têtes
+     d'aplats, blocs de marque. turquoise = turquoise — accents de données,
+     points de vie, graphiques complémentaires. */
+  --color-nuit-50: var(--nuit-50);
+  --color-nuit-100: var(--nuit-100);
+  --color-nuit-200: var(--nuit-200);
+  --color-nuit-300: var(--nuit-300);
+  --color-nuit-400: var(--nuit-400);
+  --color-nuit-500: var(--nuit-500);
+  --color-nuit-600: var(--nuit-600);
+  --color-nuit-700: var(--nuit-700);
+  --color-nuit-800: var(--nuit-800);
+  --color-nuit-900: var(--nuit-900);
+  --color-nuit-950: var(--nuit-950);
+  --color-turquoise-50: var(--turquoise-50);
+  --color-turquoise-100: var(--turquoise-100);
+  --color-turquoise-200: var(--turquoise-200);
+  --color-turquoise-300: var(--turquoise-300);
+  --color-turquoise-400: var(--turquoise-400);
+  --color-turquoise-500: var(--turquoise-500);
+  --color-turquoise-600: var(--turquoise-600);
+  --color-turquoise-700: var(--turquoise-700);
+  --color-turquoise-800: var(--turquoise-800);
+  --color-turquoise-900: var(--turquoise-900);
+  --color-turquoise-950: var(--turquoise-950);
   /* accent = violet — accentuation de domaine : Intelligence IA, badges de
      rôles (COMPTABILITE, PORTAIL_CLIENT), étapes de pipeline, statuts de
      traitement. famille = rose — données humaines et familiales (conjoints,
@@ -108,18 +137,21 @@
 
 :root {
   --radius: 0.625rem;
-  /* Charte plateforme — clair (valeurs de la page d'accueil, inchangées) */
-  --brand-50: #ecfdf5;
-  --brand-100: #d1fae5;
-  --brand-200: #a7f3d0;
-  --brand-300: #6ee7b7;
-  --brand-400: #34d399;
-  --brand-500: #10b981;
-  --brand-600: #059669;
-  --brand-700: #047857;
-  --brand-800: #065f46;
-  --brand-900: #064e3b;
-  --brand-950: #022c22;
+  /* Charte plateforme unifiée — clair (référence : page de connexion,
+     bleu institutionnel #0C42A0). brand-600 = boutons et accents actifs,
+     brand-700 = survol (identique à --suivi-brand-forte), brand-950 =
+     bleu nuit profond pour les aplats et le menu latéral. */
+  --brand-50: #eef3fc;
+  --brand-100: #dce7fa;
+  --brand-200: #bfd3f5;
+  --brand-300: #94b7ee;
+  --brand-400: #6394e4;
+  --brand-500: #3b72d6;
+  --brand-600: #0c42a0;
+  --brand-700: #0a3685;
+  --brand-800: #092e6e;
+  --brand-900: #082659;
+  --brand-950: #051837;
   --info-50: #f0f9ff;
   --info-100: #e0f2fe;
   --info-200: #bae6fd;
@@ -131,6 +163,30 @@
   --info-800: #075985;
   --info-900: #0c4a6e;
   --info-950: #082f49;
+  /* nuit = bleu nuit (menu latéral, en-têtes d'aplats) — clair */
+  --nuit-50: #eef2f9;
+  --nuit-100: #d9e1f0;
+  --nuit-200: #b6c6e0;
+  --nuit-300: #8aa3c9;
+  --nuit-400: #5d7aab;
+  --nuit-500: #3d5a8f;
+  --nuit-600: #2c4470;
+  --nuit-700: #20345a;
+  --nuit-800: #162544;
+  --nuit-900: #0e1a33;
+  --nuit-950: #070f1f;
+  /* turquoise — accents de données et graphiques — clair */
+  --turquoise-50: #f0fdfa;
+  --turquoise-100: #ccfbf1;
+  --turquoise-200: #99f6e4;
+  --turquoise-300: #5eead4;
+  --turquoise-400: #2dd4bf;
+  --turquoise-500: #14b8a6;
+  --turquoise-600: #0d9488;
+  --turquoise-700: #0f766e;
+  --turquoise-800: #115e59;
+  --turquoise-900: #134e4a;
+  --turquoise-950: #042f2e;
   /* accent (violet) et famille (rose) — clair (échelles Tailwind v4
      violet/rose à l'identique : la centralisation est sans changement
      visuel, elle ne fait qu'ajouter la source de vérité unique) */
@@ -156,7 +212,7 @@
   --famille-800: #9f1239;
   --famille-900: #881337;
   --famille-950: #4c0519;
-  /* Page de connexion — clair */
+  /* Page de connexion — clair (référence inchangée) */
   --suivi-brand: #0C42A0;        /* bleu institutionnel : bouton principal, aplat */
   --suivi-brand-forte: #0A3685;  /* survol du bouton principal */
   --suivi-brand-clair: #0C42A0;  /* (utilisé en sombre uniquement) */
@@ -164,53 +220,59 @@
   --suivi-ink: #2D3142;          /* texte principal */
   --suivi-ink-soft: #5B6475;     /* texte secondaire */
   --suivi-rose: #E0206B;         /* rose : sur-titre grande taille et filets uniquement */
+  /* Jetons sémantiques shadcn — alignés sur l'univers bleu : le bouton
+     primaire, le focus (ring) et les composants Dialog/Select/Badge suivent
+     automatiquement la charte de la connexion. */
   --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --foreground: oklch(0.2 0.02 260);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.2 0.02 260);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.2 0.02 260);
+  --primary: #0C42A0;            /* bleu institutionnel (connexion) */
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.35 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.96 0.006 260);
+  --secondary-foreground: #0A3685;
+  --muted: oklch(0.965 0.005 260);
+  --muted-foreground: oklch(0.42 0.02 260);
+  --accent: oklch(0.955 0.008 260);
+  --accent-foreground: #0A3685;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.65 0 0);
-  --input: oklch(0.65 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
+  --border: oklch(0.9 0.01 260);
+  --input: oklch(0.88 0.012 260);
+  --ring: #3B72D6;               /* bleu médical clair : focus visible */
+  --chart-1: #3B72D6;            /* bleu médical */
+  --chart-2: #14B8A6;            /* turquoise */
+  --chart-3: #20345A;            /* bleu nuit */
+  --chart-4: #38BDF8;            /* bleu ciel */
+  --chart-5: #E0206B;            /* rose signature */
+  /* Menu latéral = bleu nuit dans les deux thèmes (identité « bleu nuit »
+     de la connexion, lisible sur ordinateur comme sur mobile). */
+  --sidebar: #0E1A33;            /* nuit-900 */
+  --sidebar-foreground: #E8EAF2;
+  --sidebar-primary: #3B72D6;
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.65 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar-accent: #162544;     /* nuit-800 : survol des entrées */
+  --sidebar-accent-foreground: oklch(0.97 0 0);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: #3B72D6;
 }
 
 .dark {
-  /* Charte plateforme — sombre (même échelle : les composants permutent les
-     paliers et les opacités via les variantes dark: existantes) */
-  --brand-50: #ecfdf5;
-  --brand-100: #d1fae5;
-  --brand-200: #a7f3d0;
-  --brand-300: #6ee7b7;
-  --brand-400: #34d399;
-  --brand-500: #10b981;
-  --brand-600: #059669;
-  --brand-700: #047857;
-  --brand-800: #065f46;
-  --brand-900: #064e3b;
-  --brand-950: #022c22;
+  /* Charte plateforme unifiée — sombre : mêmes échelles, le thème sombre
+     bascule la teinte des neutrals du vert (160) vers le bleu nuit (260)
+     pour prolonger l'identité de la connexion. */
+  --brand-50: #eef3fc;
+  --brand-100: #dce7fa;
+  --brand-200: #bfd3f5;
+  --brand-300: #94b7ee;
+  --brand-400: #6394e4;
+  --brand-500: #3b72d6;
+  --brand-600: #0c42a0;
+  --brand-700: #0a3685;
+  --brand-800: #092e6e;
+  --brand-900: #082659;
+  --brand-950: #051837;
   --info-50: #f0f9ff;
   --info-100: #e0f2fe;
   --info-200: #bae6fd;
@@ -222,6 +284,30 @@
   --info-800: #075985;
   --info-900: #0c4a6e;
   --info-950: #082f49;
+  /* nuit — sombre (mêmes valeurs, les composants permutent les paliers) */
+  --nuit-50: #eef2f9;
+  --nuit-100: #d9e1f0;
+  --nuit-200: #b6c6e0;
+  --nuit-300: #8aa3c9;
+  --nuit-400: #5d7aab;
+  --nuit-500: #3d5a8f;
+  --nuit-600: #2c4470;
+  --nuit-700: #20345a;
+  --nuit-800: #162544;
+  --nuit-900: #0e1a33;
+  --nuit-950: #070f1f;
+  /* turquoise — sombre (mêmes valeurs) */
+  --turquoise-50: #f0fdfa;
+  --turquoise-100: #ccfbf1;
+  --turquoise-200: #99f6e4;
+  --turquoise-300: #5eead4;
+  --turquoise-400: #2dd4bf;
+  --turquoise-500: #14b8a6;
+  --turquoise-600: #0d9488;
+  --turquoise-700: #0f766e;
+  --turquoise-800: #115e59;
+  --turquoise-900: #134e4a;
+  --turquoise-950: #042f2e;
   /* accent (violet) et famille (rose) — sombre : mêmes valeurs que clair,
      comme brand/info — les composants permutent les paliers via dark: */
   --accent-50: #f5f3ff;
@@ -246,7 +332,7 @@
   --famille-800: #9f1239;
   --famille-900: #881337;
   --famille-950: #4c0519;
-  /* Page de connexion — sombre */
+  /* Page de connexion — sombre (référence inchangée) */
   --suivi-brand: #0E4DB8;        /* bleu légèrement lumineux pour l'aplat nocturne */
   --suivi-brand-forte: #0C42A0;
   --suivi-brand-clair: #8FB7F0;  /* liens et focus sur surfaces sombres */
@@ -254,37 +340,40 @@
   --suivi-ink: #E8EAF2;
   --suivi-ink-soft: #A5ADC0;
   --suivi-rose: #E0206B;
-  --background: oklch(0.13 0.005 160);
+  /* Neutrals sombres — teinte bleu nuit (260) au lieu du vert (160) */
+  --background: oklch(0.14 0.02 260);
   --foreground: oklch(0.97 0 0);
-  --card: oklch(0.17 0.005 160);
+  --card: oklch(0.18 0.02 260);
   --card-foreground: oklch(0.97 0 0);
-  --popover: oklch(0.17 0.005 160);
+  --popover: oklch(0.18 0.02 260);
   --popover-foreground: oklch(0.97 0 0);
-  --primary: oklch(0.92 0 0);
-  --primary-foreground: oklch(0.17 0 0);
-  --secondary: oklch(0.22 0.005 160);
+  --primary: #3B72D6;            /* bleu médical lumineux sur fond sombre */
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.24 0.02 260);
   --secondary-foreground: oklch(0.97 0 0);
-  --muted: oklch(0.22 0.004 160);
-  --muted-foreground: oklch(0.73 0 0);
-  --accent: oklch(0.22 0.008 160);
+  --muted: oklch(0.24 0.018 260);
+  --muted-foreground: oklch(0.73 0.01 260);
+  --accent: oklch(0.24 0.022 260);
   --accent-foreground: oklch(0.97 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.55 0.15 160);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.15 0.006 160);
+  --ring: #6394E4;
+  --chart-1: #6394E4;            /* bleu médical clair */
+  --chart-2: #2DD4BF;            /* turquoise clair */
+  --chart-3: #8AA3C9;            /* bleu nuit clair */
+  --chart-4: #7DD3FC;            /* bleu ciel clair */
+  --chart-5: #F43F7D;            /* rose signature clair */
+  /* Menu latéral — sombre : bleu nuit légèrement plus profond que la
+     surface principale pour garder la hiérarchie visuelle. */
+  --sidebar: #0A1224;
   --sidebar-foreground: oklch(0.97 0 0);
-  --sidebar-primary: oklch(0.55 0.15 160);
-  --sidebar-primary-foreground: oklch(0.97 0 0);
-  --sidebar-accent: oklch(0.22 0.008 160);
+  --sidebar-primary: #6394E4;
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.26 0.025 260);
   --sidebar-accent-foreground: oklch(0.97 0 0);
   --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.55 0.15 160);
+  --sidebar-ring: #6394E4;
 }
 
 @layer base {

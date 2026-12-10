@@ -233,23 +233,24 @@ function ContenuSante() {
         <div className="fixed inset-0 z-40 bg-black/30 lg:hidden" onClick={() => setSidebarOpen(false)} />
       )}
 
-      {/* Sidebar */}
+      {/* Sidebar — bleu nuit (identité de la connexion) : surface sombre
+          constante dans les deux thèmes, navigation claire et hiérarchisée */}
       <aside className={cn(
-        'fixed inset-y-0 left-0 z-50 w-64 bg-card border-r flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 shadow-sm',
+        'fixed inset-y-0 left-0 z-50 w-64 bg-sidebar text-sidebar-foreground border-r border-sidebar-border flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 lg:shadow-none shadow-xl',
         sidebarOpen ? 'translate-x-0' : '-translate-x-full'
       )}>
         {/* Logo */}
-        <div className="p-4 border-b flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600">
-              <Sparkles className="h-4 w-4 text-white" />
+        <div className="p-4 border-b border-sidebar-border flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 shadow-md shadow-brand-600/30">
+              <Sparkles className="h-4.5 w-4.5 text-white" />
             </div>
             <div>
               <h1 className="font-bold text-sm leading-tight">Suivi Santé</h1>
-              <p className="text-[10px] text-muted-foreground">Suivi des Dossiers Santé</p>
+              <p className="text-[10px] text-sidebar-foreground/60">Suivi des Dossiers Santé</p>
             </div>
           </div>
-          <Button variant="ghost" size="icon" className="lg:hidden h-7 w-7" aria-label="Fermer le menu de navigation" onClick={() => setSidebarOpen(false)}>
+          <Button variant="ghost" size="icon" className="lg:hidden h-7 w-7 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-white" aria-label="Fermer le menu de navigation" onClick={() => setSidebarOpen(false)}>
             <X className="h-4 w-4" />
           </Button>
         </div>
@@ -259,7 +260,7 @@ function ContenuSante() {
           <nav className="space-y-3 px-3">
             {Object.entries(sections).map(([section, items]) => (
               <div key={section}>
-                <p className="text-[10px] font-semibold text-muted-foreground/60 uppercase tracking-wider px-3 mb-1">{section}</p>
+                <p className="text-[10px] font-semibold text-sidebar-foreground/45 uppercase tracking-wider px-3 mb-1">{section}</p>
                 <div className="space-y-0.5">
                   {items.map((item) => {
                     const Icon = item.icon;
@@ -273,16 +274,16 @@ function ContenuSante() {
                         href={`/?vue=${item.key}`}
                         onClick={() => setSidebarOpen(false)}
                         className={cn(
-                          'w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
+                          'w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all',
                           active
-                            ? 'bg-brand-500/10 text-brand-600 dark:text-brand-400'
-                            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                            ? 'bg-brand-600 text-white shadow-md shadow-brand-950/40'
+                            : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground'
                         )}
                       >
-                        <Icon className={cn('h-4 w-4', active && 'text-brand-600 dark:text-brand-400')} />
+                        <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-white' : 'text-sidebar-foreground/55 group-hover:text-sidebar-foreground')} />
                         <span className="flex-1 text-left">{item.label}</span>
                         {item.badge && (
-                          <Badge variant="outline" className="text-[9px] h-4 px-1.5 border-brand-300 dark:border-brand-800 text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/50">
+                          <Badge variant="outline" className="text-[9px] h-4 px-1.5 border-transparent bg-white/10 text-sidebar-foreground">
                             {item.badge}
                           </Badge>
                         )}
@@ -296,11 +297,11 @@ function ContenuSante() {
         </ScrollArea>
 
         {/* Footer */}
-        <div className="p-3 border-t">
+        <div className="p-3 border-t border-sidebar-border">
           {canCreateDossier && (
             <Dialog open={formOpen} onOpenChange={setFormOpen}>
               <DialogTrigger asChild>
-                <Button className="w-full bg-brand-600 hover:bg-brand-700 text-xs h-8">
+                <Button className="w-full rounded-full bg-brand-600 hover:bg-brand-500 text-xs h-9 shadow-md shadow-brand-950/40">
                   <Plus className="h-3.5 w-3.5 mr-1.5" />
                   Nouveau dossier
                 </Button>
@@ -313,9 +314,9 @@ function ContenuSante() {
               </DialogContent>
             </Dialog>
           )}
-          <div className="px-3 py-2 mt-2 rounded-lg bg-muted/50">
-            <p className="text-[10px] text-muted-foreground">Suivi Santé v2.0</p>
-            <p className="text-[10px] text-muted-foreground">{new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+          <div className="px-3 py-2 mt-2 rounded-xl bg-white/5">
+            <p className="text-[10px] text-sidebar-foreground/55">Suivi Santé v2.0</p>
+            <p className="text-[10px] text-sidebar-foreground/45">{new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
           </div>
         </div>
       </aside>
@@ -333,7 +334,7 @@ function ContenuSante() {
               // La vue « profil » (menu utilisateur) n'est pas dans la sidebar :
               // titre et icône dédiés, cohérents avec /?vue=profil.
               const Icon = view === 'profil' ? Users : navItems.find(n => n.key === view)?.icon || LayoutDashboard;
-              return <Icon className="h-4 w-4 text-muted-foreground" />;
+              return <Icon className="h-4 w-4 text-brand-600 dark:text-brand-400" />;
             })()}
             <h2 className="font-semibold text-sm">
               {view === 'profil' ? 'Mon Profil' : navItems.find(n => n.key === view)?.label || 'Suivi Santé'}
