@@ -171,22 +171,22 @@ function FormulaireLogin() {
             PARTIE GAUCHE : IDENTITÉ VISUELLE
         ========================================= */}
 
-        <section className="relative flex flex-col overflow-hidden bandeau-connexion px-6 py-7 text-white sm:px-10 lg:min-h-dvh lg:w-[55%] lg:px-14 lg:py-10 xl:px-20">
+        <section className="relative flex flex-col overflow-hidden bandeau-connexion px-6 py-7 sm:px-10 lg:min-h-dvh lg:w-[55%] lg:px-14 lg:py-10 xl:px-20">
 
           {/* Décoration de fond */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -right-40 -top-40 h-[500px] w-[500px] rounded-full border border-white/10"
+            className="pointer-events-none absolute -right-40 -top-40 h-[500px] w-[500px] rounded-full border border-[#0c42a0]/15"
           />
 
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -right-20 -top-20 h-[350px] w-[350px] rounded-full border border-white/10"
+            className="pointer-events-none absolute -right-20 -top-20 h-[350px] w-[350px] rounded-full border border-[#0c42a0]/15"
           />
 
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -bottom-48 -left-40 h-[500px] w-[500px] rounded-full bg-blue-500/10 blur-3xl"
+            className="pointer-events-none absolute -bottom-48 -left-40 h-[500px] w-[500px] rounded-full bg-[#0c42a0]/10 blur-3xl"
           />
 
           {/* En-tête */}
@@ -194,9 +194,9 @@ function FormulaireLogin() {
 
             <div className="flex items-center gap-3">
 
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/15 bg-white/10 shadow-lg backdrop-blur-sm">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/70 bg-white/50 shadow-lg backdrop-blur-sm">
                 <HeartPulse
-                  className="h-6 w-6 text-cyan-300"
+                  className="h-6 w-6 text-brand-600"
                   aria-hidden="true"
                 />
               </div>
@@ -205,7 +205,7 @@ function FormulaireLogin() {
                 <p className="text-xl font-bold tracking-tight">
                   InnovA
                 </p>
-                <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-blue-200/70">
+                <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-slate-600">
                   MCI Care
                 </p>
               </div>
@@ -219,13 +219,13 @@ function FormulaireLogin() {
           {/* Contenu principal */}
           <div className="relative z-10 my-auto max-w-2xl py-12 lg:py-16">
 
-            <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/10 px-4 py-2 text-xs font-medium tracking-wide text-cyan-200">
+            <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-white/70 bg-white/50 px-4 py-2 text-xs font-medium tracking-wide text-brand-700">
               <Sparkles className="h-4 w-4" />
               PLATEFORME DE GESTION DE SANTÉ
             </div>
 
             {loginContent.surtitre && (
-              <p className="mb-4 text-lg font-semibold tracking-wide text-cyan-300 sm:text-xl">
+              <p className="mb-4 text-lg font-semibold tracking-wide text-brand-700 sm:text-xl">
                 {loginContent.surtitre}
               </p>
             )}
@@ -235,69 +235,69 @@ function FormulaireLogin() {
             </h1>
 
             {loginContent.phrase && (
-              <p className="mt-6 max-w-lg text-base leading-8 text-blue-100/75 sm:text-lg">
+              <p className="mt-6 max-w-lg text-base leading-8 text-[#0c42a0] sm:text-lg">
                 {loginContent.phrase}
               </p>
             )}
 
             {/* Illustration graphique */}
-            <div className="relative mt-12 hidden max-w-lg sm:block">
+              <div className="carte-illustration relative mt-12 hidden max-w-lg sm:block">
 
-              <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-white/[0.06] p-6 shadow-2xl backdrop-blur-md">
+              <div className="relative overflow-hidden rounded-3xl border border-white/70 bg-white/45 p-6 shadow-2xl backdrop-blur-md">
 
                 <div className="flex items-center justify-between">
 
                   <div>
-                    <p className="text-xs font-medium uppercase tracking-widest text-blue-200/60">
+                    <p className="text-xs font-medium uppercase tracking-widest text-slate-600">
                       Votre espace santé
                     </p>
-                    <p className="mt-1 text-lg font-semibold text-white">
+                    <p className="mt-1 text-lg font-semibold">
                       Un suivi centralisé
                     </p>
                   </div>
 
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-400/15">
-                    <Activity className="h-6 w-6 text-cyan-300" />
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-600/10">
+                    <Activity className="h-6 w-6 text-brand-600" />
                   </div>
 
                 </div>
 
                 <div className="mt-7 grid grid-cols-3 gap-3">
 
-                  <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-                    <HeartPulse className="mb-3 h-6 w-6 text-cyan-300" />
-                    <p className="text-xs font-medium text-white">
+                  <div className="rounded-2xl border border-white/70 bg-white/40 p-4">
+                    <HeartPulse className="mb-3 h-6 w-6 text-brand-600" />
+                    <p className="text-xs font-medium">
                       Santé
                     </p>
-                    <p className="mt-1 text-[10px] text-blue-200/60">
+                    <p className="mt-1 text-[10px] text-slate-600">
                       Suivi des dossiers
                     </p>
                   </div>
 
-                  <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-                    <Stethoscope className="mb-3 h-6 w-6 text-cyan-300" />
-                    <p className="text-xs font-medium text-white">
+                  <div className="rounded-2xl border border-white/70 bg-white/40 p-4">
+                    <Stethoscope className="mb-3 h-6 w-6 text-brand-600" />
+                    <p className="text-xs font-medium">
                       Prestataires
                     </p>
-                    <p className="mt-1 text-[10px] text-blue-200/60">
+                    <p className="mt-1 text-[10px] text-slate-600">
                       Gestion des soins
                     </p>
                   </div>
 
-                  <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-                    <ShieldCheck className="mb-3 h-6 w-6 text-cyan-300" />
-                    <p className="text-xs font-medium text-white">
+                  <div className="rounded-2xl border border-white/70 bg-white/40 p-4">
+                    <ShieldCheck className="mb-3 h-6 w-6 text-brand-600" />
+                    <p className="text-xs font-medium">
                       Sécurité
                     </p>
-                    <p className="mt-1 text-[10px] text-blue-200/60">
+                    <p className="mt-1 text-[10px] text-slate-600">
                       Accès sécurisé
                     </p>
                   </div>
 
                 </div>
 
-                <div className="mt-5 flex items-center gap-2 border-t border-white/10 pt-5 text-xs text-blue-100/70">
-                  <CheckCircle2 className="h-4 w-4 text-cyan-300" />
+                <div className="mt-5 flex items-center gap-2 border-t border-[#0c42a0]/15 pt-5 text-xs text-slate-600">
+                  <CheckCircle2 className="h-4 w-4 text-brand-600" />
                   Une plateforme centralisée pour faciliter le suivi santé.
                 </div>
 
@@ -308,13 +308,13 @@ function FormulaireLogin() {
           </div>
 
           {/* Bas de page gauche */}
-          <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-6">
+          <div className="relative z-10 flex items-center justify-between border-t border-[#0c42a0]/15 pt-6">
 
-            <p className="text-xs text-blue-100/50">
+            <p className="text-xs text-slate-700">
               MCI Care · Gestion et suivi santé
             </p>
 
-            <div className="flex items-center gap-2 text-xs text-blue-100/50">
+            <div className="flex items-center gap-2 text-xs text-slate-700">
               <ShieldCheck className="h-4 w-4" />
               Environnement sécurisé
             </div>
