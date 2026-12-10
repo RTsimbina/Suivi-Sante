@@ -171,7 +171,7 @@ function FormulaireLogin() {
             PARTIE GAUCHE : IDENTITÉ VISUELLE
         ========================================= */}
 
-        <section className="relative flex flex-col overflow-hidden bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 px-6 py-7 text-white sm:px-10 lg:min-h-dvh lg:w-[55%] lg:px-14 lg:py-10 xl:px-20">
+        <section className="relative flex flex-col overflow-hidden bandeau-connexion px-6 py-7 text-white sm:px-10 lg:min-h-dvh lg:w-[55%] lg:px-14 lg:py-10 xl:px-20">
 
           {/* Décoration de fond */}
           <div

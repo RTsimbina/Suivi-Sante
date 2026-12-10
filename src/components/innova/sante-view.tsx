@@ -72,13 +72,13 @@ export default function SanteView() {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
-      {/* En-tête */}
-      <div>
-        <h2 className="text-lg font-semibold flex items-center gap-2">
+      {/* En-tête (bandeau InnovA) */}
+      <div className="bandeau-innova rounded-xl border px-4 py-3 shadow-sm">
+        <h2 className="text-lg font-semibold text-white flex items-center gap-2">
           <HeartPulse className="h-5 w-5 text-brand-600" />
           Contrôle Santé — Vérification Assuré
         </h2>
-        <p className="text-sm text-muted-foreground mt-1">
+        <p className="text-sm text-white/75 mt-1">
           Recherchez un assuré par son N° SS, nom, prénom ou email pour vérifier ses plafonds, ses droits et consulter l'historique de ses actes.
         </p>
       </div>

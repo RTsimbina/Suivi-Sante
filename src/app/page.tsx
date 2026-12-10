@@ -325,7 +325,7 @@ function ContenuSante() {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top bar — figée : le shell est en hauteur bornée (h-screen +
             overflow-hidden) et le défilement se fait DANS <main> ci-dessous */}
-        <header className="h-14 border-b bg-card flex items-center px-4 gap-3 shrink-0">
+        <header className="h-14 border-b bandeau-innova flex items-center px-4 gap-3 shrink-0">
           <Button variant="ghost" size="icon" className="lg:hidden h-8 w-8" aria-label="Ouvrir le menu de navigation" onClick={() => setSidebarOpen(true)}>
             <Menu className="h-5 w-5" />
           </Button>

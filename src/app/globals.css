@@ -384,3 +384,39 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* ═══ Bandeau InnovA — image d'arrière-plan des en-têtes ══════════════════
+   Identité graphique partagée par TOUS les en-têtes de la plateforme (coque
+   interne, portails client/entreprise et prestataire, en-têtes de vues) :
+   l'image de marque (ciel bleu + silhouette) sous un voile du bleu
+   institutionnel #0C42A0.
+   background-size: cover + background-position: center → l'image conserve ses
+   proportions et son rendu, sans déformation, avec un recadrage adaptatif à
+   la taille de chaque écran. Le voile garantit le contraste des titres blancs
+   et des boutons. Intégration exclusivement décorative (CSS) : aucune donnée
+   ni fonctionnalité n'est affectée. */
+.bandeau-innova {
+  background-image:
+    linear-gradient(rgba(12, 66, 160, 0.88), rgba(12, 66, 160, 0.84)),
+    url('/images/bandeau-innova.jpg');
+  background-size: cover, cover;
+  background-position: center, center;
+  background-repeat: no-repeat;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+/* Lisibilité des textes secondaires et de la marque bleue sur le voile */
+.bandeau-innova .text-muted-foreground { color: rgba(255, 255, 255, 0.75); }
+.bandeau-innova .text-brand-600 { color: #ffffff; }
+
+/* Variante bandeau de la page de connexion : voile bleu nuit translucide
+   (univers nocturne de la connexion conservé, cercles décoratifs inchangés)
+   posé sur la même image de marque. */
+.bandeau-connexion {
+  background-image:
+    linear-gradient(rgba(2, 6, 23, 0.85), rgba(12, 26, 80, 0.78)),
+    url('/images/bandeau-innova.jpg');
+  background-size: cover, cover;
+  background-position: center, center;
+  background-repeat: no-repeat;
+}
