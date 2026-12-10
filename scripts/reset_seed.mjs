@@ -451,40 +451,41 @@ async function main() {
       bareme: opts.coeff ?? 1.0, telephone: opts.tel ?? null, email: opts.email ?? null,
       adresse: opts.adresse ?? null, actif: opts.actif ?? true,
       assurePrincipalId: opts.principal ?? null, codeFamille: opts.famille ?? null,
+      budgetAnnuel: opts.budget ? dec(opts.budget) : null,
     },
   });
   const assures = {};
   // SANLAM (6 : 4 principaux dont 1 radié + 2 ayants droit)
   const san = societes.SANLAM;
   assures.SANLAM_actifs = [];
-  assures.SANLAM_a1 = await A(san, 'Rasoanaivo', 'Tiana', 'SS-401257', 'MAT-SAN-0001', 'ASSURE', { naissance: '1988-05-14', sexe: 'F', effet: `${ANNEE}-01-01`, tel: '+261 34 55 001 01', email: 'portail.sanlam@suivisante.mg', adresse: 'Lot II M 45 Antanimena' });
-  assures.SANLAM_a2 = await A(san, 'Rakotomalala', 'Faniry', 'SS-402118', 'MAT-SAN-0002', 'ASSURE', { naissance: '1982-11-02', sexe: 'M', effet: `${ANNEE}-01-01` });
-  assures.SANLAM_a3 = await A(san, 'Andrianjaka', 'Mialy', 'SS-403322', 'MAT-SAN-0003', 'ASSURE', { naissance: '1990-03-27', sexe: 'F', effet: `${ANNEE}-02-01` });
+  assures.SANLAM_a1 = await A(san, 'Rasoanaivo', 'Tiana', 'SS-401257', 'MAT-SAN-0001', 'ASSURE', { naissance: '1988-05-14', sexe: 'F', effet: `${ANNEE}-01-01`, tel: '+261 34 55 001 01', email: 'portail.sanlam@suivisante.mg', adresse: 'Lot II M 45 Antanimena', budget: '2300000.00' });
+  assures.SANLAM_a2 = await A(san, 'Rakotomalala', 'Faniry', 'SS-402118', 'MAT-SAN-0002', 'ASSURE', { naissance: '1982-11-02', sexe: 'M', effet: `${ANNEE}-01-01`, budget: '13400000.00' });
+  assures.SANLAM_a3 = await A(san, 'Andrianjaka', 'Mialy', 'SS-403322', 'MAT-SAN-0003', 'ASSURE', { naissance: '1990-03-27', sexe: 'F', effet: `${ANNEE}-02-01`, budget: '1500000.00' });
   assures.SANLAM_a4 = await A(san, 'Rakotoarimanana', 'Nirina', 'SS-404477', 'MAT-SAN-0004', 'ASSURE', { naissance: '1979-08-19', sexe: 'M', effet: `${ANNEE}-01-01`, actif: false }); // RADIÉ — cas d'erreur
   assures.SANLAM_ad1 = await A(san, 'Rakotomalala', 'Rasoa', 'SS-402119', 'MAT-SAN-0002-C1', 'CONJOINT', { naissance: '1985-06-11', sexe: 'F', effet: `${ANNEE}-01-01`, principal: assures.SANLAM_a2.id, famille: 'FAM-SAN-001', coeff: 0.75 });
   assures.SANLAM_ad2 = await A(san, 'Rakotomalala', 'Tsiky', 'SS-402120', 'MAT-SAN-0002-C2', 'ENFANT', { naissance: '2015-09-30', sexe: 'F', effet: `${ANNEE}-01-01`, principal: assures.SANLAM_a2.id, famille: 'FAM-SAN-001', coeff: 0.5 });
   assures.SANLAM_actifs.push(assures.SANLAM_a1, assures.SANLAM_a2, assures.SANLAM_a3, assures.SANLAM_ad1, assures.SANLAM_ad2);
   // TELMA (5 : 3 principaux + 2 ayants droit)
   const tel = societes.TELMA;
-  assures.TELMA_b1 = await A(tel, 'Randrianasolo', 'Lova', 'SS-511203', 'MAT-TEL-0001', 'ASSURE', { naissance: '1991-01-25', sexe: 'F', effet: `${ANNEE}-01-01`, tel: '+261 34 90 111 22', email: 'portail.telma@suivisante.mg' });
-  assures.TELMA_b2 = await A(tel, 'Andriamampianina', 'Tojo', 'SS-512388', 'MAT-TEL-0002', 'ASSURE', { naissance: '1986-07-08', sexe: 'M', effet: `${ANNEE}-01-01` });
-  assures.TELMA_b3 = await A(tel, 'Ratsimba', 'Hanta', 'SS-513441', 'MAT-TEL-0003', 'ASSURE', { naissance: '1993-12-03', sexe: 'F', effet: `${ANNEE}-03-01` });
+  assures.TELMA_b1 = await A(tel, 'Randrianasolo', 'Lova', 'SS-511203', 'MAT-TEL-0001', 'ASSURE', { naissance: '1991-01-25', sexe: 'F', effet: `${ANNEE}-01-01`, tel: '+261 34 90 111 22', email: 'portail.telma@suivisante.mg', budget: '1500000.00' });
+  assures.TELMA_b2 = await A(tel, 'Andriamampianina', 'Tojo', 'SS-512388', 'MAT-TEL-0002', 'ASSURE', { naissance: '1986-07-08', sexe: 'M', effet: `${ANNEE}-01-01`, budget: '1500000.00' });
+  assures.TELMA_b3 = await A(tel, 'Ratsimba', 'Hanta', 'SS-513441', 'MAT-TEL-0003', 'ASSURE', { naissance: '1993-12-03', sexe: 'F', effet: `${ANNEE}-03-01`, budget: '2300000.00' });
   assures.TELMA_bd1 = await A(tel, 'Andriamampianina', 'Njaka', 'SS-512389', 'MAT-TEL-0002-C1', 'ENFANT', { naissance: '2017-02-14', sexe: 'M', effet: `${ANNEE}-01-01`, principal: assures.TELMA_b2.id, famille: 'FAM-TEL-001', coeff: 0.5 });
   assures.TELMA_bd2 = await A(tel, 'Andriamampianina', 'Voahangy', 'SS-512390', 'MAT-TEL-0002-C2', 'CONJOINT', { naissance: '1989-09-09', sexe: 'F', effet: `${ANNEE}-01-01`, principal: assures.TELMA_b2.id, famille: 'FAM-TEL-001', coeff: 0.75 });
   // JIRAMA (3 : 2 actifs + 1 radié non renouvelé — cas contrat expiré)
   const jir = societes.JIRAMA;
   assures.JIRAMA_c1 = await A(jir, 'Ramiandrisoa', 'Pierre', 'SS-601945', 'MAT-JIR-0001', 'ASSURE', { naissance: '1980-04-09', sexe: 'M', effet: '2025-01-01', actif: false });
-  assures.JIRAMA_c2 = await A(jir, 'Rakotoarisoa', 'Aline', 'SS-602557', 'MAT-JIR-0002', 'ASSURE', { naissance: '1987-10-21', sexe: 'F', effet: `${ANNEE}-01-01` });
-  assures.JIRAMA_c3 = await A(jir, 'Ramanantsoa', 'Hery', 'SS-603118', 'MAT-JIR-0003', 'ASSURE', { naissance: '1994-02-17', sexe: 'M', effet: `${ANNEE}-01-01` });
+  assures.JIRAMA_c2 = await A(jir, 'Rakotoarisoa', 'Aline', 'SS-602557', 'MAT-JIR-0002', 'ASSURE', { naissance: '1987-10-21', sexe: 'F', effet: `${ANNEE}-01-01`, budget: '1500000.00' });
+  assures.JIRAMA_c3 = await A(jir, 'Ramanantsoa', 'Hery', 'SS-603118', 'MAT-JIR-0003', 'ASSURE', { naissance: '1994-02-17', sexe: 'M', effet: `${ANNEE}-01-01`, budget: '4500000.00' });
   // AIRTEL (3 actifs)
   const air = societes.AIRTEL;
-  assures.AIRTEL_d1 = await A(air, 'Mananjara', 'Sitraka', 'SS-701833', 'MAT-AIR-0001', 'ASSURE', { naissance: '1992-06-16', sexe: 'M', effet: `${ANNEE}-01-01` });
-  assures.AIRTEL_d2 = await A(air, 'Raharimalala', 'Fara', 'SS-702291', 'MAT-AIR-0002', 'ASSURE', { naissance: '1989-11-30', sexe: 'F', effet: `${ANNEE}-01-01` });
-  assures.AIRTEL_d3 = await A(air, 'Andriatsitohaina', 'Mamy', 'SS-703475', 'MAT-AIR-0003', 'ASSURE', { naissance: '1996-07-04', sexe: 'M', effet: `${ANNEE}-04-01` });
+  assures.AIRTEL_d1 = await A(air, 'Mananjara', 'Sitraka', 'SS-701833', 'MAT-AIR-0001', 'ASSURE', { naissance: '1992-06-16', sexe: 'M', effet: `${ANNEE}-01-01`, budget: '1500000.00' });
+  assures.AIRTEL_d2 = await A(air, 'Raharimalala', 'Fara', 'SS-702291', 'MAT-AIR-0002', 'ASSURE', { naissance: '1989-11-30', sexe: 'F', effet: `${ANNEE}-01-01`, budget: '1500000.00' });
+  assures.AIRTEL_d3 = await A(air, 'Andriatsitohaina', 'Mamy', 'SS-703475', 'MAT-AIR-0003', 'ASSURE', { naissance: '1996-07-04', sexe: 'M', effet: `${ANNEE}-04-01`, budget: '1500000.00' });
   // BNI (3 actifs)
   const bni = societes.BNI;
-  assures.BNI_e1 = await A(bni, 'Rajaonarivelo', 'Vololona', 'SS-801209', 'MAT-BNI-0001', 'ASSURE', { naissance: '1984-03-23', sexe: 'F', effet: `${ANNEE}-01-01` });
-  assures.BNI_e2 = await A(bni, 'Rakotobe', 'Ando', 'SS-802317', 'MAT-BNI-0002', 'ASSURE', { naissance: '1990-09-12', sexe: 'M', effet: `${ANNEE}-01-01` });
+  assures.BNI_e1 = await A(bni, 'Rajaonarivelo', 'Vololona', 'SS-801209', 'MAT-BNI-0001', 'ASSURE', { naissance: '1984-03-23', sexe: 'F', effet: `${ANNEE}-01-01`, budget: '5300000.00' });
+  assures.BNI_e2 = await A(bni, 'Rakotobe', 'Ando', 'SS-802317', 'MAT-BNI-0002', 'ASSURE', { naissance: '1990-09-12', sexe: 'M', effet: `${ANNEE}-01-01`, budget: '1500000.00' });
   assures.BNI_e3 = await A(bni, 'Ratsimamanga', 'Sahondra', 'SS-803442', 'MAT-BNI-0003', 'ASSURE', { naissance: '1987-12-28', sexe: 'F', effet: `${ANNEE}-06-01` });
   const POOL_ASSURES = {
     SANLAM: assures.SANLAM_actifs,
