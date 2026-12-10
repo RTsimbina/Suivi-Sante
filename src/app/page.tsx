@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
   LayoutDashboard, Inbox, Wrench, Calculator, Brain, MessageCircle,
-  FileText, Menu, X, Sparkles, Globe, Upload, FileBarChart, Plus,
+  FileText, Menu, X, Globe, Upload, FileBarChart, Plus,
   Heart, Stethoscope, Building2, Zap, HeartPulse, Shield, Users,
   TrendingUp, Gauge, LifeBuoy,
 } from 'lucide-react';
@@ -242,8 +242,8 @@ function ContenuSante() {
         {/* Logo */}
         <div className="p-4 border-b border-sidebar-border flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 shadow-md shadow-brand-600/30">
-              <Sparkles className="h-4.5 w-4.5 text-white" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white shadow-md shadow-brand-600/30 border border-sidebar-border">
+              <img src="/icon-192.png" alt="Logo InnovA" width={26} height={26} />
             </div>
             <div>
               <h1 className="font-bold text-sm leading-tight">InnovA</h1>

@@ -13,7 +13,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Sparkles, LogOut, AlertTriangle } from 'lucide-react';
+import { LogOut, AlertTriangle } from 'lucide-react';
 import PeriodFilter from '@/components/innova/period-filter';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { usePortailData } from './use-portail-data';
@@ -68,8 +68,8 @@ export default function ContenuPortail() {
       {/* Header — figé (sticky top-0) pendant le défilement du contenu */}
       <header className='h-14 border-b bandeau-innova flex items-center px-4 gap-3 shadow-sm sticky top-0 z-50'>
         <div className='flex items-center gap-2'>
-          <div className='flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600'>
-            <Sparkles className='h-4 w-4 text-white' />
+          <div className='flex h-8 w-8 items-center justify-center rounded-lg bg-white border border-[#0c42a0]/15'>
+            <img src='/icon-192.png' alt='Logo InnovA' width={20} height={20} />
           </div>
           <div className='hidden sm:block'>
             <h1 className='font-bold text-sm leading-tight'>InnovA</h1>

@@ -3,7 +3,7 @@
 import { useState, useEffect, Suspense } from 'react';
 import { emailSchema } from '@/lib/validation';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Sparkles, Lock, Eye, EyeOff, Loader2, CheckCircle2, AlertCircle, KeyRound, Mail } from 'lucide-react';
+import { Lock, Eye, EyeOff, Loader2, CheckCircle2, AlertCircle, KeyRound, Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -71,8 +71,8 @@ function ResetForm({ token, router }: { token: string; router: ReturnType<typeof
       <div className="min-h-screen flex items-center justify-center bg-muted/30 px-4 py-12">
         <div className="w-full max-w-md text-center">
           <div className="flex flex-col items-center mb-8">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-600 mb-3">
-              <Sparkles className="h-6 w-6 text-white" />
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white border shadow-sm mb-3">
+              <img src="/icon-192.png" alt="Logo InnovA" width={30} height={30} />
             </div>
             <h1 className="text-2xl font-bold tracking-tight">InnovA</h1>
           </div>
@@ -97,8 +97,8 @@ function ResetForm({ token, router }: { token: string; router: ReturnType<typeof
     <div className="min-h-screen flex items-center justify-center bg-muted/30 px-4 py-12">
       <div className="w-full max-w-md">
         <div className="flex flex-col items-center mb-8">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-600 mb-3">
-            <Sparkles className="h-6 w-6 text-white" />
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white border shadow-sm mb-3">
+            <img src="/icon-192.png" alt="Logo InnovA" width={30} height={30} />
           </div>
           <h1 className="text-2xl font-bold tracking-tight">InnovA</h1>
           <p className="text-sm text-muted-foreground mt-1">Réinitialisation du mot de passe</p>
@@ -219,8 +219,8 @@ function RequestForm({ router }: { router: ReturnType<typeof useRouter> }) {
       <div className="min-h-screen flex items-center justify-center bg-muted/30 px-4 py-12">
         <div className="w-full max-w-md text-center">
           <div className="flex flex-col items-center mb-8">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-600 mb-3">
-              <Sparkles className="h-6 w-6 text-white" />
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white border shadow-sm mb-3">
+              <img src="/icon-192.png" alt="Logo InnovA" width={30} height={30} />
             </div>
             <h1 className="text-2xl font-bold tracking-tight">InnovA</h1>
           </div>
@@ -248,8 +248,8 @@ function RequestForm({ router }: { router: ReturnType<typeof useRouter> }) {
     <div className="min-h-screen flex items-center justify-center bg-muted/30 px-4 py-12">
       <div className="w-full max-w-md">
         <div className="flex flex-col items-center mb-8">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-600 mb-3">
-            <Sparkles className="h-6 w-6 text-white" />
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white border shadow-sm mb-3">
+            <img src="/icon-192.png" alt="Logo InnovA" width={30} height={30} />
           </div>
           <h1 className="text-2xl font-bold tracking-tight">InnovA</h1>
           <p className="text-sm text-muted-foreground mt-1">Mot de passe oublié</p>

@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
-  Sparkles, LogOut, Stethoscope, Scale, Receipt, FileText, AlertTriangle, RefreshCw, Bot, Users,
+  LogOut, Stethoscope, Scale, Receipt, FileText, AlertTriangle, RefreshCw, Bot, Users,
 } from 'lucide-react';
 import AssistantView from '@/components/innova/assistant-view';
 import { PeriodeProvider, usePeriode } from '@/lib/periode-context';
@@ -164,8 +164,8 @@ function ContenuPortailPrestataire() {
       {/* Header — figé (sticky top-0), identique à la coque des portails client/entreprise */}
       <header className='h-14 border-b bandeau-innova flex items-center px-4 gap-3 shadow-sm sticky top-0 z-50'>
         <div className='flex items-center gap-2'>
-          <div className='flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600'>
-            <Stethoscope className='h-4 w-4 text-white' />
+          <div className='flex h-8 w-8 items-center justify-center rounded-lg bg-white border border-[#0c42a0]/15'>
+            <img src='/icon-192.png' alt='Logo InnovA' width={20} height={20} />
           </div>
           <div className='hidden sm:block'>
             <h1 className='font-bold text-sm leading-tight'>InnovA</h1>

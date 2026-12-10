@@ -195,9 +195,11 @@ function FormulaireLogin() {
             <div className="flex items-center gap-3">
 
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/70 bg-white/50 shadow-lg backdrop-blur-sm">
-                <HeartPulse
-                  className="h-6 w-6 text-brand-600"
-                  aria-hidden="true"
+                <img
+                  src="/icon-192.png"
+                  alt="Logo InnovA"
+                  width={30}
+                  height={30}
                 />
               </div>
 
