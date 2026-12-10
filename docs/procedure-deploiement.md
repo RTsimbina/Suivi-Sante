@@ -1,4 +1,4 @@
-# Procédure de déploiement sécurisée — Suivi Santé
+# Procédure de déploiement sécurisée — InnovA
 
 > Principe fondamental : **un simple `npm run build` ne modifie jamais la base de production.**
 > Le build construit l'application ; les modifications de la base passent exclusivement par

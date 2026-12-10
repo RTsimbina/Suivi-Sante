@@ -1,5 +1,5 @@
 /**
- * generer-donnees-test.mjs — Jeu de données de démonstration Suivi Santé.
+ * generer-donnees-test.mjs — Jeu de données de démonstration InnovA.
  *
  * Mission « renouvellement des données » : 100 sociétés clientes, 100 familles
  * par société (assurés principaux + ayants droit), 100 dossiers par famille

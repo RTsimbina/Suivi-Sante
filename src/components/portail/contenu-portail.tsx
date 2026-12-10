@@ -72,7 +72,7 @@ export default function ContenuPortail() {
             <Sparkles className='h-4 w-4 text-white' />
           </div>
           <div className='hidden sm:block'>
-            <h1 className='font-bold text-sm leading-tight'>Suivi Santé</h1>
+            <h1 className='font-bold text-sm leading-tight'>InnovA</h1>
             <p className='text-[10px] text-muted-foreground'>Portail {data.type === 'PORTAIL_CLIENT' ? 'Assuré' : 'Entreprise'}</p>
           </div>
         </div>

@@ -17,8 +17,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    template: '%s | Suivi Santé',
-    default: 'Suivi Santé — Gestion des Dossiers de Santé',
+    template: '%s | InnovA',
+    default: 'InnovA — Gestion des Dossiers de Santé',
   },
   description: 'Plateforme intelligente de suivi des dossiers de santé. Centralisation Excel, ISA et SAGE avec analyses IA en temps réel.',
   icons: {
@@ -30,14 +30,14 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: 'website',
-    siteName: 'Suivi Santé',
-    title: 'Suivi Santé — Gestion des Dossiers de Santé',
+    siteName: 'InnovA',
+    title: 'InnovA — Gestion des Dossiers de Santé',
     description: 'Plateforme interne de suivi des dossiers de santé.',
     locale: 'fr_MG',
   },
   twitter: {
     card: 'summary',
-    title: 'Suivi Santé',
+    title: 'InnovA',
     description: 'Plateforme interne de suivi des dossiers de santé.',
   },
 };

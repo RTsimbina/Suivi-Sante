@@ -76,7 +76,7 @@ function generateNSS(): string {
 }
 
 async function main() {
-  console.log('🌱 Début du seeding Suivi Santé...');
+  console.log('🌱 Début du seeding InnovA...');
   // IDEMPOTENCE : chaque bloc vérifie l'existence AVANT de créer — le seed
   // peut être relancé sans dupliquer les données ni violer les contraintes
   // uniques (sociétés/prestataires nomNormalise, NSS, numeroDossier,

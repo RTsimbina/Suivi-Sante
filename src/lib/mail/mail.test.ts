@@ -299,12 +299,12 @@ describe('templates — échappement et génération', () => {
   });
 
   it('avecPrefixeSujet ajoute [Préfixe] sans doubler', () => {
-    process.env.MAIL_SUBJECT_PREFIX = 'Suivi Santé';
-    expect(avecPrefixeSujet('Bonjour')).toBe('[Suivi Santé] Bonjour');
-    expect(avecPrefixeSujet('[Suivi Santé] Bonjour')).toBe('[Suivi Santé] Bonjour');
+    process.env.MAIL_SUBJECT_PREFIX = 'InnovA';
+    expect(avecPrefixeSujet('Bonjour')).toBe('[InnovA] Bonjour');
+    expect(avecPrefixeSujet('[InnovA] Bonjour')).toBe('[InnovA] Bonjour');
     // Le template fournit le sujet brut ; le préfixe est appliqué par la façade
-    expect(templateTest({}).sujet).toBe('E-mail de test — Suivi Santé');
-    expect(avecPrefixeSujet(templateTest({}).sujet)).toBe('[Suivi Santé] E-mail de test — Suivi Santé');
+    expect(templateTest({}).sujet).toBe('E-mail de test — InnovA');
+    expect(avecPrefixeSujet(templateTest({}).sujet)).toBe('[InnovA] E-mail de test — InnovA');
   });
 
   it('htmlVersTexte convertit un HTML simple', () => {

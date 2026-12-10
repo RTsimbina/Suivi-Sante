@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Connexion',
-  description: 'Page de connexion à la plateforme Suivi Santé.',
+  description: 'Page de connexion à la plateforme InnovA.',
   robots: {
     index: false,
     follow: false,

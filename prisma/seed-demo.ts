@@ -1,6 +1,6 @@
 import 'dotenv/config';
 /**
- * ─── Seed des comptes de DÉMONSTRATION — Suivi Santé ─────────────────────────
+ * ─── Seed des comptes de DÉMONSTRATION — InnovA ─────────────────────────
  *
  * Crée/complète les comptes de démonstration de src/lib/comptes-demo.ts pour
  * tester TOUS les profils et workflows de la plateforme, puis associe à chaque
@@ -361,7 +361,7 @@ async function main(): Promise<void> {
     console.error('   (à réserver aux environnements de développement / test)');
     process.exit(1);
   }
-  console.log('🌱 COMPTES DE DÉMONSTRATION — Suivi Santé\n');
+  console.log('🌱 COMPTES DE DÉMONSTRATION — InnovA\n');
 
   const users = await semerComptes();
   console.log(`  ✅ ${COMPTES_DEMO.length} comptes assurés (créés ou complétés, aucun mot de passe existant écrasé)`);

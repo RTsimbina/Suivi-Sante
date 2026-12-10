@@ -1,6 +1,6 @@
 /**
  * test-comptes-demo-e2e.mjs — Tests END-TO-END RÉELS des comptes de
- * démonstration Suivi Santé (exécuté contre le serveur Next local).
+ * démonstration InnovA (exécuté contre le serveur Next local).
  *
  * Ce que ce script vérifie RÉELLEMENT (pas seulement la présence en base) :
  *   1. Connexion NextAuth (csrf + callback credentials + session) de chacun

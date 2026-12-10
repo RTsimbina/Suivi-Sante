@@ -5,7 +5,7 @@
  */
 export const loginContent = {
   /** Sur-titre affiché en rose au-dessus du H1 (grande taille uniquement). */
-  surtitre: 'Portail Suivi Santé',
+  surtitre: 'Portail InnovA',
   /** Titre principal (H1) de la colonne gauche. */
   titre: 'Le suivi de vos dossiers de santé',
   /** Phrase courte sous le H1. */

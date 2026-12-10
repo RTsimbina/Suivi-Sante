@@ -489,7 +489,7 @@ async function main(): Promise<void> {
     console.error('   (à réserver aux environnements de développement / test)');
     process.exit(1);
   }
-  console.log('🧭 ALIGNEMENT DES DONNÉES DE TEST — Suivi Santé\n');
+  console.log('🧭 ALIGNEMENT DES DONNÉES DE TEST — InnovA\n');
 
   console.log('🔑 0. Comptes de démonstration — activation intégrale du catalogue');
   const comptes = await activerComptesDemo();

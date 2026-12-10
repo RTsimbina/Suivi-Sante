@@ -169,8 +169,8 @@ describe('Portail — chatbot externe', () => {
 
     await user.click(screen.getByRole('tab', { name: /Chatbot Externe/ }));
 
-    expect(await screen.findByText('Suivi Santé - Assistant')).toBeInTheDocument();
-    expect(screen.getByText(/Bonjour ! Je suis l'assistant Suivi Santé/)).toBeInTheDocument();
+    expect(await screen.findByText('InnovA - Assistant')).toBeInTheDocument();
+    expect(screen.getByText(/Bonjour ! Je suis l'assistant InnovA/)).toBeInTheDocument();
     expect(screen.getByText('Statut remboursement')).toBeInTheDocument();
     // L'envoi sans saisie est impossible
     expect(screen.getByRole('button', { name: 'Envoyer le message' })).toBeDisabled();
@@ -182,7 +182,7 @@ describe('Portail — chatbot externe', () => {
     renderPortail();
 
     await user.click(screen.getByRole('tab', { name: /Chatbot Externe/ }));
-    await screen.findByText('Suivi Santé - Assistant');
+    await screen.findByText('InnovA - Assistant');
 
     await user.type(screen.getByPlaceholderText('Saisissez votre message...'), 'Rakoto');
     await user.click(screen.getByRole('button', { name: 'Envoyer le message' }));
@@ -224,7 +224,7 @@ describe('Portail — chatbot externe', () => {
     renderPortail();
 
     await user.click(screen.getByRole('tab', { name: /Chatbot Externe/ }));
-    await screen.findByText('Suivi Santé - Assistant');
+    await screen.findByText('InnovA - Assistant');
 
     await user.type(screen.getByPlaceholderText('Saisissez votre message...'), 'Xyz');
     await user.click(screen.getByRole('button', { name: 'Envoyer le message' }));

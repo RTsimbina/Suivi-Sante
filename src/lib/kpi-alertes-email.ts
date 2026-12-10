@@ -131,7 +131,7 @@ export function genererHtmlAlertesKpi(periode: PeriodeKpi, alertes: AlertesKpi):
             <table width="100%" cellpadding="0" cellspacing="0">
               <tr>
                 <td>
-                  <h1 style="margin:0; color:#ffffff; font-size:20px; font-weight:700;">Suivi Santé</h1>
+                  <h1 style="margin:0; color:#ffffff; font-size:20px; font-weight:700;">InnovA</h1>
                   <p style="margin:4px 0 0 0; color:rgba(255,255,255,0.85); font-size:13px;">Alertes de performance — digest quotidien</p>
                 </td>
                 <td align="right">
@@ -156,7 +156,7 @@ export function genererHtmlAlertesKpi(periode: PeriodeKpi, alertes: AlertesKpi):
         <tr>
           <td style="background:#f9fafb; padding:16px 32px; border-top:1px solid #e5e7eb;">
             <p style="margin:0; font-size:11px; color:#9ca3af; text-align:center;">
-              Digest quotidien généré automatiquement par Suivi Santé — module « Performance des collaborateurs ».
+              Digest quotidien généré automatiquement par InnovA — module « Performance des collaborateurs ».
               <br>Consultez l'écran KPI → Alertes pour le détail complet ; ce message part uniquement lorsqu'au moins une alerte est active.
             </p>
           </td>
@@ -209,7 +209,7 @@ export async function envoyerDigestAlertesKpi(): Promise<ResultatAlertesKpi> {
   try {
     const resultat = await envoyerCourriel({
       destinataires,
-      sujet: `Suivi Santé — Alertes de performance (${total} alerte${total > 1 ? 's' : ''})`,
+      sujet: `InnovA — Alertes de performance (${total} alerte${total > 1 ? 's' : ''})`,
       texte: `Alertes de performance du ${periode.debut.toLocaleDateString('fr-FR')} au ${periode.fin.toLocaleDateString('fr-FR')} :\n`
         + `- Dossiers dépassés : ${alertes.dossiersDepasses.length}\n`
         + `- Dossiers proches : ${alertes.dossiersProches.length}\n`

@@ -85,7 +85,7 @@ export default function ReportingView() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `rapport-suivi-sante-${anneeRapport}-${String(rapportMois).padStart(2, '0')}.pdf`;
+      a.download = `rapport-innova-${anneeRapport}-${String(rapportMois).padStart(2, '0')}.pdf`;
       document.body.appendChild(a);
       a.click();
       a.remove();

@@ -1,4 +1,4 @@
-# Contribuer à Suivi Santé
+# Contribuer à InnovA
 
 Merci de l'intérêt porté au projet ! Ce document décrit la mise en place
 locale, les règles d'or du dépôt et le processus de contribution. Lisez-le

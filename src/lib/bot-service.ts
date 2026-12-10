@@ -396,7 +396,7 @@ async function reponseIA(question: string, expediteurId: string): Promise<string
   try {
     const ident = await identifierExpediteur({ canal: 'WHATSAPP', expediteurId: expediteurId, expediteurNom: '', texte: '' });
 
-    const systemPrompt = `Tu es le bot Suivi Santé. Tu réponds UNIQUEMENT aux questions concernant le suivi de dossiers de remboursement ou de règlement.
+    const systemPrompt = `Tu es le bot InnovA. Tu réponds UNIQUEMENT aux questions concernant le suivi de dossiers de remboursement ou de règlement.
 
 Règles strictes :
 - Tu ne peux PAS créer de dossier, ni initier de demande de remboursement ou de règlement.
@@ -430,7 +430,7 @@ export async function traiterMessageBot(msg: MessageBotIncoming): Promise<string
 
   // Message vide
   if (!texte) {
-    return 'Bonjour ! Je suis le bot Suivi Santé. Envoyez /aide pour voir les commandes disponibles.';
+    return 'Bonjour ! Je suis le bot InnovA. Envoyez /aide pour voir les commandes disponibles.';
   }
 
   const lowerText = texte.toLowerCase();
@@ -438,7 +438,7 @@ export async function traiterMessageBot(msg: MessageBotIncoming): Promise<string
   // ─── Commande /aide ────────────────────────────────────────────────────
   if (lowerText === '/aide' || lowerText === '/help' || lowerText === 'aide' || lowerText === 'help') {
     return [
-      'Suivi Santé — Consultation de vos dossiers',
+      'InnovA — Consultation de vos dossiers',
       '',
       'Ce bot vous permet UNIQUEMENT de consulter la situation de vos demandes de remboursement ou de règlement déjà enregistrées.',
       '',

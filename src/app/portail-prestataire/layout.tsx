@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Portail Prestataire — Suivi Santé',
+  title: 'Portail Prestataire — InnovA',
   description: 'Espace prestataire de soins : barèmes, actes médicaux, factures et règlements.',
 };
 

@@ -1,4 +1,4 @@
-# Suivi Santé
+# InnovA
 
 Application de gestion de mutuelle/santé d'entreprise : dossiers, assurés, contrats,
 plafonds, remboursements et appels de fonds — avec portails client et prestataire,

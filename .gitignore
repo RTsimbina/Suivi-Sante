@@ -54,7 +54,7 @@ prompt
 
 server.log
 
-# SmartFlow IA - Database & generated files
+# InnovA — données locales & fichiers générés (dossier historique)
 /db/*.db
 /db/*.db-journal
 /scripts/seed.ts

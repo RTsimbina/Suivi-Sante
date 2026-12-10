@@ -1,5 +1,5 @@
 import 'dotenv/config';
-// ─── Réinitialisation du jeu de données de test — Suivi-Santé ───────────────
+// ─── Réinitialisation du jeu de données de test — InnovA ───────────────
 // Purge des données métier (ordre FK) puis injection d'un nouveau jeu où
 // CHAQUE société cliente possède SES PROPRES données couvrant JANVIER →
 // SEPTEMBRE 2026 (dossiers, contrats, assurés, finances).

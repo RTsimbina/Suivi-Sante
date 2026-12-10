@@ -1,4 +1,4 @@
-# Service de messagerie centralisé — Suivi Santé
+# Service de messagerie centralisé — InnovA
 
 > Objectif : permettre à la plateforme d'envoyer des e-mails vers **n'importe quelle
 > adresse** — Gmail, Yahoo, Outlook ou domaine professionnel — via un service d'envoi
@@ -358,7 +358,7 @@ appel) → purge optionnelle du journal.
 | Variable | Défaut | Rôle |
 |---|---|---|
 | `MAIL_API_KEY` | — | clé API machine (`openssl rand -hex 32`) pour `/api/mail/send` et `/api/mail/process` |
-| `MAIL_SUBJECT_PREFIX` | `Suivi Santé` | préfixe `[Préfixe]` ajouté aux sujets |
+| `MAIL_SUBJECT_PREFIX` | `InnovA` | préfixe `[Préfixe]` ajouté aux sujets |
 | `MAIL_MX_CHECK` | `true` | vérification DNS/MX des domaines destinataires à l'admission |
 | `MAIL_MAX_PER_RECIPIENT_HOUR` | `10` | plafond/heure par destinataire (normalisé) |
 | `MAIL_MAX_GLOBAL_HOUR` | `300` | plafond/heure toute plateforme confondue |

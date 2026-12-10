@@ -203,7 +203,7 @@ function FormulaireLogin() {
 
               <div>
                 <p className="text-xl font-bold tracking-tight">
-                  Suivi Santé
+                  InnovA
                 </p>
                 <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-blue-200/70">
                   MCI Care
@@ -343,7 +343,7 @@ function FormulaireLogin() {
               </h2>
 
               <p className="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400">
-                Connectez-vous pour accéder à votre espace et gérer vos activités sur la plateforme Suivi Santé.
+                Connectez-vous pour accéder à votre espace et gérer vos activités sur la plateforme InnovA.
               </p>
 
             </div>
@@ -572,7 +572,7 @@ function FormulaireLogin() {
           <footer className="mt-auto w-full pt-10 text-center">
 
             <p className="text-xs leading-relaxed text-slate-400 dark:text-slate-600">
-              © {new Date().getFullYear()} Suivi Santé — Tous droits réservés
+              © {new Date().getFullYear()} InnovA — Tous droits réservés
             </p>
 
             {loginContent.legal && (

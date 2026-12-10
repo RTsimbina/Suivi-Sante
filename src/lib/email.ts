@@ -75,7 +75,7 @@ async function getSmtpConfig(): Promise<SmtpConfig | null> {
       port: Number(process.env.SMTP_PORT) || 587,
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS || '',
-      from: process.env.SMTP_FROM || 'suivi-sante@exemple.mg',
+      from: process.env.SMTP_FROM || 'innova@exemple.mg',
       emailRapportDestinataire: process.env.EMAIL_RAPPORT_DESTINATAIRE || null,
     };
     _cacheExpiry = Date.now() + CACHE_TTL;
@@ -144,7 +144,7 @@ export async function getSmtpConfigForUI(): Promise<{
       host: process.env.SMTP_HOST,
       port: Number(process.env.SMTP_PORT) || 587,
       user: process.env.SMTP_USER,
-      from: process.env.SMTP_FROM || 'suivi-sante@exemple.mg',
+      from: process.env.SMTP_FROM || 'innova@exemple.mg',
       emailRapportDestinataire: process.env.EMAIL_RAPPORT_DESTINATAIRE || null,
     };
   }

@@ -1,4 +1,4 @@
-# Mail Test Send — envoi manuel d'un e-mail de test via l'API Suivi-Sante
+# Mail Test Send — envoi manuel d'un e-mail de test via l'API InnovA
 # ─────────────────────────────────────────────────────────────────────────────
 # Aucun cron : déclenchement MANUEL uniquement (onglet Actions → Mail Test
 # Send → Run workflow). Sert à valider la chaîne SMTP après un déploiement,

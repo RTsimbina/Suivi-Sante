@@ -89,7 +89,7 @@ export default function BotsHistorique({
                         <p className="text-sm text-foreground whitespace-pre-wrap">{msg.message}</p>
                       </div>
                       <div className="bg-info-50 dark:bg-info-950/40 rounded-lg p-2.5 border border-info-100">
-                        <p className="text-xs font-medium text-info-700 dark:text-info-300 mb-0.5">Réponse Suivi Santé</p>
+                        <p className="text-xs font-medium text-info-700 dark:text-info-300 mb-0.5">Réponse InnovA</p>
                         <p className="text-sm text-foreground whitespace-pre-wrap">{msg.reponse}</p>
                       </div>
                     </div>

@@ -95,7 +95,7 @@ function genererHTMLRapportSociete(data: {
             <table width="100%" cellpadding="0" cellspacing="0">
               <tr>
                 <td>
-                  <h1 style="margin:0; color:#ffffff; font-size:20px; font-weight:700;">Suivi Santé</h1>
+                  <h1 style="margin:0; color:#ffffff; font-size:20px; font-weight:700;">InnovA</h1>
                   <p style="margin:4px 0 0 0; color:rgba(255,255,255,0.85); font-size:13px;">Rapport Mensuel de Gestion des Dossiers Santé</p>
                 </td>
                 <td align="right">
@@ -255,7 +255,7 @@ function genererHTMLRapportSociete(data: {
               <tr>
                 <td style="padding:0;">
                   <p style="margin:0; font-size:13px; color:#374151; font-weight:600;">${data.expediteurNom}</p>
-                  <p style="margin:2px 0 0 0; font-size:11px; color:#6b7280;">Service Comptabilité — Suivi Santé</p>
+                  <p style="margin:2px 0 0 0; font-size:11px; color:#6b7280;">Service Comptabilité — InnovA</p>
                   ${data.expediteurEmail ? `<p style="margin:2px 0 0 0; font-size:11px; color:#059669;">${data.expediteurEmail}</p>` : ''}
                 </td>
               </tr>
@@ -267,7 +267,7 @@ function genererHTMLRapportSociete(data: {
         <tr>
           <td style="background:#f9fafb; padding:16px 32px; border-top:1px solid #e5e7eb;">
             <p style="margin:0; font-size:11px; color:#9ca3af; text-align:center;">
-              Ce rapport est généré automatiquement par Suivi Santé — Plateforme de gestion des dossiers de santé.
+              Ce rapport est généré automatiquement par InnovA — Plateforme de gestion des dossiers de santé.
               <br>Pour toute question, répondez directement à cet email.
             </p>
           </td>
@@ -445,8 +445,8 @@ export async function envoyerRapportMensuel(): Promise<{
       // Envoi via le service de messagerie centralisé (file + retry + suivi)
       const resultat = await envoyerCourriel({
         destinataires,
-        sujet: `Suivi Santé — Rapport Mensuel ${periode} — ${societe.nom}`,
-        texte: `Bonjour,\n\nVeuillez trouver ci-joint le rapport mensuel de gestion des dossiers de santé pour ${societe.nom} — ${periode}.\n\nCordialement,\n${comptable.nom}\nService Comptabilité — Suivi Santé`,
+        sujet: `InnovA — Rapport Mensuel ${periode} — ${societe.nom}`,
+        texte: `Bonjour,\n\nVeuillez trouver ci-joint le rapport mensuel de gestion des dossiers de santé pour ${societe.nom} — ${periode}.\n\nCordialement,\n${comptable.nom}\nService Comptabilité — InnovA`,
         html,
         fromPersonnalise,
         replyTo: comptable.email,

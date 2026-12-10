@@ -1,4 +1,4 @@
-# Checklist de tests avant mise en production — Suivi Santé
+# Checklist de tests avant mise en production — InnovA
 
 > À exécuter **après chaque déploiement** (recette puis production) et après toute migration.
 > Cochez chaque point ; toute case décochée = déploiement à ne pas considérer comme validé.

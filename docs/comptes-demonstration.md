@@ -1,4 +1,4 @@
-# Comptes de démonstration — Suivi Santé
+# Comptes de démonstration — InnovA
 
 Ce document décrit le jeu de comptes de démonstration de la plateforme : leur
 catalogue (source de vérité unique), la procédure d'initialisation idempotente,

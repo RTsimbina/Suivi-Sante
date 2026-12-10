@@ -648,7 +648,7 @@ export const questionsAssure: QuestionDef[] = [
         ],
         commentaires.map((c) => ({
           date: c.createdAt.toISOString(),
-          par: c.auteur?.nom ?? 'Suivi Santé',
+          par: c.auteur?.nom ?? 'InnovA',
           contenu: c.contenu,
         })),
         commentaires.length,

@@ -168,7 +168,7 @@ function ContenuPortailPrestataire() {
             <Stethoscope className='h-4 w-4 text-white' />
           </div>
           <div className='hidden sm:block'>
-            <h1 className='font-bold text-sm leading-tight'>Suivi Santé</h1>
+            <h1 className='font-bold text-sm leading-tight'>InnovA</h1>
             <p className='text-[10px] text-muted-foreground'>
               Portail Prestataire{data.prestataire ? ` — ${data.prestataire.nom}` : ''}
             </p>

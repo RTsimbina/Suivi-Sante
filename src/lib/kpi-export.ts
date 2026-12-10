@@ -22,7 +22,7 @@ const pct = (v: number | null) => (v === null ? '—' : `${v.toFixed(1)} %`);
 /** Classeur Excel : Synthèse, Services, Collaborateurs, Alertes. */
 export async function genererExcelKpi(d: DonneesExportKpi): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Suivi Santé — Module KPI';
+  wb.creator = 'InnovA — Module KPI';
 
   const addSheet = (name: string, rows: Record<string, unknown>[], widths: number[]) => {
     const ws = wb.addWorksheet(name);
@@ -85,7 +85,7 @@ export function genererPdfKpi(d: DonneesExportKpi): Buffer {
   const doc = new jsPDF();
   doc.setFontSize(16);
   doc.setFont('helvetica', 'bold');
-  doc.text('Suivi Santé — Performance des collaborateurs', 14, 18);
+  doc.text('InnovA — Performance des collaborateurs', 14, 18);
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
   doc.text(`Période : ${d.periode}   —   Généré par : ${d.generePar}`, 14, 26);

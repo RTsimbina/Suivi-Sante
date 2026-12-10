@@ -1,4 +1,4 @@
-# Suivi Santé - Reverse Proxy Caddy
+# InnovA - Reverse Proxy Caddy
 # En production, ajoutez votre domaine avec TLS automatique :
 #   votre-domaine.com {
 #       reverse_proxy localhost:3000

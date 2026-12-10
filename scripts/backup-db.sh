@@ -31,7 +31,7 @@ alerter() {
   echo "ALERT : $message"
   if [ -n "${ALERT_WEBHOOK_URL:-}" ] && command -v curl >/dev/null 2>&1; then
     curl -sf -m 10 -X POST -H 'content-type: application/json' \
-      -d "{\"text\": \"[Suivi Santé] Sauvegarde DB EN ÉCHEC — étape : $message — base : $DATABASE_MASK\"}" \
+      -d "{\"text\": \"[InnovA] Sauvegarde DB EN ÉCHEC — étape : $message — base : $DATABASE_MASK\"}" \
       "$ALERT_WEBHOOK_URL" >/dev/null 2>&1 || true
   fi
 }

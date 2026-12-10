@@ -74,7 +74,7 @@ function ResetForm({ token, router }: { token: string; router: ReturnType<typeof
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-600 mb-3">
               <Sparkles className="h-6 w-6 text-white" />
             </div>
-            <h1 className="text-2xl font-bold tracking-tight">Suivi Santé</h1>
+            <h1 className="text-2xl font-bold tracking-tight">InnovA</h1>
           </div>
           <Card className="rounded-xl border shadow-sm">
             <CardContent className="p-8">
@@ -100,7 +100,7 @@ function ResetForm({ token, router }: { token: string; router: ReturnType<typeof
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-600 mb-3">
             <Sparkles className="h-6 w-6 text-white" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">Suivi Santé</h1>
+          <h1 className="text-2xl font-bold tracking-tight">InnovA</h1>
           <p className="text-sm text-muted-foreground mt-1">Réinitialisation du mot de passe</p>
         </div>
 
@@ -222,7 +222,7 @@ function RequestForm({ router }: { router: ReturnType<typeof useRouter> }) {
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-600 mb-3">
               <Sparkles className="h-6 w-6 text-white" />
             </div>
-            <h1 className="text-2xl font-bold tracking-tight">Suivi Santé</h1>
+            <h1 className="text-2xl font-bold tracking-tight">InnovA</h1>
           </div>
           <Card className="rounded-xl border shadow-sm">
             <CardContent className="p-8">
@@ -251,7 +251,7 @@ function RequestForm({ router }: { router: ReturnType<typeof useRouter> }) {
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-600 mb-3">
             <Sparkles className="h-6 w-6 text-white" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">Suivi Santé</h1>
+          <h1 className="text-2xl font-bold tracking-tight">InnovA</h1>
           <p className="text-sm text-muted-foreground mt-1">Mot de passe oublié</p>
         </div>
 

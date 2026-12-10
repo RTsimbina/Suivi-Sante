@@ -1,4 +1,4 @@
-# Workflows GitHub Actions — Suivi Santé
+# Workflows GitHub Actions — InnovA
 
 > Documentation des workflows d'exploitation du dépôt : le CI classique (tests)
 > et les workflows d'exploitation autour du service de messagerie, de la

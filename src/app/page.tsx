@@ -246,7 +246,7 @@ function ContenuSante() {
               <Sparkles className="h-4.5 w-4.5 text-white" />
             </div>
             <div>
-              <h1 className="font-bold text-sm leading-tight">Suivi Santé</h1>
+              <h1 className="font-bold text-sm leading-tight">InnovA</h1>
               <p className="text-[10px] text-sidebar-foreground/60">Suivi des Dossiers Santé</p>
             </div>
           </div>
@@ -315,7 +315,7 @@ function ContenuSante() {
             </Dialog>
           )}
           <div className="px-3 py-2 mt-2 rounded-xl bg-white/5">
-            <p className="text-[10px] text-sidebar-foreground/55">Suivi Santé v2.0</p>
+            <p className="text-[10px] text-sidebar-foreground/55">InnovA v2.0</p>
             <p className="text-[10px] text-sidebar-foreground/45">{new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
           </div>
         </div>
@@ -337,7 +337,7 @@ function ContenuSante() {
               return <Icon className="h-4 w-4 text-brand-600 dark:text-brand-400" />;
             })()}
             <h2 className="font-semibold text-sm">
-              {view === 'profil' ? 'Mon Profil' : navItems.find(n => n.key === view)?.label || 'Suivi Santé'}
+              {view === 'profil' ? 'Mon Profil' : navItems.find(n => n.key === view)?.label || 'InnovA'}
             </h2>
           </div>
           <div className="ml-auto flex items-center gap-2">

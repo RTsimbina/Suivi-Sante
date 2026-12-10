@@ -1,4 +1,4 @@
-# Mise en production — Suivi Santé
+# Mise en production — InnovA
 
 Procédure opérationnelle pas à pas. Elle s'appuie sur les outils livrés dans
 `scripts/` et complète `docs/checklist-deploiement.md` (checklist de

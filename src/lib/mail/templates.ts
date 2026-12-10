@@ -10,7 +10,7 @@
  *     clients sans HTML)
  *   - templates typés : réinitialisation de mot de passe, notification,
  *     test SMTP
- * Le préfixe de sujet est configurable : MAIL_SUBJECT_PREFIX (défaut "Suivi Santé").
+ * Le préfixe de sujet est configurable : MAIL_SUBJECT_PREFIX (défaut "InnovA").
  */
 
 // ─── Échappement ─────────────────────────────────────────────────────────────
@@ -43,11 +43,11 @@ export function htmlVersTexte(html: string): string {
 }
 
 // Purge code mort : exports retirés (usage strictement intra-module).
-const PREFIXE_SUJET = (): string => process.env.MAIL_SUBJECT_PREFIX || 'Suivi Santé';
+const PREFIXE_SUJET = (): string => process.env.MAIL_SUBJECT_PREFIX || 'InnovA';
 
 // ─── Layout commun ───────────────────────────────────────────────────────────
 
-const COULEUR_PRIMAIRE = '#059669'; // vert Suivi Santé (cohérent avec l'UI)
+const COULEUR_PRIMAIRE = '#0c42a0'; // bleu médical InnovA (cohérent avec l'UI)
 
 function layoutHtml(titre: string, corpsHtml: string, piedLigne?: string): string {
   return `<!DOCTYPE html>
@@ -57,14 +57,14 @@ function layoutHtml(titre: string, corpsHtml: string, piedLigne?: string): strin
     <tr><td align="center">
       <table width="480" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.1);">
         <tr><td style="background:${COULEUR_PRIMAIRE};padding:24px 32px;text-align:center;">
-          <h1 style="margin:0;color:#ffffff;font-size:20px;font-weight:700;">Suivi Santé</h1>
+          <h1 style="margin:0;color:#ffffff;font-size:20px;font-weight:700;">InnovA</h1>
           <p style="margin:4px 0 0;color:rgba(255,255,255,0.85);font-size:13px;">${echapperHTML(titre)}</p>
         </td></tr>
         <tr><td style="padding:32px;font-size:14px;line-height:1.6;color:#18181b;">
           ${corpsHtml}
         </td></tr>
         <tr><td style="padding:16px 32px;border-top:1px solid #e4e4e7;text-align:center;">
-          <p style="margin:0;color:#a1a1aa;font-size:11px;line-height:1.5;">${piedLigne ? echapperHTML(piedLigne) + '<br>' : ''}Vous recevez cet e-mail car une action vous concernant a été effectuée sur la plateforme Suivi Santé.<br>Pour toute question : ${CONTACT()}</p>
+          <p style="margin:0;color:#a1a1aa;font-size:11px;line-height:1.5;">${piedLigne ? echapperHTML(piedLigne) + '<br>' : ''}Vous recevez cet e-mail car une action vous concernant a été effectuée sur la plateforme InnovA.<br>Pour toute question : ${CONTACT()}</p>
         </td></tr>
       </table>
     </td></tr>
@@ -117,14 +117,14 @@ export function templateReinitialisationMdp(donnees: {
     texte: [
       `Bonjour ${donnees.nom},`,
       '',
-      'Vous avez demandé la réinitialisation de votre mot de passe sur la plateforme Suivi Santé.',
+      'Vous avez demandé la réinitialisation de votre mot de passe sur la plateforme InnovA.',
       '',
       `Cliquez sur le lien ci-dessous pour définir un nouveau mot de passe (valide ${donnees.minutes} minutes) :`,
       donnees.lien,
       '',
       'Si vous n\'avez pas fait cette demande, ignorez cet e-mail — votre mot de passe reste inchangé.',
       '',
-      'L\'équipe Suivi Santé',
+      'L\'équipe InnovA',
     ].join('\n'),
   };
 }
@@ -160,17 +160,17 @@ export function templateTest(donnees: { nomExpediteur?: string }): ContenuGenere
   const exp = donnees.nomExpediteur ? echapperHTML(donnees.nomExpediteur) : 'la plateforme';
   const corps = `
     <p style="margin:0 0 16px;">Bonjour,</p>
-    <p style="margin:0 0 16px;">Ceci est un <strong>e-mail de test</strong> envoyé par ${exp} depuis la plateforme Suivi Santé.</p>
+    <p style="margin:0 0 16px;">Ceci est un <strong>e-mail de test</strong> envoyé par ${exp} depuis la plateforme InnovA.</p>
     <p style="margin:0;color:#52525b;">Si vous le lisez dans votre boîte de réception, la chaîne d'envoi
     (file d'attente → moteur de livraison SMTP) fonctionne correctement.</p>`;
   return {
-    sujet: 'E-mail de test — Suivi Santé',
+    sujet: 'E-mail de test — InnovA',
     html: layoutHtml('E-mail de test', corps),
-    texte: `Bonjour,\n\nCeci est un e-mail de test envoyé depuis la plateforme Suivi Santé.\nSi vous le lisez dans votre boîte de réception, la chaîne d'envoi fonctionne correctement.\n\nL'équipe Suivi Santé`,
+    texte: `Bonjour,\n\nCeci est un e-mail de test envoyé depuis la plateforme InnovA.\nSi vous le lisez dans votre boîte de réception, la chaîne d'envoi fonctionne correctement.\n\nL'équipe InnovA`,
   };
 }
 
-/** Applique le préfixe de sujet : "[Suivi Santé] sujet". */
+/** Applique le préfixe de sujet : "[InnovA] sujet". */
 export function avecPrefixeSujet(sujet: string): string {
   const prefixe = PREFIXE_SUJET();
   if (!prefixe || sujet.startsWith(`[${prefixe}]`)) return sujet;

@@ -99,7 +99,7 @@ export async function telechargerExportPdf(
   // ─── En-tête du document ────────────────────────────────────────────────
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(16);
-  doc.text(`Suivi Santé — Dossiers ${contexte.typeVue}`, 14, 14);
+  doc.text(`InnovA — Dossiers ${contexte.typeVue}`, 14, 14);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.text(json.societe || contexte.societeNom, 14, 21);

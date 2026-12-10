@@ -65,12 +65,12 @@ export async function POST(request: NextRequest) {
 
     if (destinataires && destinataires.length > 0) {
       // Emails validés et limités à 20 par le schéma Zod
-      const filename = `rapport-suivi-sante-${annee}-${String(mois).padStart(2, "0")}.pdf`;
+      const filename = `rapport-innova-${annee}-${String(mois).padStart(2, "0")}.pdf`;
       // Envoi via le service de messagerie centralisé (file d'attente + retry + suivi)
       const resultatEnvoi = await envoyerCourriel({
         destinataires,
-        sujet: `Suivi Santé — Rapport Mensuel ${data.periode}`,
-        texte: `Veuillez trouver ci-joint le rapport mensuel Suivi Santé pour la période ${data.periode}.`,
+        sujet: `InnovA — Rapport Mensuel ${data.periode}`,
+        texte: `Veuillez trouver ci-joint le rapport mensuel InnovA pour la période ${data.periode}.`,
         piecesJointes: [{
           nom: filename,
           contenuBase64: Buffer.from(pdfBuffer).toString("base64"),
@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const filename = `rapport-suivi-sante-${annee}-${String(mois).padStart(2, "0")}.pdf`;
+    const filename = `rapport-innova-${annee}-${String(mois).padStart(2, "0")}.pdf`;
     return new NextResponse(new Uint8Array(pdfBuffer), {
       headers: {
         "Content-Type": "application/pdf",
@@ -116,7 +116,7 @@ export async function GET(request: NextRequest) {
     const data = await buildReportData(mois, annee);
     const pdfBuffer = await genererRapportMensuel(data);
 
-    const filename = `rapport-suivi-sante-${annee}-${String(mois).padStart(2, "0")}.pdf`;
+    const filename = `rapport-innova-${annee}-${String(mois).padStart(2, "0")}.pdf`;
     return new NextResponse(new Uint8Array(pdfBuffer), {
       headers: {
         "Content-Type": "application/pdf",
