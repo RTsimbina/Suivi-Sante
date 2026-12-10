@@ -1,6 +1,7 @@
 'use client';
 
 import { signOut, useSession } from 'next-auth/react';
+import { purgerPreferencesSession } from '@/lib/use-preference-session';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -136,7 +137,12 @@ export default function UserMenu({ onProfilClick }: { onProfilClick?: () => void
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"
-          onClick={() => signOut({ callbackUrl: '/login' })}
+          onClick={() => {
+            // Purge des préférences d'affichage de session avant la
+            // déconnexion (aucune préférence réutilisée par le suivant).
+            purgerPreferencesSession();
+            signOut({ callbackUrl: '/login' });
+          }}
         >
           <LogOut className="mr-2 h-4 w-4" />
           <span>Déconnexion</span>

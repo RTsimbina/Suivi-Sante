@@ -30,7 +30,7 @@ import {
   CartesianGrid, Legend,
 } from 'recharts';
 import { useAuth } from '@/lib/auth-context';
-import { useOngletLocal } from './navigation-locale';
+import { useOngletUrl } from '@/lib/use-url-state';
 import { serviceGestionnaireLabel } from '@/lib/referentiels';
 import {
   useKpiCollaborateursData, telechargerExportKpi, SERVICES_KPI_UI,
@@ -55,7 +55,12 @@ const fmtMin = (v: number | null) => (v === null ? '—' : v.toLocaleString('fr-
 const fmtPct = (v: number | null) => (v === null ? '—' : `${v.toFixed(1)} %`);
 
 export default function KpiCollaborateursView() {
-  const [onglet, setOnglet] = useOngletLocal(ONGLETS, 'tableau-bord');
+  // Onglet actif dans l'URL (/?vue=kpi-collaborateurs&onglet=<clé>) :
+  // restauré par F5/Ctrl+R et partage de lien — même convention que les
+  // autres vues (avant : useOngletLocal, l'onglet consulté était perdu à
+  // l'actualisation).
+  const [onglet, setOngletUrl] = useOngletUrl(ONGLETS as readonly string[], 'tableau-bord');
+  const setOnglet = (v: string) => setOngletUrl(v);
   const [service, setService] = useState('');
   const { role } = useAuth();
   // R1/R2 : le paramétrage (objectifs) reste réservé à l'ADMINISTRATEUR —

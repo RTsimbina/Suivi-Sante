@@ -16,6 +16,7 @@
  * caractérisation assures-view.test.tsx.
  */
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useOngletUrl } from '@/lib/use-url-state';
 import { useAssuresData } from './assures/use-assures-data';
 import BudgetsFamilles from './assures/budgets-familles';
 import StatsCards from './assures/stats-cards';
@@ -27,6 +28,11 @@ import ViewHeader from './view-header';
 export default function AssuresView({ userRole }: { userRole: string }) {
   const canEdit = userRole === 'ADMINISTRATEUR' || userRole === 'TECHNIQUE';
   const d = useAssuresData();
+  // Onglet actif dans l'URL (/?vue=assures&onglet=budgets) : restauré par
+  // F5/Ctrl+R, partage de lien et retour arrière — même convention que les
+  // vues Technique / Reporting (avant : Tabs defaultValue, l'onglet consulté
+  // était perdu à chaque actualisation).
+  const [onglet, setOnglet] = useOngletUrl(['familles', 'budgets'], 'familles');
 
   return (
     <div className="space-y-6">
@@ -35,7 +41,7 @@ export default function AssuresView({ userRole }: { userRole: string }) {
         description="Registre des bénéficiaires : assuré principal et ayants droit (conjoints, enfants) rattachés aux sociétés clientes. Dépliez une famille pour voir ses ayants droit, ajoutez ou modifiez un bénéficiaire."
       />
       {/* ─── Onglets : registre des familles / budgets par société ─── */}
-      <Tabs defaultValue="familles" className="space-y-6">
+      <Tabs value={onglet} onValueChange={setOnglet} className="space-y-6">
         <TabsList>
           <TabsTrigger value="familles">Familles</TabsTrigger>
           <TabsTrigger value="budgets">Budgets par famille</TabsTrigger>

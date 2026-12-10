@@ -12,12 +12,16 @@
  */
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useOngletUrl } from '@/lib/use-url-state';
 import { Info, Globe, MessageCircle, Shield } from 'lucide-react';
 import PortailClientTab from './portail/portail-client-tab';
 import ChatbotTab from './portail/chatbot-tab';
 import PortailSecuriseTab from './portail/portail-securise-tab';
 
 export default function PortailView() {
+  // Onglet actif dans l'URL (/?vue=portail&onglet=securise) : restauré par
+  // F5/Ctrl+R et partage de lien — même convention que les autres vues.
+  const [onglet, setOnglet] = useOngletUrl(['portail', 'chatbot', 'securise'], 'portail');
   return (
     <div className="space-y-4">
       {/* Bannière d'information */}
@@ -38,7 +42,7 @@ export default function PortailView() {
       </div>
 
       {/* Onglets */}
-      <Tabs defaultValue="portail" className="w-full">
+      <Tabs value={onglet} onValueChange={setOnglet} className="w-full">
         <TabsList className="bg-brand-50 dark:bg-brand-950/40">
           <TabsTrigger
             value="portail"

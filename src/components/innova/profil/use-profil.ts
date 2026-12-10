@@ -9,6 +9,7 @@
  */
 import { useState, useEffect, useCallback } from 'react';
 import { signOut } from 'next-auth/react';
+import { purgerPreferencesSession } from '@/lib/use-preference-session';
 import { toast } from 'sonner';
 import { motDePasseSchema } from '@/lib/validation';
 import type { HistoriqueEntry, ProfilData } from './types';
@@ -101,6 +102,9 @@ export function useProfil() {
       // 401 en cascade sur chaque appel suivant.
       if (data.sessionsRevoquees) {
         toast.success('Mot de passe modifié — toutes les sessions ont été révoquées, veuillez vous reconnecter.');
+        // Purge des préférences de session : la déconnexion qui suit ne doit
+        // laisser aucun réglage réutilisable par l'utilisateur suivant.
+        purgerPreferencesSession();
         await signOut({ callbackUrl: '/login' });
         return;
       }

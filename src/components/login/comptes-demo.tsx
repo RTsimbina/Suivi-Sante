@@ -33,6 +33,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, Copy, Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { usePreferenceSession } from '@/lib/use-preference-session';
 import {
   COMPTES_DEMO,
   comptesComplementairesDemo,
@@ -170,6 +171,19 @@ export function ComptesDemo({
  */
 function ListeComptesDemo({ onPrefill }: { onPrefill: (email: string, password: string) => void }) {
   const [requete, setRequete] = useState('');
+  // État d'ouverture du bloc : préférence de SESSION (choix explicite de
+  // l'utilisateur, conservé par F5/Ctrl+R dans le même onglet, fermé par
+  // défaut dans une nouvelle session). Un <details> NATIF était utilisé ici —
+  // les navigateurs Chromium restauraient l'état « open » des <details> à
+  // l'actualisation via la sérialisation d'état des formulaires : le bloc
+  // réapparaissait ouvert alors que l'utilisateur l'avait replié (anomalie
+  // « comptes de démonstration s'ouvrent automatiquement après F5 »). La
+  // divulgation contrôlée ci-dessous rend le comportement déterministe :
+  // contenu ABSENT du DOM quand fermé, donc rien à restaurer pour le
+  // navigateur, et la préférence ne vit que dans notre sessionStorage.
+  const [ouvert, setOuvert] = usePreferenceSession('connexion:comptes-demo', false);
+  // Expander des comptes complémentaires (rotation KPI) : état TEMPORAIRE de
+  // la session courante — pas une préférence, réinitialisé à chaque charge.
   const [voirTous, setVoirTous] = useState(false);
   const [messagePrefill, setMessagePrefill] = useState<string | null>(null);
   const minuteurPrefill = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -198,20 +212,30 @@ function ListeComptesDemo({ onPrefill }: { onPrefill: (email: string, password: 
   }, 0);
 
   return (
-    // <details> replié par défaut : déplié, les 31 comptes portaient la carte
-    // du formulaire à ~2 400 px de haut — le héros (étiré par flex) poussait
-    // le titre H1 sous la ligne de flottaison (premier écran vide). Replié,
-    // la connexion tient dans l'écran ; les comptes restent à un clic
-    // (le contenu reste repliable, donc les tests et le clavier passent).
-    <details className="group mt-4 rounded-2xl border border-dashed border-border bg-card">
-      <summary className="flex min-h-11 cursor-pointer select-none list-none items-center justify-center gap-2 rounded-2xl px-4 text-xs font-medium text-suivi-ink-soft transition-colors hover:text-suivi-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-suivi-brand dark:focus-visible:outline-suivi-brand-clair [&::-webkit-details-marker]:hidden">
+    // Divulgation contrôlée, fermée par défaut (préférence de session) : les
+    // 31 comptes portaient la carte du formulaire à ~2 400 px de haut — le
+    // héros (étiré par flex) poussait le titre H1 sous la ligne de flottaison
+    // (premier écran vide). Replié, la connexion tient dans l'écran ; les
+    // comptes restent à un clic. Fermé, le contenu est ABSENT du DOM : le
+    // navigateur ne peut plus le ré-ouvrir à l'actualisation (fini la
+    // restauration d'état <details> de Chromium) et les tests/clavier passent
+    // (bouton aria-expanded + aria-controls).
+    <div className="mt-4 rounded-2xl border border-dashed border-border bg-card">
+      <button
+        type="button"
+        onClick={() => setOuvert(v => !v)}
+        aria-expanded={ouvert}
+        aria-controls="comptes-demo-contenu"
+        className="flex min-h-11 w-full cursor-pointer select-none items-center justify-center gap-2 rounded-2xl px-4 text-xs font-medium text-suivi-ink-soft transition-colors hover:text-suivi-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-suivi-brand dark:focus-visible:outline-suivi-brand-clair"
+      >
         Comptes de démonstration ({COMPTES_DEMO.length})
         <ChevronDown
-          className="h-3.5 w-3.5 transition-transform group-open:rotate-180"
+          className={`h-3.5 w-3.5 transition-transform ${ouvert ? 'rotate-180' : ''}`}
           aria-hidden="true"
         />
-      </summary>
-      <div className="border-t border-dashed border-border p-4">
+      </button>
+      {ouvert && (
+      <div id="comptes-demo-contenu" className="border-t border-dashed border-border p-4">
         {/* Filtre instantané : traverse aussi les comptes complémentaires */}
         <div className="relative mb-3">
           <Search
@@ -315,6 +339,7 @@ function ListeComptesDemo({ onPrefill }: { onPrefill: (email: string, password: 
           identifiants valables uniquement sur cet environnement de démonstration.
         </p>
       </div>
-    </details>
+      )}
+    </div>
   );
 }

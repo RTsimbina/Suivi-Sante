@@ -14,6 +14,12 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import AssuresView from './assures-view';
+import { navigationEtat } from '@/test-support/navigation-reactive';
+
+vi.mock('next/navigation', async () => {
+  const { navigationReactive } = await import('@/test-support/navigation-reactive');
+  return navigationReactive();
+});
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
@@ -115,6 +121,7 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  navigationEtat.url = '/';
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });

@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useOngletUrl } from '@/lib/use-url-state';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
@@ -43,6 +44,10 @@ import EditPrestataireDialog from './prestataires/edit-prestataire-dialog';
 export default function PrestatairesView({ userRole }: { userRole: string }) {
   const canEdit = userRole === 'ADMINISTRATEUR' || userRole === 'TECHNIQUE';
   const d = usePrestatairesData();
+  // Onglet actif dans l'URL (/?vue=prestataires&onglet=annuaire) : restauré
+  // par F5/Ctrl+R et partage de lien — même convention que les autres vues
+  // (avant : Tabs defaultValue, l'onglet consulté était perdu à l'actualisation).
+  const [onglet, setOnglet] = useOngletUrl(['conventions', 'annuaire'], 'conventions');
 
   // Motif d'exception de doublon (création / édition) + dialogue groupe
   const [motifExceptionCreation, setMotifExceptionCreation] = useState('');
@@ -97,7 +102,7 @@ export default function PrestatairesView({ userRole }: { userRole: string }) {
       </div>
 
       {/* ─── Onglets : liste centralisée / conventions par société ─── */}
-      <Tabs defaultValue="conventions" className="space-y-4">
+      <Tabs value={onglet} onValueChange={setOnglet} className="space-y-4">
         <TabsList className="h-9">
           <TabsTrigger value="conventions" className="text-xs">
             <Building2 className="h-3.5 w-3.5 mr-1.5" /> Conventions par société

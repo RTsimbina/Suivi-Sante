@@ -8,6 +8,7 @@
  * filtres modifiés) et la relance différée après réinitialisation.
  */
 import { useState, useCallback, useEffect } from 'react';
+import { usePreferenceSession } from '@/lib/use-preference-session';
 import type { ActeItem, ActesPagination, ActesFiltres } from './types';
 
 const ACTES_LIMIT = 10;
@@ -34,7 +35,11 @@ export function useSanteActes({ assureId, dateDebutPeriode, dateFinPeriode }: Us
   const [filtreStatut, setFiltreStatut] = useState('');
   const [filtreSearch, setFiltreSearch] = useState('');
   const [actesPage, setActesPage] = useState(1);
-  const [showFiltres, setShowFiltres] = useState(true);
+  // Panneau de filtres des actes : préférence de SESSION — le choix explicite
+  // replier/déplier survit à F5/Ctrl+R dans le même onglet (défault : ouvert).
+  // Avant : useState(true) sec — actualiser après avoir replié ré-OUVRAIT le
+  // panneau sans action de l'utilisateur.
+  const [showFiltres, setShowFiltres] = usePreferenceSession('sante:actes-filtres', true);
 
   const fetchActes = useCallback(async (assureId: string, page: number, overrides?: {
     typeDossier?: string; statut?: string; dateDebut?: string; dateFin?: string; search?: string;

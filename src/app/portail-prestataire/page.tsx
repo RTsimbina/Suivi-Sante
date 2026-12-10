@@ -22,6 +22,7 @@ import { ActesTab } from '@/components/innova/portail-prestataire/actes-tab';
 import { FacturesTab } from '@/components/innova/portail-prestataire/factures-tab';
 import { AssuresTab } from '@/components/innova/portail-prestataire/assures-tab';
 import type { DonneesPortail, SocieteBaremes } from '@/components/innova/portail-prestataire/types';
+import { purgerPreferencesSession } from '@/lib/use-preference-session';
 
 // ─── Portail Prestataire ────────────────────────────────────────────────────
 // Espace dédié aux prestataires de soins. L'isolation est garantie côté
@@ -115,6 +116,10 @@ function ContenuPortailPrestataire() {
   }, [autorise, baremesCharges, fetchBaremes]);
 
   const handleLogout = async () => {
+    // Purge des préférences d'affichage de session AVANT la déconnexion :
+    // aucune préférence ni trace de cet utilisateur ne doit être réutilisée
+    // par le suivant dans le même onglet (changement d'utilisateur).
+    purgerPreferencesSession();
     await signOut({ callbackUrl: '/login' });
   };
 

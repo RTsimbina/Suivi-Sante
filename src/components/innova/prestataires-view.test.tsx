@@ -11,6 +11,12 @@ import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor, within, fireEvent, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import PrestatairesView from './prestataires-view';
+import { navigationEtat } from '@/test-support/navigation-reactive';
+
+vi.mock('next/navigation', async () => {
+  const { navigationReactive } = await import('@/test-support/navigation-reactive');
+  return navigationReactive();
+});
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();

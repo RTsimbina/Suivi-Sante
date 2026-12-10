@@ -9,6 +9,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import LoginPage from './page';
+import { purgerPreferencesSession } from '@/lib/use-preference-session';
 import { signIn } from 'next-auth/react';
 import { useTheme } from 'next-themes';
 
@@ -79,6 +80,9 @@ describe('Page de connexion', () => {
     vi.unstubAllGlobals();
     mockSignIn.mockReset();
     stubLocation();
+    // Préférences de session : chaque test repart d'une session neuve
+    // (sessionStorage ET cache mémoire du module).
+    purgerPreferencesSession();
   });
 
   afterEach(() => {
@@ -104,14 +108,64 @@ describe('Page de connexion', () => {
   });
 
   describe('environnement de démonstration (NEXT_PUBLIC_ENV_DEMO=OUI)', () => {
+    /** Rend la page puis ouvre le bloc des comptes (fermé par défaut). */
+    async function ouvrirBlocComptes() {
+      render(<LoginPage />);
+      const user = userEvent.setup();
+      const bouton = screen.getByRole('button', { name: /Comptes de démonstration \(31\)/ });
+      expect(bouton).toHaveAttribute('aria-expanded', 'false');
+      await user.click(bouton);
+      expect(bouton).toHaveAttribute('aria-expanded', 'true');
+      return user;
+    }
+
     beforeEach(() => {
       vi.stubEnv('NEXT_PUBLIC_ENV_DEMO', 'OUI');
     });
 
-    it('affiche les comptes principaux par défaut, total synchronisé (31 comptes)', () => {
+    it('garde le bloc des comptes FERMÉ par défaut (jamais ouvert sans action explicite)', () => {
       render(<LoginPage />);
-      // Total du catalogue dans l'en-tête du bloc
-      expect(screen.getByText(/Comptes de démonstration \(31\)/)).toBeInTheDocument();
+      const bouton = screen.getByRole('button', { name: /Comptes de démonstration \(31\)/ });
+      expect(bouton).toHaveAttribute('aria-expanded', 'false');
+      // Contenu ABSENT du DOM quand fermé : aucun identifiant exposé avant
+      // le clic, et le navigateur ne peut pas restaurer un état ouvert.
+      expect(screen.queryByText('admin@innova.mg')).not.toBeInTheDocument();
+      expect(screen.queryByText('InnovA@2026')).not.toBeInTheDocument();
+    });
+
+    it('conserve le choix explicite de l’utilisateur après remontage (équivalent F5)', async () => {
+      const user = userEvent.setup();
+      const premiere = render(<LoginPage />);
+      await user.click(screen.getByRole('button', { name: /Comptes de démonstration \(31\)/ }));
+      expect(screen.getByText('admin@innova.mg')).toBeInTheDocument();
+      premiere.unmount();
+
+      // Remontage (actualisation F5) : le bloc est encore ouvert — choix
+      // explicite persisté pour la session, pas une réouverture spontanée.
+      render(<LoginPage />);
+      const bouton = screen.getByRole('button', { name: /Comptes de démonstration \(31\)/ });
+      expect(bouton).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByText('admin@innova.mg')).toBeInTheDocument();
+    });
+
+    it('garde le bloc FERMÉ après remontage quand l’utilisateur l’a replié', async () => {
+      const user = userEvent.setup();
+      const premiere = render(<LoginPage />);
+      const boutonInitial = screen.getByRole('button', { name: /Comptes de démonstration \(31\)/ });
+      await user.click(boutonInitial); // ouvrir
+      await user.click(boutonInitial); // replier
+      premiere.unmount();
+
+      // Remontage (actualisation F5) : le bloc reste FERMÉ — il ne doit
+      // jamais réapparaître ouvert sans action explicite (anomalie corrigée).
+      render(<LoginPage />);
+      const bouton = screen.getByRole('button', { name: /Comptes de démonstration \(31\)/ });
+      expect(bouton).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByText('admin@innova.mg')).not.toBeInTheDocument();
+    });
+
+    it('affiche les comptes principaux une fois ouvert, total synchronisé (31 comptes)', async () => {
+      await ouvrirBlocComptes();
       // Un compte principal par rôle / service interne + tous les externes
       expect(screen.getByText('admin@innova.mg')).toBeInTheDocument();
       expect(screen.getByText('accueil@innova.mg')).toBeInTheDocument();
@@ -134,8 +188,7 @@ describe('Page de connexion', () => {
     });
 
     it('révèle les comptes complémentaires (rotation KPI) via l’expander', async () => {
-      const user = userEvent.setup();
-      render(<LoginPage />);
+      const user = await ouvrirBlocComptes();
       const expander = screen.getByRole('button', { name: /comptes complémentaires/ });
       expect(expander).toHaveAttribute('aria-expanded', 'false');
       await user.click(expander);
@@ -148,8 +201,7 @@ describe('Page de connexion', () => {
     });
 
     it('filtre les comptes (accents et casse ignorés) y compris dans les complémentaires', async () => {
-      const user = userEvent.setup();
-      render(<LoginPage />);
+      const user = await ouvrirBlocComptes();
       const filtre = screen.getByLabelText('Filtrer les comptes de démonstration');
       await user.type(filtre, 'comptabilite');
       // Seuls les comptes de comptabilité / finance restent (principaux + complémentaires)
@@ -168,8 +220,7 @@ describe('Page de connexion', () => {
     });
 
     it('confirme le pré-remplissage (role=status) et ramène le focus sur le champ e-mail', async () => {
-      const user = userEvent.setup();
-      render(<LoginPage />);
+      const user = await ouvrirBlocComptes();
       await user.click(screen.getByText('admin@innova.mg'));
       expect(screen.getByLabelText('Adresse e-mail')).toHaveValue('admin@innova.mg');
       const statut = screen.getByRole('status');
@@ -178,25 +229,22 @@ describe('Page de connexion', () => {
     });
 
     it('pré-remplit le formulaire au clic sur un compte de démonstration', async () => {
-      const user = userEvent.setup();
-      render(<LoginPage />);
+      const user = await ouvrirBlocComptes();
       await user.click(screen.getByText('admin@innova.mg'));
       expect(screen.getByLabelText('Adresse e-mail')).toHaveValue('admin@innova.mg');
       expect(screen.getByLabelText('Mot de passe')).toHaveValue('InnovA@2026');
     });
 
     it('pré-remplit le mot de passe externe pour un compte portail', async () => {
-      const user = userEvent.setup();
-      render(<LoginPage />);
+      const user = await ouvrirBlocComptes();
       await user.click(screen.getByText('portail.bni@innova.mg'));
       expect(screen.getByLabelText('Adresse e-mail')).toHaveValue('portail.bni@innova.mg');
       expect(screen.getByLabelText('Mot de passe')).toHaveValue('Contact@2026');
     });
 
     it('copie l’identifiant via le bouton de copie de la carte', async () => {
-      const user = userEvent.setup();
+      const user = await ouvrirBlocComptes();
       const writeText = stubClipboard();
-      render(<LoginPage />);
       await user.click(screen.getByRole('button', { name: "Copier l'identifiant admin@innova.mg" }));
       expect(writeText).toHaveBeenCalledWith('admin@innova.mg');
       // Retour visuel « Copié » sur le bouton
@@ -204,17 +252,15 @@ describe('Page de connexion', () => {
     });
 
     it('copie le mot de passe via le bouton de copie de la carte', async () => {
-      const user = userEvent.setup();
+      const user = await ouvrirBlocComptes();
       const writeText = stubClipboard();
-      render(<LoginPage />);
       await user.click(screen.getByRole('button', { name: 'Copier le mot de passe de dg@innova.mg' }));
       expect(writeText).toHaveBeenCalledWith('InnovA@2026');
     });
 
     it('copie le mot de passe du groupe depuis l’en-tête du groupe', async () => {
-      const user = userEvent.setup();
+      const user = await ouvrirBlocComptes();
       const writeText = stubClipboard();
-      render(<LoginPage />);
       await user.click(screen.getByRole('button', { name: /Copier le mot de passe du groupe « Comptes externes/ }));
       expect(writeText).toHaveBeenCalledWith('Contact@2026');
     });

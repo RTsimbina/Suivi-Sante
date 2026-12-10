@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -8,6 +9,11 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { RefreshCw, Search, AlertTriangle, X } from 'lucide-react';
 import { DOSSIER_STATUT_VALEURS } from '@/lib/statuts';
+import {
+  paramsVersFiltresDossiers,
+  urlAvecFiltresDossiers,
+  type FiltresDossiersUrl,
+} from '@/lib/filtres-dossiers-url';
 import { formatDate, formatMontant, statutLabel, statutColor, typeDossierLabel } from './format';
 import { categorieDossierUi } from './dossiers/categorie-dossier';
 import { SharedPagination, PAGE_SIZE, type PaginationState } from '@/components/ui/shared-pagination';
@@ -36,20 +42,23 @@ interface Dossier {
 
 export default function DossiersView() {
   const { queryString: qsPeriode } = usePeriode();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const [dossiers, setDossiers] = useState<Dossier[]>([]);
-  const [pagination, setPagination] = useState<PaginationState>({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 0 });
-  const [search, setSearch] = useState('');
-  // Debounce de la recherche : `search` alimente le champ de saisie, la
-  // requête API part sur `recherche` 300 ms après la dernière frappe — une
-  // requête par saisie au lieu d'une par caractère (latence, courses 200).
-  const [recherche, setRecherche] = useState('');
-  const [statutFilter, setStatutFilter] = useState('');
-  // Circuit cible §3.2 : filtre « urgents uniquement » (priorité transversale
-  // TP/RD — jamais un type de dossier).
-  const [urgentsSeuls, setUrgentsSeuls] = useState(false);
-  // Cartographie §3 : filtre par catégorie de règlement — TP (MCI Care règle
-  // le prestataire) ou RD (l'assuré est remboursé).
-  const [categorieFilter, setCategorieFilter] = useState<'REGLEMENT_PRESTATAIRE' | 'REMBOURSEMENT_ASSURE' | ''>('');
+  // Pagination RÉELLE renvoyée par l'API (total / totalPages) ; la page
+  // courante, elle, vit dans l'URL (filtres.page) — restaurée par F5.
+  // null tant qu'aucune réponse serveur n'est arrivée : le garde-fou de page
+  // (ci-dessous) ne doit JAMAIS juger sur un état initial vide, sinon il
+  // annulerait la page restaurée avant même sa première réponse.
+  const [pagesServeur, setPagesServeur] = useState<{ total: number; totalPages: number } | null>(null);
+  // Saisie de recherche (état de frappe TEMPORAIRE) : initialisée depuis
+  // l'URL pour que le champ affiche la recherche restaurée par F5 (les
+  // searchParams sont identiques serveur/client — aucune divergence
+  // d'hydratation). La requête effective part sur filtres.recherche (URL)
+  // 300 ms après la dernière frappe — une requête par saisie au lieu d'une
+  // par caractère (latence, courses 200).
+  const [search, setSearch] = useState(() => paramsVersFiltresDossiers(searchParams).recherche);
   const [loading, setLoading] = useState(true);
   // A-01 : une erreur API (401/403/500, réseau) est distincte d'une liste
   // vide — jamais de « Aucun dossier trouvé » sur un échec de chargement.
@@ -58,15 +67,42 @@ export default function DossiersView() {
   // aucune ligne du tableau n'ouvrait le détail (détail inatteignable, audit).
   const [detailDossierId, setDetailDossierId] = useState<string | null>(null);
 
+  // ─── Filtres : source de vérité = URL ──────────────────────────────────
+  // Recherche, statut, urgents seuls, catégorie TP/RD et page sont lus depuis
+  // l'URL (?q=&statut=&urgents=&categorie=&page=) : après F5/Ctrl+R, retour
+  // arrière ou partage de lien, les filtres affichés sont conservés — ils ne
+  // « reviennent plus à leur état initial » à l'actualisation. Paramètre
+  // inconnu/invalide ⇒ défaut fail-safe (filtres-dossiers-url.ts, testé).
+  // Mémo indexé sur la CHAÎNE de paramètres (stable entre rendus sans
+  // changement d'URL) : fetchDossiers garde une identité stable et la requête
+  // ne repart pas à chaque rendu accessoire.
+  const paramsStr = searchParams.toString();
+  const filtres = useMemo(
+    () => paramsVersFiltresDossiers(new URLSearchParams(paramsStr)),
+    [paramsStr],
+  );
+  const pagination: PaginationState = {
+    page: filtres.page,
+    limit: PAGE_SIZE,
+    total: pagesServeur?.total ?? 0,
+    totalPages: pagesServeur?.totalPages ?? 0,
+  };
+
+  // Garde anti-course : une réponse OBSOLÈTE (requête plus ancienne qui
+  // aboutit après une plus récente — filtres changés en rafale) ne doit
+  // jamais écraser les données affichées.
+  const requeteSeq = useRef(0);
+
   const fetchDossiers = useCallback(async () => {
+    const seq = ++requeteSeq.current;
     setLoading(true);
     setErreur(null);
     try {
-      const params = new URLSearchParams({ page: String(pagination.page), limit: String(pagination.limit) });
-      if (recherche) params.set('search', recherche);
-      if (statutFilter) params.set('statut', statutFilter);
-      if (urgentsSeuls) params.set('priorite', 'URGENTE');
-      if (categorieFilter) params.set('categorieDossier', categorieFilter);
+      const params = new URLSearchParams({ page: String(filtres.page), limit: String(PAGE_SIZE) });
+      if (filtres.recherche) params.set('search', filtres.recherche);
+      if (filtres.statut) params.set('statut', filtres.statut);
+      if (filtres.urgentsSeuls) params.set('priorite', 'URGENTE');
+      if (filtres.categorie) params.set('categorieDossier', filtres.categorie);
       // Filtre de période partagé (date de référence : date de réception)
       if (qsPeriode) {
         for (const [cle, valeur] of new URLSearchParams(qsPeriode)) params.set(cle, valeur);
@@ -79,37 +115,80 @@ export default function DossiersView() {
         throw new Error(body.erreur ?? `Erreur ${res.status} de l'API dossiers`);
       }
       const data = await res.json();
+      // Course de requêtes : une requête plus récente a été lancée depuis —
+      // cette réponse est obsolète, on l'ignore (aucun écrasement aléatoire).
+      if (seq !== requeteSeq.current) return;
       setDossiers(data.dossiers || []);
       if (data.pagination) {
-        setPagination(data.pagination);
+        setPagesServeur({
+          total: data.pagination.total ?? 0,
+          totalPages: data.pagination.totalPages ?? 0,
+        });
       }
     } catch (e) {
+      if (seq !== requeteSeq.current) return;
       // Échec HTTP ou réseau : état d'erreur dédié + détail technique en
       // console pour le diagnostic (modèle : ma-performance-view.tsx).
       console.error('[DOSSIERS] Chargement impossible :', e);
       setErreur(e instanceof Error ? e.message : 'Erreur inconnue');
       setDossiers([]);
     } finally {
-      setLoading(false);
+      if (seq === requeteSeq.current) setLoading(false);
     }
-  }, [pagination.page, pagination.limit, recherche, statutFilter, urgentsSeuls, categorieFilter, qsPeriode]);
+  }, [filtres, qsPeriode]);
 
-  // Changement de période : revenir à la première page
-  useEffect(() => {
-    setPagination(p => (p.page === 1 ? p : { ...p, page: 1 }));
-  }, [qsPeriode]);
+  // Miroir URL : toute modification de filtre est reflétée dans l'URL
+  // (router.replace — un filtre ne crée pas d'entrée d'historique), en
+  // préservant les autres paramètres (vue, onglet, periodeMode...).
+  const majFiltres = useCallback(
+    (partiel: Partial<FiltresDossiersUrl>) => {
+      const suivants = { ...filtres, ...partiel };
+      router.replace(urlAvecFiltresDossiers(searchParams, suivants, pathname), {
+        scroll: false,
+      });
+    },
+    [filtres, paramsStr, router, pathname], // paramsStr remplace searchParams (identité stable)
+  );
 
-  // Propagation différée (300 ms) de la saisie vers la requête
+  // Changement de période : revenir à la première page (comportement établi).
+  // La référence locale évite de rejouer la correction au remontage ou après
+  // le router.replace qu'elle déclenche (aucune boucle : une fois la période
+  // enregistrée, l'effet retente sans rien faire).
+  const periodePrecedente = useRef(qsPeriode);
   useEffect(() => {
-    const t = setTimeout(() => setRecherche(search), 300);
+    if (periodePrecedente.current === qsPeriode) return;
+    periodePrecedente.current = qsPeriode;
+    if (filtres.page !== 1) majFiltres({ page: 1 });
+  }, [qsPeriode, filtres.page, majFiltres]);
+
+  // Propagation différée (300 ms) de la saisie vers la requête (URL).
+  // Au montage, search est déjà égal à filtres.recherche (restauré de l'URL)
+  // : aucune écriture ni requête supplémentaire. La condition écarte les
+  // ré-écritures inutiles ; le minuteur n'est ré-armé que sur changement de
+  // saisie, de requête effective ou de majFiltres (rendus accessoire).
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (search !== filtres.recherche) majFiltres({ recherche: search, page: 1 });
+    }, 300);
     return () => clearTimeout(t);
-  }, [search]);
+  }, [search, filtres.recherche, majFiltres]);
 
   useEffect(() => { fetchDossiers(); }, [fetchDossiers]);
 
   const handlePageChange = (newPage: number) => {
-    setPagination(p => ({ ...p, page: newPage }));
+    majFiltres({ page: newPage });
   };
+
+  // Garde-fou de pagination : une page restaurée ou servie au-delà du
+  // contenu réel (données réduites depuis, page=5 hors lien partagé) revient
+  // à la page 1 — jamais de page vide définitive. Jugé UNIQUEMENT sur une
+  // réponse serveur réelle (pagesServeur non null) : totalPages=0 (liste
+  // vide) ramène toute page > 1, l'état initial ne corrige rien.
+  useEffect(() => {
+    if (pagesServeur !== null && filtres.page !== 1 && filtres.page > pagesServeur.totalPages) {
+      majFiltres({ page: 1 });
+    }
+  }, [filtres.page, pagesServeur, majFiltres]);
 
   const fermerDetail = () => {
     setDetailDossierId(null);
@@ -119,14 +198,13 @@ export default function DossiersView() {
 
   // Filtres actifs (recherche propagée + statut + urgents + catégorie TP/RD) :
   // l'état vide propose alors leur réinitialisation au lieu d'un simple constat.
-  const filtresActifs = Boolean(recherche || statutFilter || urgentsSeuls || categorieFilter);
+  const filtresActifs = Boolean(
+    filtres.recherche || filtres.statut || filtres.urgentsSeuls || filtres.categorie,
+  );
 
   const reinitialiserFiltres = () => {
     setSearch('');
-    setStatutFilter('');
-    setUrgentsSeuls(false);
-    setCategorieFilter('');
-    setPagination(p => (p.page === 1 ? p : { ...p, page: 1 }));
+    majFiltres({ recherche: '', statut: '', urgentsSeuls: false, categorie: '', page: 1 });
   };
 
   // Filtres statut — liste complète issue de la source de vérité (statuts.ts)
@@ -148,16 +226,16 @@ export default function DossiersView() {
                 <Input
                   placeholder="Rechercher..."
                   value={search}
-                  onChange={(e) => { setSearch(e.target.value); handlePageChange(1); }}
+                  onChange={(e) => setSearch(e.target.value)}
                   className="pl-8 w-full sm:w-56"
                 />
               </div>
               <div className="flex flex-wrap gap-1">
                 <Button
-                  variant={urgentsSeuls ? 'default' : 'outline'}
+                  variant={filtres.urgentsSeuls ? 'default' : 'outline'}
                   size="sm"
                   className="text-xs h-7 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300"
-                  onClick={() => { setUrgentsSeuls(!urgentsSeuls); handlePageChange(1); }}
+                  onClick={() => majFiltres({ urgentsSeuls: !filtres.urgentsSeuls, page: 1 })}
                   title="Afficher uniquement les dossiers urgents (priorité)"
                 >
                   <AlertTriangle className="h-3 w-3 mr-1" />Urgents
@@ -168,11 +246,11 @@ export default function DossiersView() {
                   cat ? (
                     <Button
                       key={cat.valeur}
-                      variant={categorieFilter === cat.valeur ? 'default' : 'outline'}
+                      variant={filtres.categorie === cat.valeur ? 'default' : 'outline'}
                       size="sm"
-                      aria-pressed={categorieFilter === cat.valeur}
+                      aria-pressed={filtres.categorie === cat.valeur}
                       className="text-xs h-7 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300"
-                      onClick={() => { setCategorieFilter(categorieFilter === cat.valeur ? '' : (cat.valeur as typeof categorieFilter)); handlePageChange(1); }}
+                      onClick={() => majFiltres({ categorie: filtres.categorie === cat.valeur ? '' : (cat.valeur as FiltresDossiersUrl['categorie']), page: 1 })}
                       title={`Afficher uniquement les dossiers « ${cat.code} » — ${cat.title}`}
                     >
                       {cat.code}
@@ -182,10 +260,10 @@ export default function DossiersView() {
                 {statuts.map(s => (
                   <Button
                     key={s}
-                    variant={statutFilter === s ? 'default' : 'outline'}
+                    variant={filtres.statut === s ? 'default' : 'outline'}
                     size="sm"
                     className="text-xs h-7"
-                    onClick={() => { setStatutFilter(statutFilter === s ? '' : s); handlePageChange(1); }}
+                    onClick={() => majFiltres({ statut: filtres.statut === s ? '' : s, page: 1 })}
                   >
                     {statutLabel(s)}
                   </Button>

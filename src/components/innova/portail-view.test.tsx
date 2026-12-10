@@ -12,6 +12,12 @@ import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import PortailView from './portail-view';
+import { navigationEtat } from '@/test-support/navigation-reactive';
+
+vi.mock('next/navigation', async () => {
+  const { navigationReactive } = await import('@/test-support/navigation-reactive');
+  return navigationReactive();
+});
 
 // ─── Données de test ──────────────────────────────────────────────────────────
 
@@ -65,6 +71,7 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  navigationEtat.url = '/';
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });

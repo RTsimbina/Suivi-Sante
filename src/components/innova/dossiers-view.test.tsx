@@ -13,15 +13,13 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { PeriodeProvider } from '@/lib/periode-context';
 import DossiersView from './dossiers-view';
+import { navigationEtat } from '@/test-support/navigation-reactive';
 
-vi.mock('next/navigation', () => {
-  const params = new URLSearchParams();
-  return {
-    usePathname: () => '/',
-    useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
-    useSearchParams: () => params,
-  };
+vi.mock('next/navigation', async () => {
+  const { navigationReactive } = await import('@/test-support/navigation-reactive');
+  return navigationReactive();
 });
+
 
 // Le dialog de détail est hors périmètre : on capture l'identifiant transmis
 // (ouverture de détail) sans rendre le composant réel.
@@ -75,6 +73,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   vi.useRealTimers();
+  navigationEtat.url = '/';
   detailOuvert = null;
 });
 
@@ -133,24 +132,27 @@ describe('Table des Dossiers — ergonomie (UX)', () => {
   });
 
   it('ne déclenche la recherche qu\'après le debounce (300 ms) — pas une requête par frappe', async () => {
-    vi.useFakeTimers();
+    // Timers RÉELS : la frappe multi-caractères doit produire EXACTEMENT une
+    // requête consolidée (la valeur finale), pas une par caractère. Les
+    // filtres vivant désormais dans l'URL, la requête part après le
+    // router.replace du debounce (mock de navigation réactif).
     const fetchMock = vi.fn((_url: string) => jsonOk({ dossiers, pagination }));
     vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
     renderDossiers();
 
     // Fetch initial au montage
-    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await screen.findByPlaceholderText('Rechercher...');
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 
-    // Saisie de 3 caractères : aucune requête supplémentaire immédiate
-    // (fireEvent : synchrone, compatible fake timers)
+    // Saisie de plusieurs caractères : aucune requête supplémentaire immédiate
     const champ = screen.getByPlaceholderText('Rechercher...');
-    fireEvent.change(champ, { target: { value: 'rak' } });
+    await user.type(champ, 'rak');
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    // Après 300 ms de pause, une seule requête consolidée avec la valeur finale
-    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    // Après la pause du debounce (300 ms) : une seule requête consolidée
+    // avec la valeur finale
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2), { timeout: 2000 });
     const url = String(fetchMock.mock.calls[1][0]);
     expect(url).toContain('search=rak');
   });
@@ -178,6 +180,45 @@ describe('Table des Dossiers — ergonomie (UX)', () => {
       const dernier = String(fetchMock.mock.calls.at(-1)?.[0] ?? '');
       expect(dernier).not.toContain('search=');
     }, { timeout: 1500 });
+  });
+});
+
+describe('Table des Dossiers — persistance des filtres après actualisation (F5)', () => {
+  it('restaure les filtres depuis l\'URL au montage (statut + urgents + page)', async () => {
+    // Équivalent F5 : l'utilisateur recharge /?vue=dossiers&statut=PAYE&urgents=1&page=2
+    navigationEtat.url = '/?vue=dossiers&statut=PAYE&urgents=1&page=2';
+    const fetchMock = vi.fn((_url: string) => jsonOk({ dossiers, pagination: { ...pagination, page: 2, totalPages: 3 } }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderDossiers();
+
+    // La requête initiale porte les filtres de l'URL — un seul fetch, aucune
+    // requête « à vide » avant la restauration.
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const url = String(fetchMock.mock.calls[0][0]);
+    expect(url).toContain('statut=PAYE');
+    expect(url).toContain('priorite=URGENTE');
+    expect(url).toContain('page=2');
+
+    // Les boutons reflètent l'état restauré
+    expect(screen.getByRole('button', { name: 'Payé' })).toHaveClass(/bg-brand-600|bg-primary/);
+    // Le bouton Urgents reflète l'état actif (variante « default », pas aria-pressed)
+    const urgents = screen.getByRole('button', { name: /Urgents/ });
+    expect(urgents.className).toContain('bg-primary');
+  });
+});
+
+describe('Table des Dossiers — restauration de la recherche (F5)', () => {
+  it('le champ de recherche affiche la requête restaurée de l\'URL au montage', async () => {
+    navigationEtat.url = '/?vue=dossiers&q=rakoto';
+    const fetchMock = vi.fn((_url: string) => jsonOk({ dossiers, pagination }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderDossiers();
+
+    const champ = screen.getByPlaceholderText('Rechercher...');
+    expect(champ).toHaveValue('rakoto');
+    // La requête initiale porte la recherche restaurée — aucun fetch « à vide »
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(String(fetchMock.mock.calls[0][0])).toContain('search=rakoto');
   });
 });
 

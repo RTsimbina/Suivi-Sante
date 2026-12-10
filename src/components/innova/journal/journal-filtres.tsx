@@ -7,12 +7,12 @@
  * est gérée par la barre de filtre partagée (en haut de page). Les règles de
  * cohérence niveau/critique vivent dans le hook use-journal-data.
  */
-import { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Search, Filter, ChevronUp, X, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { usePreferenceSession } from '@/lib/use-preference-session';
 import { MODULE_OPTIONS, ACTION_OPTIONS, NIVEAU_OPTIONS } from './types';
 import type { FilterOption } from './types';
 
@@ -48,7 +48,12 @@ export default function JournalFiltres({
   recherche, onRechercheChange,
   onReset,
 }: JournalFiltresProps) {
-  const [filtresOuverts, setFiltresOuverts] = useState(true);
+  // Panneau de filtres dépliable : préférence de SESSION — le choix explicite
+  // de l'utilisateur (replier/déplier) est conservé par F5/Ctrl+R dans le
+  // même onglet ; une nouvelle session repart du défaut fonctionnel (ouvert).
+  // Avant : useState(true) sec — replier puis actualiser ré-OUVRAIT le
+  // panneau sans action (changement d'état non voulu à l'actualisation).
+  const [filtresOuverts, setFiltresOuverts] = usePreferenceSession('journal:filtres-ouverts', true);
 
   return (
     <Card>

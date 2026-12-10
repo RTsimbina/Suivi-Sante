@@ -7,7 +7,7 @@
  * composants communs aux vues Assuré et Entreprise — pas de duplication.
  */
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -257,6 +257,27 @@ export function OngletDossiers({
   };
   const societeNom = data.societe?.nom ?? '';
 
+  // ─── Recherche différée (300 ms) ─────────────────────────────────────────
+  // La frappe est un état TEMPORAIRE local ; la requête effective part sur
+  // l'URL (filtres.search) 300 ms après la dernière frappe — une requête par
+  // saisie au lieu d'une par caractère (avant : refetch à chaque frappe,
+  // latence et courses de réponses). La saisie est ré-alignée quand l'URL
+  // change de l'extérieur (retour arrière, lien partagé, F5).
+  // Motif « optimiste dérivé » (comme useOngletUrl) : la saisie locale porte
+  // la valeur effective AU MOMENT de la frappe ; dès que filtres.search
+  // évolue (debounce abouti, retour arrière, lien partagé, F5), l'optimiste
+  // est invalidé et la valeur de l'URL redevient la source de vérité —
+  // aucun effet de synchronisation nécessaire.
+  const [saisie, setSaisie] = useState<{ valeur: string; pour: string } | null>(null);
+  const saisieAffichee =
+    saisie && saisie.pour === filtres.search ? saisie.valeur : filtres.search;
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (saisieAffichee !== filtres.search) majFiltres({ search: saisieAffichee });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [saisieAffichee, filtres.search, majFiltres]);
+
   return (
     <Card>
       <CardHeader className='pb-3'>
@@ -270,8 +291,8 @@ export function OngletDossiers({
             <input
               type='text'
               placeholder='N° dossier ou bénéficiaire…'
-              value={filtres.search}
-              onChange={(e) => majFiltres({ search: e.target.value })}
+              value={saisieAffichee}
+              onChange={(e) => setSaisie({ valeur: e.target.value, pour: filtres.search })}
               className='h-7 w-full sm:w-44 rounded-md border border-input bg-transparent px-2 text-[11px]'
             />
             <BarreExport
