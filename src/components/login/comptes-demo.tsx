@@ -198,9 +198,12 @@ function ListeComptesDemo({ onPrefill }: { onPrefill: (email: string, password: 
   }, 0);
 
   return (
-    // <details> ouvert par défaut : les comptes sont directement visibles
+    // <details> replié par défaut : déplié, les 31 comptes portaient la carte
+    // du formulaire à ~2 400 px de haut — le héros (étiré par flex) poussait
+    // le titre H1 sous la ligne de flottaison (premier écran vide). Replié,
+    // la connexion tient dans l'écran ; les comptes restent à un clic
     // (le contenu reste repliable, donc les tests et le clavier passent).
-    <details open className="group mt-4 rounded-2xl border border-dashed border-border bg-card">
+    <details className="group mt-4 rounded-2xl border border-dashed border-border bg-card">
       <summary className="flex min-h-11 cursor-pointer select-none list-none items-center justify-center gap-2 rounded-2xl px-4 text-xs font-medium text-suivi-ink-soft transition-colors hover:text-suivi-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-suivi-brand dark:focus-visible:outline-suivi-brand-clair [&::-webkit-details-marker]:hidden">
         Comptes de démonstration ({COMPTES_DEMO.length})
         <ChevronDown
