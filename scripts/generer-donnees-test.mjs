@@ -9,7 +9,7 @@
  * Propriétés :
  *  - DÉTERMINISTE  : setseed(0.4242) + tirages SQL — deux exécutions après
  *                    purge produisent le même jeu (clé de génération).
- *  - IDEMPOTENT    : détecte le jeu démo (sociétés email *@demo.suivisante.mg,
+ *  - IDEMPOTENT    : détecte le jeu démo (sociétés email *@demo.innova.mg,
  *                    prestataires code DEM-*) ; sans --reset il refuse de
  *                    re-exécuter ; avec --reset il purge UNIQUEMENT les lignes
  *                    démo (FK inverses), jamais les données réelles.
@@ -47,7 +47,7 @@ const NB_SOCIETES = parseInt(process.env.GDT_SOCIETES || '100', 10);
 const FAMILLES_PAR_SOCIETE = parseInt(process.env.GDT_FAMILLES || '100', 10);
 const DOSSIERS_PAR_FAMILLE = parseInt(process.env.GDT_DOSSIERS || '100', 10);
 const NB_PRESTATAIRES = parseInt(process.env.GDT_PRESTATAIRES || '1000', 10);
-const PWD_INTERNE = 'SuiviSante@2026';
+const PWD_INTERNE = 'InnovA@2026';
 const ANNEES = [
   { annee: 2024, famillesDe: 1, famillesA: 30 },
   { annee: 2025, famillesDe: 31, famillesA: 65 },
@@ -172,31 +172,31 @@ for (let n = 1; n <= NB_SOCIETES; n++) {
 
 // ─── Utilisateurs et gestionnaires ───────────────────────────────────────────
 const PERSONNEL = [
-  ['admin@suivisante.mg', 'Ravao Administrateur', 'ADMINISTRATEUR', null],
-  ['direction@suivisante.mg', 'Hery Razafy', 'DIRECTION_GENERALE', null],
-  ['chef.accueil@suivisante.mg', 'Mialy Rasoanaivo', 'RESPONSABLE_SERVICE', 'ACCUEIL'],
-  ['chef.technique@suivisante.mg', 'Fidy Andriamampianina', 'RESPONSABLE_SERVICE', 'TECHNIQUE'],
-  ['chef.medical@suivisante.mg', 'Voahangy Rakotoarison', 'RESPONSABLE_SERVICE', 'CONTROLE_MEDICAL'],
-  ['chef.comptabilite@suivisante.mg', 'Soa Ratsimba', 'RESPONSABLE_SERVICE', 'COMPTABILITE'],
-  ['accueil@suivisante.mg', 'Ravao Andrianjaka', 'ACCUEIL', null],
-  ['accueil2@suivisante.mg', 'Naina Rakotomalala', 'ACCUEIL', null],
-  ['accueil3@suivisante.mg', 'Fanja Razanadrakoto', 'ACCUEIL', null],
-  ['technique@suivisante.mg', 'Lanto Rajaonarivelo', 'TECHNIQUE', null],
-  ['technique2@suivisante.mg', 'Tahina Ramanantsoa', 'TECHNIQUE', null],
-  ['technique3@suivisante.mg', 'Mamy Rakotondrainibe', 'TECHNIQUE', null],
-  ['technique4@suivisante.mg', 'Sitraka Randriamampianina', 'TECHNIQUE', null],
-  ['technique5@suivisante.mg', 'Onja Razafindrakoto', 'TECHNIQUE', null],
-  ['compta@suivisante.mg', 'Narindra Rabemananjara', 'COMPTABILITE', null],
-  ['compta2@suivisante.mg', 'Hantalalaina Ranaivoson', 'COMPTABILITE', null],
-  ['finance1@suivisante.mg', 'Viviane Rasoarimanana', 'COMPTABILITE', null],
-  ['finance2@suivisante.mg', 'Tojo Rakotoarimanana', 'COMPTABILITE', null],
-  ['sante@suivisante.mg', 'Lovasoa Ravelomanana', 'SANTE', null],
-  ['sante2@suivisante.mg', 'Tsiky Rajaobelina', 'SANTE', null],
+  ['admin@innova.mg', 'Ravao Administrateur', 'ADMINISTRATEUR', null],
+  ['direction@innova.mg', 'Hery Razafy', 'DIRECTION_GENERALE', null],
+  ['chef.accueil@innova.mg', 'Mialy Rasoanaivo', 'RESPONSABLE_SERVICE', 'ACCUEIL'],
+  ['chef.technique@innova.mg', 'Fidy Andriamampianina', 'RESPONSABLE_SERVICE', 'TECHNIQUE'],
+  ['chef.medical@innova.mg', 'Voahangy Rakotoarison', 'RESPONSABLE_SERVICE', 'CONTROLE_MEDICAL'],
+  ['chef.comptabilite@innova.mg', 'Soa Ratsimba', 'RESPONSABLE_SERVICE', 'COMPTABILITE'],
+  ['accueil@innova.mg', 'Ravao Andrianjaka', 'ACCUEIL', null],
+  ['accueil2@innova.mg', 'Naina Rakotomalala', 'ACCUEIL', null],
+  ['accueil3@innova.mg', 'Fanja Razanadrakoto', 'ACCUEIL', null],
+  ['technique@innova.mg', 'Lanto Rajaonarivelo', 'TECHNIQUE', null],
+  ['technique2@innova.mg', 'Tahina Ramanantsoa', 'TECHNIQUE', null],
+  ['technique3@innova.mg', 'Mamy Rakotondrainibe', 'TECHNIQUE', null],
+  ['technique4@innova.mg', 'Sitraka Randriamampianina', 'TECHNIQUE', null],
+  ['technique5@innova.mg', 'Onja Razafindrakoto', 'TECHNIQUE', null],
+  ['compta@innova.mg', 'Narindra Rabemananjara', 'COMPTABILITE', null],
+  ['compta2@innova.mg', 'Hantalalaina Ranaivoson', 'COMPTABILITE', null],
+  ['finance1@innova.mg', 'Viviane Rasoarimanana', 'COMPTABILITE', null],
+  ['finance2@innova.mg', 'Tojo Rakotoarimanana', 'COMPTABILITE', null],
+  ['sante@innova.mg', 'Lovasoa Ravelomanana', 'SANTE', null],
+  ['sante2@innova.mg', 'Tsiky Rajaobelina', 'SANTE', null],
 ];
-const UTIL_ACCUEIL = ['accueil@suivisante.mg', 'accueil2@suivisante.mg', 'accueil3@suivisante.mg'];
-const UTIL_TECHNIQUE = ['technique@suivisante.mg', 'technique2@suivisante.mg', 'technique3@suivisante.mg', 'technique4@suivisante.mg', 'technique5@suivisante.mg'];
-const UTIL_COMPTA = ['compta@suivisante.mg', 'compta2@suivisante.mg', 'finance1@suivisante.mg', 'finance2@suivisante.mg'];
-const UTIL_SANTE = ['sante@suivisante.mg', 'sante2@suivisante.mg'];
+const UTIL_ACCUEIL = ['accueil@innova.mg', 'accueil2@innova.mg', 'accueil3@innova.mg'];
+const UTIL_TECHNIQUE = ['technique@innova.mg', 'technique2@innova.mg', 'technique3@innova.mg', 'technique4@innova.mg', 'technique5@innova.mg'];
+const UTIL_COMPTA = ['compta@innova.mg', 'compta2@innova.mg', 'finance1@innova.mg', 'finance2@innova.mg'];
+const UTIL_SANTE = ['sante@innova.mg', 'sante2@innova.mg'];
 // Gestionnaires (référentiel, sans compte) — même noms que les comptes (liaison logique par nom)
 const GESTIONNAIRES = [
   ...UTIL_ACCUEIL.map((e, i) => [`grs-acc-${i + 1}`, PERSONNEL.find(p => p[0] === e)[1], 'ACCUEIL']),
@@ -295,7 +295,7 @@ INSERT INTO "ObjectifDelai" (id, service, "typeDossier", "delaiMinutes", "valide
 SELECT 'obj-' || v.s, v.s, NULL,
        CASE v.s WHEN 'ACCUEIL' THEN 30 WHEN 'TECHNIQUE' THEN 240 WHEN 'CONTROLE_MEDICAL' THEN 240 ELSE 120 END,
        '2024-01-01'::timestamptz, NULL, 'Valeurs de référence du module KPI',
-       (SELECT id FROM "Utilisateur" WHERE email = 'admin@suivisante.mg')
+       (SELECT id FROM "Utilisateur" WHERE email = 'admin@innova.mg')
 FROM (VALUES ('ACCUEIL'), ('TECHNIQUE'), ('CONTROLE_MEDICAL'), ('COMPTABILITE')) v(s)
 WHERE NOT EXISTS (SELECT 1 FROM "ObjectifDelai" o WHERE o."valideAu" IS NULL AND o."typeDossier" IS NULL AND o.service = v.s);`);
   ecrirePhase('Seuils d\'alerte KPI globaux', `
@@ -888,9 +888,9 @@ WHERE c."societeId" IN (${SOCS_DEMO}) AND c.reference LIKE '%-2026';`);
   ecrirePhase('Commentaires d\'échantillon sur les dossiers ouverts de 2026 (activité réelle de gestion)', `
 INSERT INTO "Commentaire" (id, "dossierId", "auteurId", contenu, prive, "createdAt")
 SELECT 'cm-' || d.id, d.id,
-       (ARRAY[(SELECT id FROM "Utilisateur" WHERE email = 'admin@suivisante.mg'),
-              (SELECT id FROM "Utilisateur" WHERE email = 'chef.technique@suivisante.mg'),
-              (SELECT id FROM "Utilisateur" WHERE email = 'technique@suivisante.mg')])[1 + floor(random() * 3)::int],
+       (ARRAY[(SELECT id FROM "Utilisateur" WHERE email = 'admin@innova.mg'),
+              (SELECT id FROM "Utilisateur" WHERE email = 'chef.technique@innova.mg'),
+              (SELECT id FROM "Utilisateur" WHERE email = 'technique@innova.mg')])[1 + floor(random() * 3)::int],
        CASE floor(random() * 4)::int WHEN 0 THEN 'Pièces complémentaires demandées à la société'
          WHEN 1 THEN 'Contrôle de plafond effectué, dossier conforme'
          WHEN 2 THEN 'En attente du décompte du prestataire'
@@ -905,7 +905,7 @@ LIMIT 2000;`);
 INSERT INTO "HistoriqueParametre" (id, entite, "entiteId", champ, "nouvelleValeur", "modifiePar", action, niveau, module, objet, motif, "dateModification")
 SELECT 'gen-run-' || to_char(now(), 'YYYYMMDDHH24MISS'), 'GENERATEUR_DONNEES_TEST', 'jeu-demo', 'CREATION',
        'seed=0.4242; societes=${NB_SOCIETES}; familles=${NB_SOCIETES * FAMILLES_PAR_SOCIETE}; dossiers=${NB_SOCIETES * FAMILLES_PAR_SOCIETE * DOSSIERS_PAR_FAMILLE}; prestataires=${NB_PRESTATAIRES}',
-       'generateur@demo.suivisante.mg', 'CREATION', 'STANDARD', 'Générateur de données de test',
+       'generateur@demo.innova.mg', 'CREATION', 'STANDARD', 'Générateur de données de test',
        'Jeu de démonstration — données 100 % fictives (domaine demo.mg, codes DEM-*)',
        'Environnement de recette uniquement', now()
 WHERE EXISTS (SELECT 1 FROM "Societe" LIMIT 1);`);

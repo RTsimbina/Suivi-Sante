@@ -5,8 +5,8 @@ import 'dotenv/config';
  *   DATABASE_URL=... bun x tsx prisma/seed-portail.ts
  *
  * Crée :
- *   - assure@suivisante.mg      → PORTAIL_CLIENT (assuré de la société 1, e-mail réécrit sur un assuré existant)
- *   - entreprise@suivisante.mg  → CONTACT_ENTREPRISE (contact de la société 1)
+ *   - assure@innova.mg      → PORTAIL_CLIENT (assuré de la société 1, e-mail réécrit sur un assuré existant)
+ *   - entreprise@innova.mg  → CONTACT_ENTREPRISE (contact de la société 1)
  *   - contact@clinique-saintemarie.mg → PRESTATAIRE (fiche Prestataire A)
  *   - lab@biomad.mg                   → PRESTATAIRE (fiche Prestataire B)
  * Mot de passe commun : portail123
@@ -39,29 +39,29 @@ async function main() {
     orderBy: { createdAt: 'asc' },
   });
   if (!assure) throw new Error('Aucun assuré pour la société 1');
-  await db.assure.update({ where: { id: assure.id }, data: { email: 'assure@suivisante.mg' } });
+  await db.assure.update({ where: { id: assure.id }, data: { email: 'assure@innova.mg' } });
   // Rattacher ses ayants droit par assurePrincipalId pour tester la famille
   // (aucun ayant droit sans assuré principal sur cette société)
   await db.utilisateur.upsert({
-    where: { email: 'assure@suivisante.mg' },
+    where: { email: 'assure@innova.mg' },
     update: { role: 'PORTAIL_CLIENT', password: passwordHash, actif: true },
-    create: { email: 'assure@suivisante.mg', nom: 'Assuré Test', password: passwordHash, role: 'PORTAIL_CLIENT', actif: true },
+    create: { email: 'assure@innova.mg', nom: 'Assuré Test', password: passwordHash, role: 'PORTAIL_CLIENT', actif: true },
   });
-  console.log('✅ Utilisateur PORTAIL_CLIENT : assure@suivisante.mg (assuré', assure.nom, ')');
+  console.log('✅ Utilisateur PORTAIL_CLIENT : assure@innova.mg (assuré', assure.nom, ')');
 
   // ─── Utilisateur ENTREPRISE (CONTACT_ENTREPRISE) : contact soc1
-  let contact = await db.entrepriseContact.findFirst({ where: { email: 'entreprise@suivisante.mg' } });
+  let contact = await db.entrepriseContact.findFirst({ where: { email: 'entreprise@innova.mg' } });
   if (!contact) {
     contact = await db.entrepriseContact.create({
-      data: { societeId: soc1.id, nom: 'Contact Entreprise Test', email: 'entreprise@suivisante.mg', actif: true },
+      data: { societeId: soc1.id, nom: 'Contact Entreprise Test', email: 'entreprise@innova.mg', actif: true },
     });
   }
   await db.utilisateur.upsert({
-    where: { email: 'entreprise@suivisante.mg' },
+    where: { email: 'entreprise@innova.mg' },
     update: { role: 'CONTACT_ENTREPRISE', password: passwordHash, actif: true },
-    create: { email: 'entreprise@suivisante.mg', nom: 'Entreprise Test', password: passwordHash, role: 'CONTACT_ENTREPRISE', actif: true },
+    create: { email: 'entreprise@innova.mg', nom: 'Entreprise Test', password: passwordHash, role: 'CONTACT_ENTREPRISE', actif: true },
   });
-  console.log('✅ Utilisateur CONTACT_ENTREPRISE : entreprise@suivisante.mg (société', soc1.nom, ', contact', contact.id, ')');
+  console.log('✅ Utilisateur CONTACT_ENTREPRISE : entreprise@innova.mg (société', soc1.nom, ', contact', contact.id, ')');
 
   // ─── Utilisateurs PRESTATAIRES A et B
   const prestaA = await db.prestataire.findFirst({ where: { email: 'contact@clinique-saintemarie.mg' } });
@@ -93,7 +93,7 @@ async function main() {
   console.log('✅ Utilisateurs PRESTATAIRE (Portail Prestataire) :', prestaA.email, '(A) et', prestaB.email, '(B)');
   console.log('✅ Liaisons prestataire-société créées/vérifiées');
   console.log('\n🔑 Mot de passe de tous les comptes portail : portail123');
-  console.log('   Comptes internes (seed principal) : mot de passe défini dans prisma/seed.ts (SuiviSante@2026).');
+  console.log('   Comptes internes (seed principal) : mot de passe défini dans prisma/seed.ts (InnovA@2026).');
   console.log('   Pour la couverture complète des comptes de démonstration : SEED_DEMO=OUI npx tsx prisma/seed-demo.ts');
 }
 

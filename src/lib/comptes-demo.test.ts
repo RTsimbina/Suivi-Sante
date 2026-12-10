@@ -76,7 +76,7 @@ describe('Catalogue des comptes de démonstration', () => {
   });
 
   it('ne réinitialise jamais le mot de passe du compte administrateur de référence', () => {
-    const admin = COMPTES_DEMO.find((c) => c.email === 'admin@suivisante.mg');
+    const admin = COMPTES_DEMO.find((c) => c.email === 'admin@innova.mg');
     expect(admin?.motDePasseVerrouille).toBe(true);
   });
 });
@@ -85,9 +85,9 @@ describe('Catalogue des comptes de démonstration', () => {
 
 describe('Aides d’affichage des comptes de démonstration', () => {
   it('libelleRoleDemo : libellé du référentiel, précisé du service pour un responsable', () => {
-    const rs = COMPTES_INTERNES_DEMO.find((c) => c.email === 'rs-accueil@suivisante.mg');
+    const rs = COMPTES_INTERNES_DEMO.find((c) => c.email === 'rs-accueil@innova.mg');
     expect(libelleRoleDemo(rs!)).toBe('Responsable de service · Accueil');
-    const accueil = COMPTES_INTERNES_DEMO.find((c) => c.email === 'accueil@suivisante.mg');
+    const accueil = COMPTES_INTERNES_DEMO.find((c) => c.email === 'accueil@innova.mg');
     expect(libelleRoleDemo(accueil!)).toBe('Accueil');
   });
 
@@ -100,7 +100,7 @@ describe('Aides d’affichage des comptes de démonstration', () => {
     const cles = principaux.filter((c) => c.categorie === 'INTERNE').map((c) => `${c.role}::${c.serviceResponsable ?? ''}`);
     expect(new Set(cles).size).toBe(cles.length);
     // Premier du catalogue d'abord (admin), ordre global préservé
-    expect(principaux[0].email).toBe('admin@suivisante.mg');
+    expect(principaux[0].email).toBe('admin@innova.mg');
   });
 
   it('comptesPrincipauxDemo + comptesComplementairesDemo = catalogue, sans chevauchement', () => {
@@ -110,23 +110,23 @@ describe('Aides d’affichage des comptes de démonstration', () => {
     const emails = new Set([...principaux, ...complementaires].map((c) => c.email));
     expect(emails.size).toBe(COMPTES_DEMO.length);
     // Les complémentaires sont les internes de rotation — jamais l'admin
-    expect(complementaires.some((c) => c.email === 'technique5@suivisante.mg')).toBe(true);
-    expect(complementaires.some((c) => c.email === 'finance2@suivisante.mg')).toBe(true);
-    expect(complementaires.some((c) => c.email === 'admin@suivisante.mg')).toBe(false);
+    expect(complementaires.some((c) => c.email === 'technique5@innova.mg')).toBe(true);
+    expect(complementaires.some((c) => c.email === 'finance2@innova.mg')).toBe(true);
+    expect(complementaires.some((c) => c.email === 'admin@innova.mg')).toBe(false);
   });
 
   it('filtrerComptesDemo : casse et accents ignorés, e-mail / nom / rôle / service couverts', () => {
     expect(filtrerComptesDemo(COMPTES_DEMO, '')).toHaveLength(COMPTES_DEMO.length);
     // Accent et casse ignorés : « CONTROLE MEDICAL » retrouve le contrôle médical
     const controle = filtrerComptesDemo(COMPTES_DEMO, 'CONTROLE MEDICAL');
-    expect(controle.some((c) => c.email === 'sante@suivisante.mg')).toBe(true);
+    expect(controle.some((c) => c.email === 'sante@innova.mg')).toBe(true);
     expect(controle.every((c) => c.role === 'SANTE' || c.role === 'RESPONSABLE_SERVICE')).toBe(true);
     // Par e-mail puis par nom
     expect(filtrerComptesDemo(COMPTES_DEMO, 'portail.bni').map((c) => c.email)).toEqual([
-      'portail.bni@suivisante.mg',
+      'portail.bni@innova.mg',
     ]);
     expect(filtrerComptesDemo(COMPTES_DEMO, 'Ravao Andrianjaka').map((c) => c.email)).toEqual([
-      'accueil@suivisante.mg',
+      'accueil@innova.mg',
     ]);
     // Aucun résultat
     expect(filtrerComptesDemo(COMPTES_DEMO, 'inexistant-xyz')).toEqual([]);
@@ -301,11 +301,11 @@ describe('Permissions serveur par rôle de démonstration', () => {
 describe('Comptes externes — liaisons attendues', () => {
   it('chaque société de démonstration a un CONTACT_ENTREPRISE et un PORTAIL_CLIENT dédiés', () => {
     for (const soc of [
-      { contact: 'contact.sanlam@sanlam.mg', portail: 'portail.sanlam@suivisante.mg' },
-      { contact: 'contact.telma@telma.mg', portail: 'portail.telma@suivisante.mg' },
-      { contact: 'j.rakotoarison@jirama.mg', portail: 'portail.jirama@suivisante.mg' },
-      { contact: 'contact.airtel@airtel.mg', portail: 'portail.airtel@suivisante.mg' },
-      { contact: 'contact.bni@bni.mg', portail: 'portail.bni@suivisante.mg' },
+      { contact: 'contact.sanlam@sanlam.mg', portail: 'portail.sanlam@innova.mg' },
+      { contact: 'contact.telma@telma.mg', portail: 'portail.telma@innova.mg' },
+      { contact: 'j.rakotoarison@jirama.mg', portail: 'portail.jirama@innova.mg' },
+      { contact: 'contact.airtel@airtel.mg', portail: 'portail.airtel@innova.mg' },
+      { contact: 'contact.bni@bni.mg', portail: 'portail.bni@innova.mg' },
     ]) {
       expect(COMPTES_EXTERNES_DEMO.some((c) => c.email === soc.contact && c.role === 'CONTACT_ENTREPRISE')).toBe(true);
       expect(COMPTES_EXTERNES_DEMO.some((c) => c.email === soc.portail && c.role === 'PORTAIL_CLIENT')).toBe(true);

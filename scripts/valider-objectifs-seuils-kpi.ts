@@ -21,7 +21,7 @@ import 'dotenv/config';
  *
  * Usage :
  *   DATABASE_URL=… npx tsx scripts/valider-objectifs-seuils-kpi.ts \
- *     --par admin@suivisante.mg [--motif "…"] [--force]
+ *     --par admin@innova.mg [--motif "…"] [--force]
  */
 
 import { PrismaClient } from '@prisma/client';
@@ -62,7 +62,7 @@ function parseArgs(): { par: string; motif: string; force: boolean } {
     else if (args[i] === '--force') force = true;
   }
   if (!par) {
-    console.error('Usage : npx tsx scripts/valider-objectifs-seuils-kpi.ts --par admin@suivisante.mg [--motif "…"] [--force]');
+    console.error('Usage : npx tsx scripts/valider-objectifs-seuils-kpi.ts --par admin@innova.mg [--motif "…"] [--force]');
     console.error('--par est OBLIGATOIRE : la traçabilité exige un auteur réel (administrateur actif).');
     process.exit(1);
   }

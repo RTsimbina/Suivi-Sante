@@ -23,7 +23,7 @@ import 'dotenv/config';
  *   node scripts/reset_seed.mjs          (jeu 5 sociétés — optionnel, PURGE métier)
  *   SEED_DEMO=OUI npx tsx prisma/seed-demo.ts
  *
- * Mot de passe à la CRÉATION des comptes : interne SuiviSante@2026, externe
+ * Mot de passe à la CRÉATION des comptes : interne InnovA@2026, externe
  * Contact@2026 (identiques à scripts/reset_seed.mjs — réserver aux
  * environnements de développement / test).
  */
@@ -47,7 +47,7 @@ import { semerEtapesKpi, type Rotation } from './lib-seed-demo';
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
-const PWD_INTERNE = 'SuiviSante@2026';
+const PWD_INTERNE = 'InnovA@2026';
 const PWD_EXTERNE = 'Contact@2026';
 const MAX_DOSSIERS = Number(process.env.SEED_DEMO_MAX_DOSSIERS ?? 400);
 
@@ -369,7 +369,7 @@ async function main(): Promise<void> {
   const gestionnaires = await semerGestionnaires();
   console.log(`  ✅ référentiel gestionnaires : un gestionnaire par service (dont CONTROLE_MEDICAL)`);
 
-  const admin = users.get('admin@suivisante.mg');
+  const admin = users.get('admin@innova.mg');
   if (!admin) throw new Error('Compte administrateur introuvable après seed');
   await semerReferentielKpi(admin.id);
   console.log('  ✅ référentiel KPI : objectifs par service + seuils GLOBAL');
@@ -445,7 +445,7 @@ async function main(): Promise<void> {
     throw new Error(`${echecs.length} vérification(s) en échec : ${echecs.map(([l]) => l).join(' | ')}`);
   }
 
-  console.log('\n🔑 COMPTES DE DÉMONSTRATION (mot de passe à la création — interne SuiviSante@2026, externe Contact@2026) :');
+  console.log('\n🔑 COMPTES DE DÉMONSTRATION (mot de passe à la création — interne InnovA@2026, externe Contact@2026) :');
   for (const c of COMPTES_DEMO) {
     console.log(`  ${c.role.padEnd(20)} ${c.email.padEnd(38)} ${c.service}`);
   }

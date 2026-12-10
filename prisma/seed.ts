@@ -84,14 +84,14 @@ async function main() {
   // supprimées ni écrasées.
 
   // ── 1. Utilisateurs démo ──
-  const passwordHash = await hash('SuiviSante@2026', 10);
+  const passwordHash = await hash('InnovA@2026', 10);
   const utilisateursData = [
-    { email: 'admin@suivisante.mg', nom: 'Administrateur Système', password: passwordHash, role: 'ADMINISTRATEUR' },
-    { email: 'accueil@suivisante.mg', nom: 'Ravao Andrianjaka', password: passwordHash, role: 'ACCUEIL' },
-    { email: 'technique@suivisante.mg', nom: 'Jean-Pierre Rakoto', password: passwordHash, role: 'TECHNIQUE' },
-    { email: 'compta@suivisante.mg', nom: 'Marie Rasoa', password: passwordHash, role: 'COMPTABILITE' },
-    { email: 'utilisateur@suivisante.mg', nom: 'Andry Faly', password: passwordHash, role: 'SANTE' },
-    { email: 'sante@suivisante.mg', nom: 'Dr. Nahitra Raza', password: passwordHash, role: 'SANTE' },
+    { email: 'admin@innova.mg', nom: 'Administrateur Système', password: passwordHash, role: 'ADMINISTRATEUR' },
+    { email: 'accueil@innova.mg', nom: 'Ravao Andrianjaka', password: passwordHash, role: 'ACCUEIL' },
+    { email: 'technique@innova.mg', nom: 'Jean-Pierre Rakoto', password: passwordHash, role: 'TECHNIQUE' },
+    { email: 'compta@innova.mg', nom: 'Marie Rasoa', password: passwordHash, role: 'COMPTABILITE' },
+    { email: 'utilisateur@innova.mg', nom: 'Andry Faly', password: passwordHash, role: 'SANTE' },
+    { email: 'sante@innova.mg', nom: 'Dr. Nahitra Raza', password: passwordHash, role: 'SANTE' },
     // Portail Prestataire : l'e-mail du compte = e-mail de la fiche Prestataire
     // « Clinique Sainte Marie » (liaison serveur par e-mail).
     { email: 'contact@clinique-saintemarie.mg', nom: 'Clinique Sainte Marie', password: passwordHash, role: 'PRESTATAIRE' },
@@ -369,7 +369,7 @@ async function main() {
 
   const utilisateursList = await db.utilisateur.findMany();
   const accueilUser = utilisateursList.find(u => u.role === 'ACCUEIL')!;
-  const utilisateurDemo = utilisateursList.find(u => u.email === 'utilisateur@suivisante.mg')!;
+  const utilisateurDemo = utilisateursList.find(u => u.email === 'utilisateur@innova.mg')!;
 
   const prestataireIds = Object.values(prestatairesMap);
   const allAssureIds = Object.values(assuresBySociete).flat();

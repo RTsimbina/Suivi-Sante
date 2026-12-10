@@ -12,8 +12,8 @@
 set -uo pipefail
 BASE=${BASE:-http://localhost:3000}
 # Identité de session paramétrable (défauts : compte admin de démonstration)
-EMAIL_ADMIN=${EMAIL_ADMIN:-admin@suivisante.mg}
-MOT_PASSE_ADMIN=${MOT_PASSE_ADMIN:-SuiviSante@2026}
+EMAIL_ADMIN=${EMAIL_ADMIN:-admin@innova.mg}
+MOT_PASSE_ADMIN=${MOT_PASSE_ADMIN:-InnovA@2026}
 JAR=$(mktemp)
 trap 'rm -f "$JAR"' EXIT
 

@@ -177,7 +177,7 @@ jobs:
             else
               ETAT2="autre (${H2})"
             fi
-            DEMO=$(grep -c "suivisante.mg" /tmp/sonde-l.txt 2>/dev/null || echo "0")
+            DEMO=$(grep -c "innova.mg" /tmp/sonde-l.txt 2>/dev/null || echo "0")
             echo "  domaine=$(echo "$D" | sed 's/./&·/g') → /api/health : ${ETAT1} ; /login : ${ETAT2} ; comptes démo dans le HTML : ${DEMO}"
             echo "    corps du 429 : $(grep -o 'Vercel Security Checkpoint\|rate limited\|attack\|challenge\|Ray ID\|DEPLOYMENT_NOT_FOUND\|NOT_FOUND' /tmp/sonde-h.txt 2>/dev/null | sort | uniq -c | tr '\n' ' ' | head -1)"
           done < /tmp/liste-domaines.txt
@@ -195,7 +195,7 @@ jobs:
             echo "  /api/health : HTTP ${H} — corps : $(head -c 150 /tmp/dep-h.txt)"
           fi
           H2=$(curl -sS --max-time 15 -o /tmp/dep-l.txt -w '%{http_code}' "https://${DEPLOYEMENT_READY_URL}/login" || echo "000")
-          echo "  /login : HTTP ${H2} ; comptes démo dans le HTML : $(grep -c 'suivisante.mg' /tmp/dep-l.txt 2>/dev/null || echo 0)"
+          echo "  /login : HTTP ${H2} ; comptes démo dans le HTML : $(grep -c 'innova.mg' /tmp/dep-l.txt 2>/dev/null || echo 0)"
           echo ""
           echo "── Sonde du domaine canonique du projet (suffixe d'équipe) ──"
           for CAND in "smart-flow-ia-rtsimbinas-projects.vercel.app" "suivisante.free.nf"; do
@@ -205,7 +205,7 @@ jobs:
             elif grep -q "Protected by Vercel Authentication" /tmp/cand.txt 2>/dev/null; then
               ETAT="Vercel Authentication (302)"
             elif [ "$HC" = "200" ]; then
-              ETAT="page OK (200) ; démo=$(grep -c 'suivisante.mg' /tmp/cand.txt 2>/dev/null || echo 0)"
+              ETAT="page OK (200) ; démo=$(grep -c 'innova.mg' /tmp/cand.txt 2>/dev/null || echo 0)"
             else
               ETAT="HTTP ${HC}"
             fi

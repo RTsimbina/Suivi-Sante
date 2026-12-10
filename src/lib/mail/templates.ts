@@ -73,7 +73,7 @@ function layoutHtml(titre: string, corpsHtml: string, piedLigne?: string): strin
 }
 
 function CONTACT(): string {
-  return echapperHTML(process.env.MAIL_CONTACT || 'support@suivisante.mg');
+  return echapperHTML(process.env.MAIL_CONTACT || 'support@innova.mg');
 }
 
 /** Bouton d'action HTML (lien sécurisé, données échappées). */

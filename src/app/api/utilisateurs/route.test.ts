@@ -417,7 +417,7 @@ describe('GET /api/utilisateurs — visibilité de la liaison', () => {
 // ═══ Socle Gestion — pilier Audit : toute écriture sur les comptes est ═════
 // tracée dans le journal (FON-002), avec l'auteur réel, jamais le mot de passe.
 const UTILISATEUR_EXISTANT = {
-  id: 'u-ex', email: 'agent@suivisante.mg', nom: 'Agent Test',
+  id: 'u-ex', email: 'agent@innova.mg', nom: 'Agent Test',
   role: 'ACCUEIL', actif: true, avatar: null, createdAt: new Date(),
 };
 
@@ -493,7 +493,7 @@ describe('Pilier Audit — /api/utilisateurs', () => {
         champ: 'SUPPRESSION',
         modifiePar: 'Admin',
         modifieParId: 'u-admin',
-        objet: 'agent@suivisante.mg',
+        objet: 'agent@innova.mg',
       })
     );
     expect(auditMocks.logParametreChange.mock.calls[0][0].ancienneValeur).toContain('Agent Test');
@@ -623,7 +623,7 @@ describe('P1 Révocation des sessions — PATCH /api/utilisateurs', () => {
 // leurs anciennes autorisations jusqu'à expiration du jeton. Idem pour toute
 // réinitialisation de mot de passe par l'admin.
 describe('BUG-005 Révocation des sessions — PUT /api/utilisateurs', () => {
-  const EXISTANT = { id: 'u-ex', email: 'agent@suivisante.mg', nom: 'Agent Test', role: 'ACCUEIL', actif: true };
+  const EXISTANT = { id: 'u-ex', email: 'agent@innova.mg', nom: 'Agent Test', role: 'ACCUEIL', actif: true };
 
   beforeEach(() => {
     auditMocks.logParametreChange.mockClear();

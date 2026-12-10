@@ -278,7 +278,7 @@ function RequestForm({ router }: { router: ReturnType<typeof useRouter> }) {
                   <Input
                     id="reset-email"
                     type="email"
-                    placeholder="nom@suivisante.mg"
+                    placeholder="nom@innova.mg"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="pl-10"

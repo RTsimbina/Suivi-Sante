@@ -19,8 +19,8 @@
 #
 # Option REINIT_MDP_DEMO (input reinitialiser_mots_de_passe, défaut : true) :
 #   réinitialise les mots de passe des comptes du catalogue avec les valeurs
-#   canoniques (interne SuiviSante@2026, externe Contact@2026) SAUF les
-#   comptes marqués motDePasseVerrouille (admin@suivisante.mg — mot de passe
+#   canoniques (interne InnovA@2026, externe Contact@2026) SAUF les
+#   comptes marqués motDePasseVerrouille (admin@innova.mg — mot de passe
 #   réel conservé : les comptes à privilèges ne reçoivent JAMAIS le mot de
 #   passe public par défaut). Sans l'option, le mot de passe n'est posé
 #   qu'À LA CRÉATION ; un compte existant garde son mot de passe actuel.
@@ -56,7 +56,7 @@ on:
         required: true
         default: false
       reinitialiser_admin:
-        description: "REINIT_MDP_ADMIN_DEMO=OUI — réinitialiser AUSSI le mot de passe de admin@suivisante.mg (environnement de démonstration UNIQUEMENT)"
+        description: "REINIT_MDP_ADMIN_DEMO=OUI — réinitialiser AUSSI le mot de passe de admin@innova.mg (environnement de démonstration UNIQUEMENT)"
         type: boolean
         required: false
         default: false
@@ -169,4 +169,4 @@ jobs:
           echo "• les 31 comptes du catalogue (rôle / e-mail / service) ;"
           echo "• les liaisons portails (assuré, contact, prestataire) ;"
           echo "• le résultat des vérifications intégrées (échec = workflow en échec)."
-          echo "Mot de passe à la création : interne SuiviSante@2026, externe Contact@2026."
+          echo "Mot de passe à la création : interne InnovA@2026, externe Contact@2026."

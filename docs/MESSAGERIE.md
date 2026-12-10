@@ -367,7 +367,7 @@ appel) → purge optionnelle du journal.
 | `MAIL_MAX_ATTACHMENTS` / `MAIL_MAX_ATTACHMENTS_KB` | `5` / `8192` | pièces jointes |
 | `MAIL_BLOCKED_DOMAINS` | — | liste noire additionnelle (virgules) |
 | `MAIL_ALLOWED_DOMAINS` | — | si définie, seuls ces domaines sont acceptés |
-| `MAIL_CONTACT` | `support@suivisante.mg` | adresse de contact dans le pied des e-mails |
+| `MAIL_CONTACT` | `support@innova.mg` | adresse de contact dans le pied des e-mails |
 | `MAIL_FROM_EMAIL` | — | adresse From (requis pour l'API Resend) et domaine lu par `/api/mail/dns-check` (défaut : expéditeur du relais configuré) |
 | `MAIL_DKIM_SELECTOR` | `resend` | sélecteur DKIM vérifié par le dns-check — `resend` avec Resend, `mail`/`brevo1`… selon le relais |
 | `RESEND_API_KEY` | — | clé API Resend (`re_…`) : active l'API HTTPS native du moteur de livraison |

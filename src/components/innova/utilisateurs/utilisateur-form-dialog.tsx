@@ -72,7 +72,7 @@ export default function UtilisateurFormDialog({
             <Input
               id="user-email"
               type="email"
-              placeholder="nom@suivisante.mg"
+              placeholder="nom@innova.mg"
               value={formData.email}
               onChange={e => setFormData(f => ({ ...f, email: e.target.value }))}
               required

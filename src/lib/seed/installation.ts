@@ -11,8 +11,9 @@
  *   - la migration de DONNÉES idempotente du budgetUtilise (recalcul depuis
  *     les appels de fonds — correction de désynchronisation antérieure à P2,
  *     à ne pas confondre avec une modification structurelle) ;
- *   - la migration des emails vers SEED_EMAIL_DOMAIN (défaut @suivisante.mg ;
- *     précédent @smartflow.mg — procédure : docs/migration-domaine-emails.md) ;
+ *   - la migration des emails vers SEED_EMAIL_DOMAIN (défaut @innova.mg ;
+ *     précédents @smartflow.mg puis @suivisante.mg — procédure :
+ *     docs/migration-domaine-emails.md) ;
  *   - le seed de démonstration des référentiels et données SANS compte
  *     (sociétés, barèmes, prestataires, assurés, gestionnaires, contrats,
  *     appels de fonds).
@@ -83,15 +84,17 @@ export async function executerInstallation(): Promise<ReponseInstallation> {
     }
 
     // ── Migration des emails (démo) ──
-    // Domaine cible paramétrable via SEED_EMAIL_DOMAIN (défaut : suivisante.mg
-    // — comportement historique inchangé). Une bascule de domaine exige au
-    // préalable que le nouveau domaine soit vérifié chez le fournisseur
-    // d'emails (Resend) — procédure complète : docs/migration-domaine-emails.md.
-    const newDomain = process.env.SEED_EMAIL_DOMAIN?.trim() || 'suivisante.mg';
-    // Domaines source connus : l'ancien smartflow.mg (ARC-01) et, dès que le
-    // domaine cible diffère de suivisante.mg, celui-ci devient lui aussi une
-    // source à migrer (idempotence : ré-exécuter avec le même domaine ne
-    // réécrit rien — les emails déjà au domaine cible sont ignorés).
+    // Domaine cible paramétrable via SEED_EMAIL_DOMAIN (défaut : innova.mg
+    // depuis la bascule des identifiants de décembre 2026). Une bascule de
+    // domaine exige au préalable que le nouveau domaine soit vérifié chez le
+    // fournisseur d'emails (Resend) — procédure complète :
+    // docs/migration-domaine-emails.md.
+    const newDomain = process.env.SEED_EMAIL_DOMAIN?.trim() || 'innova.mg';
+    // Domaines source connus : les anciens smartflow.mg (ARC-01) et
+    // suivisante.mg (bascule décembre 2026) — sauf si le domaine cible EST
+    // l'un d'eux (retour arrière explicite). Idempotence : ré-exécuter avec
+    // le même domaine ne réécrit rien — les emails déjà au domaine cible
+    // sont ignorés.
     const anciensDomaines =
       newDomain === 'suivisante.mg' ? ['smartflow.mg'] : ['smartflow.mg', 'suivisante.mg'];
     let emailsMigrés = 0;

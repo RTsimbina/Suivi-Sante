@@ -44,7 +44,7 @@ import {
 
 /** Mots de passe de démonstration par catégorie (voir en-tête). */
 const MOT_DE_PASSE_DEMO: Record<CompteDemo['categorie'], string> = {
-  INTERNE: 'SuiviSante@2026',
+  INTERNE: 'InnovA@2026',
   EXTERNE: 'Contact@2026',
 };
 

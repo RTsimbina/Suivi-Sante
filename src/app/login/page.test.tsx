@@ -98,8 +98,8 @@ describe('Page de connexion', () => {
     // mot de passe ne doit apparaître sur la page de connexion.
     render(<LoginPage />);
     expect(screen.queryByText(/Comptes de démonstration/)).not.toBeInTheDocument();
-    expect(screen.queryByText('admin@suivisante.mg')).not.toBeInTheDocument();
-    expect(screen.queryByText('SuiviSante@2026')).not.toBeInTheDocument();
+    expect(screen.queryByText('admin@innova.mg')).not.toBeInTheDocument();
+    expect(screen.queryByText('InnovA@2026')).not.toBeInTheDocument();
     expect(screen.queryByText('Contact@2026')).not.toBeInTheDocument();
   });
 
@@ -113,21 +113,21 @@ describe('Page de connexion', () => {
       // Total du catalogue dans l'en-tête du bloc
       expect(screen.getByText(/Comptes de démonstration \(31\)/)).toBeInTheDocument();
       // Un compte principal par rôle / service interne + tous les externes
-      expect(screen.getByText('admin@suivisante.mg')).toBeInTheDocument();
-      expect(screen.getByText('accueil@suivisante.mg')).toBeInTheDocument();
-      expect(screen.getByText('technique@suivisante.mg')).toBeInTheDocument();
-      expect(screen.getByText('compta@suivisante.mg')).toBeInTheDocument();
-      expect(screen.getByText('sante@suivisante.mg')).toBeInTheDocument();
-      expect(screen.getByText('dg@suivisante.mg')).toBeInTheDocument();
-      expect(screen.getByText('rs-controle-medical@suivisante.mg')).toBeInTheDocument();
-      expect(screen.getByText('portail.bni@suivisante.mg')).toBeInTheDocument();
+      expect(screen.getByText('admin@innova.mg')).toBeInTheDocument();
+      expect(screen.getByText('accueil@innova.mg')).toBeInTheDocument();
+      expect(screen.getByText('technique@innova.mg')).toBeInTheDocument();
+      expect(screen.getByText('compta@innova.mg')).toBeInTheDocument();
+      expect(screen.getByText('sante@innova.mg')).toBeInTheDocument();
+      expect(screen.getByText('dg@innova.mg')).toBeInTheDocument();
+      expect(screen.getByText('rs-controle-medical@innova.mg')).toBeInTheDocument();
+      expect(screen.getByText('portail.bni@innova.mg')).toBeInTheDocument();
       expect(screen.getByText('facturation@hopital-principal.mg')).toBeInTheDocument();
       // Profils affichés avec leur libellé de rôle (référentiel) et leur usage
       expect(screen.getByText('Direction Générale')).toBeInTheDocument();
       expect(screen.getByText('Responsable de service · Contrôle médical')).toBeInTheDocument();
       expect(screen.getByText(/Import, transmission/)).toBeInTheDocument();
       // Les mots de passe de démonstration sont visibles (env de démo)
-      expect(screen.getByText('SuiviSante@2026')).toBeInTheDocument();
+      expect(screen.getByText('InnovA@2026')).toBeInTheDocument();
       expect(screen.getByText('Contact@2026')).toBeInTheDocument();
       // Les comptes complémentaires (rotation KPI) sont repliés par défaut
       expect(screen.getByRole('button', { name: /Voir les 9 comptes complémentaires/ })).toBeInTheDocument();
@@ -140,8 +140,8 @@ describe('Page de connexion', () => {
       expect(expander).toHaveAttribute('aria-expanded', 'false');
       await user.click(expander);
       expect(expander).toHaveAttribute('aria-expanded', 'true');
-      expect(screen.getByText('technique5@suivisante.mg')).toBeInTheDocument();
-      expect(screen.getByText('finance1@suivisante.mg')).toBeInTheDocument();
+      expect(screen.getByText('technique5@innova.mg')).toBeInTheDocument();
+      expect(screen.getByText('finance1@innova.mg')).toBeInTheDocument();
       expect(screen.getByText(/Masquer les 9 comptes complémentaires/)).toBeInTheDocument();
       await user.click(expander);
       expect(expander).toHaveAttribute('aria-expanded', 'false');
@@ -153,43 +153,43 @@ describe('Page de connexion', () => {
       const filtre = screen.getByLabelText('Filtrer les comptes de démonstration');
       await user.type(filtre, 'comptabilite');
       // Seuls les comptes de comptabilité / finance restent (principaux + complémentaires)
-      expect(screen.queryByText('admin@suivisante.mg')).not.toBeInTheDocument();
-      expect(screen.getByText('compta@suivisante.mg')).toBeInTheDocument();
-      expect(screen.getByText('compta2@suivisante.mg')).toBeInTheDocument();
-      expect(screen.getByText('rs-comptabilite@suivisante.mg')).toBeInTheDocument();
+      expect(screen.queryByText('admin@innova.mg')).not.toBeInTheDocument();
+      expect(screen.getByText('compta@innova.mg')).toBeInTheDocument();
+      expect(screen.getByText('compta2@innova.mg')).toBeInTheDocument();
+      expect(screen.getByText('rs-comptabilite@innova.mg')).toBeInTheDocument();
       // Aucun résultat : message d'état vide
       await user.clear(filtre);
       await user.type(filtre, 'inexistant-xyz');
       expect(screen.getByText(/Aucun compte ne correspond à « inexistant-xyz »/)).toBeInTheDocument();
       // Filtre vidé : retour à la vue condensée (complémentaires repliés)
       await user.clear(filtre);
-      expect(screen.getByText('admin@suivisante.mg')).toBeInTheDocument();
+      expect(screen.getByText('admin@innova.mg')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Voir les 9 comptes complémentaires/ })).toBeInTheDocument();
     });
 
     it('confirme le pré-remplissage (role=status) et ramène le focus sur le champ e-mail', async () => {
       const user = userEvent.setup();
       render(<LoginPage />);
-      await user.click(screen.getByText('admin@suivisante.mg'));
-      expect(screen.getByLabelText('Adresse e-mail')).toHaveValue('admin@suivisante.mg');
+      await user.click(screen.getByText('admin@innova.mg'));
+      expect(screen.getByLabelText('Adresse e-mail')).toHaveValue('admin@innova.mg');
       const statut = screen.getByRole('status');
-      expect(statut).toHaveTextContent(/Formulaire pré-rempli avec admin@suivisante\.mg/);
+      expect(statut).toHaveTextContent(/Formulaire pré-rempli avec admin@innova\.mg/);
       expect(screen.getByLabelText('Adresse e-mail')).toHaveFocus();
     });
 
     it('pré-remplit le formulaire au clic sur un compte de démonstration', async () => {
       const user = userEvent.setup();
       render(<LoginPage />);
-      await user.click(screen.getByText('admin@suivisante.mg'));
-      expect(screen.getByLabelText('Adresse e-mail')).toHaveValue('admin@suivisante.mg');
-      expect(screen.getByLabelText('Mot de passe')).toHaveValue('SuiviSante@2026');
+      await user.click(screen.getByText('admin@innova.mg'));
+      expect(screen.getByLabelText('Adresse e-mail')).toHaveValue('admin@innova.mg');
+      expect(screen.getByLabelText('Mot de passe')).toHaveValue('InnovA@2026');
     });
 
     it('pré-remplit le mot de passe externe pour un compte portail', async () => {
       const user = userEvent.setup();
       render(<LoginPage />);
-      await user.click(screen.getByText('portail.bni@suivisante.mg'));
-      expect(screen.getByLabelText('Adresse e-mail')).toHaveValue('portail.bni@suivisante.mg');
+      await user.click(screen.getByText('portail.bni@innova.mg'));
+      expect(screen.getByLabelText('Adresse e-mail')).toHaveValue('portail.bni@innova.mg');
       expect(screen.getByLabelText('Mot de passe')).toHaveValue('Contact@2026');
     });
 
@@ -197,8 +197,8 @@ describe('Page de connexion', () => {
       const user = userEvent.setup();
       const writeText = stubClipboard();
       render(<LoginPage />);
-      await user.click(screen.getByRole('button', { name: "Copier l'identifiant admin@suivisante.mg" }));
-      expect(writeText).toHaveBeenCalledWith('admin@suivisante.mg');
+      await user.click(screen.getByRole('button', { name: "Copier l'identifiant admin@innova.mg" }));
+      expect(writeText).toHaveBeenCalledWith('admin@innova.mg');
       // Retour visuel « Copié » sur le bouton
       expect(screen.getByRole('button', { name: /Copié/ })).toBeInTheDocument();
     });
@@ -207,8 +207,8 @@ describe('Page de connexion', () => {
       const user = userEvent.setup();
       const writeText = stubClipboard();
       render(<LoginPage />);
-      await user.click(screen.getByRole('button', { name: 'Copier le mot de passe de dg@suivisante.mg' }));
-      expect(writeText).toHaveBeenCalledWith('SuiviSante@2026');
+      await user.click(screen.getByRole('button', { name: 'Copier le mot de passe de dg@innova.mg' }));
+      expect(writeText).toHaveBeenCalledWith('InnovA@2026');
     });
 
     it('copie le mot de passe du groupe depuis l’en-tête du groupe', async () => {
@@ -236,14 +236,14 @@ describe('Page de connexion', () => {
     stubFetch({ session: { user: { role: 'ADMIN' } } });
     mockSignIn.mockResolvedValue({ ok: true, error: null, status: 200, url: '' });
     render(<LoginPage />);
-    await user.type(screen.getByLabelText('Adresse e-mail'), 'admin@suivisante.mg');
+    await user.type(screen.getByLabelText('Adresse e-mail'), 'admin@innova.mg');
     await user.type(screen.getByLabelText('Mot de passe'), 'x');
     await user.click(screen.getByRole('button', { name: 'Se connecter' }));
     await waitFor(() => {
       expect(mockSignIn).toHaveBeenCalledWith(
         'credentials',
         expect.objectContaining({
-          email: 'admin@suivisante.mg',
+          email: 'admin@innova.mg',
           redirect: false,
         }),
       );
@@ -255,7 +255,7 @@ describe('Page de connexion', () => {
     const fetchMock = stubFetch({ lockout: { locked: false } });
     mockSignIn.mockResolvedValue({ ok: false, error: 'CredentialsSignin', status: 401, url: '' });
     render(<LoginPage />);
-    await user.type(screen.getByLabelText('Adresse e-mail'), 'admin@suivisante.mg');
+    await user.type(screen.getByLabelText('Adresse e-mail'), 'admin@innova.mg');
     await user.type(screen.getByLabelText('Mot de passe'), 'mauvais');
     await user.click(screen.getByRole('button', { name: 'Se connecter' }));
     const alert = await screen.findByRole('alert');
@@ -271,7 +271,7 @@ describe('Page de connexion', () => {
     stubFetch({ lockout: { locked: true, remainingMs: 120_000 } });
     mockSignIn.mockResolvedValue({ ok: false, error: 'CredentialsSignin', status: 401, url: '' });
     render(<LoginPage />);
-    await user.type(screen.getByLabelText('Adresse e-mail'), 'admin@suivisante.mg');
+    await user.type(screen.getByLabelText('Adresse e-mail'), 'admin@innova.mg');
     await user.type(screen.getByLabelText('Mot de passe'), 'x');
     await user.click(screen.getByRole('button', { name: 'Se connecter' }));
     const alert = await screen.findByRole('alert');
@@ -284,7 +284,7 @@ describe('Page de connexion', () => {
     stubFetch({ lockout: { ok: false } });
     mockSignIn.mockResolvedValue({ ok: false, error: 'CredentialsSignin', status: 401, url: '' });
     render(<LoginPage />);
-    await user.type(screen.getByLabelText('Adresse e-mail'), 'admin@suivisante.mg');
+    await user.type(screen.getByLabelText('Adresse e-mail'), 'admin@innova.mg');
     await user.type(screen.getByLabelText('Mot de passe'), 'x');
     await user.click(screen.getByRole('button', { name: 'Se connecter' }));
     const alert = await screen.findByRole('alert');
@@ -325,7 +325,7 @@ describe('Page de connexion', () => {
     stubFetch({ session: { user: { role: 'ADMIN' } } });
     mockSignIn.mockResolvedValue({ ok: true, error: null, status: 200, url: '' });
     render(<LoginPage />);
-    await user.type(screen.getByLabelText('Adresse e-mail'), 'admin@suivisante.mg');
+    await user.type(screen.getByLabelText('Adresse e-mail'), 'admin@innova.mg');
     await user.type(screen.getByLabelText('Mot de passe'), 'x');
     await user.click(screen.getByRole('button', { name: 'Se connecter' }));
     await waitFor(() => {

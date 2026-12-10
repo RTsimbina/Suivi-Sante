@@ -20,7 +20,7 @@ code* (référentiel `ROLES`, `src/lib/referentiels.ts`).
   `PORTAIL_PRESTATAIRE` (absent du référentiel) a été corrigé en `PRESTATAIRE`
   dans `prisma/seed-portail.ts`.
 - **Mots de passe de démonstration, environnement dev/test uniquement** :
-  posés À LA CRÉATION seulement (interne `SuiviSante@2026`, externe
+  posés À LA CRÉATION seulement (interne `InnovA@2026`, externe
   `Contact@2026`, mêmes valeurs que `scripts/reset_seed.mjs`). Le seed ne
   réinitialise JAMAIS le mot de passe d'un compte existant, sauf option
   explicite `REINIT_MDP_DEMO=OUI` (et jamais pour le compte administrateur de
@@ -68,29 +68,29 @@ Statut de validation — exécution du 2026-11-27, script
 - « cycle actif » = désactivation par l'admin → session révoquée (401 à la
   première requête) → login refusé → réactivation → login OK.
 
-### Comptes internes (mot de passe à la création : `SuiviSante@2026`)
+### Comptes internes (mot de passe à la création : `InnovA@2026`)
 
 | Compte | Rôle | Service | Usage (modules testés) | Statut de validation |
 |---|---|---|---|---|
-| `admin@suivisante.mg` | ADMINISTRATEUR | Administration | Utilisateurs, sociétés, contrats, barèmes, permissions, journal, objectifs et seuils KPI | Validé — sondes (`/api/utilisateurs`, `/api/kpi/objectifs`) ; mot de passe verrouillé (jamais réinitialisé par le seed) |
-| `accueil@suivisante.mg` | ACCUEIL | Accueil | Réception, import, affectation, transmission, kanban, Ma Performance | Validé — sondes (+ `/api/import`) ; mot de passe erroné refusé |
-| `technique@suivisante.mg` | TECHNIQUE | Service Technique | Dossiers affectés, analyse, validation, rejet, barèmes, prestataires, KPI | Validé — connexion |
-| `technique2@suivisante.mg` | TECHNIQUE | Service Technique | Analyse/validation/retour, KPI individuels | Validé — sondes (`/api/prestataires`, `/api/technique/societes`) ; KPI `ma-performance` alimenté |
-| `technique3@suivisante.mg` | TECHNIQUE | Service Technique | Analyse/validation/retour, KPI individuels | Validé — connexion |
-| `technique4@suivisante.mg` | TECHNIQUE | Service Technique | Analyse/validation/retour, KPI individuels | Validé — connexion |
-| `technique5@suivisante.mg` | TECHNIQUE | Service Technique | Analyse/validation/retour, KPI individuels | Validé — connexion + cycle actif complet (désactivation → révocation 401 → login refusé → réactivation → login OK) |
-| `compta@suivisante.mg` | COMPTABILITE | Comptabilité | Comptabilisation, contrôles, transmission finance, KPI | Validé — connexion |
-| `compta2@suivisante.mg` | COMPTABILITE | Comptabilité | Décomptes, contrôles comptables, KPI | Validé — connexion |
-| `finance1@suivisante.mg` | COMPTABILITE | Finance (rôle COMPTABILITE) | Appels de fonds, paiements, reporting, KPI | Validé — sondes (`/api/reporting/rapport`, `/api/appels-fonds`) ; KPI alimenté ; `/api/utilisateurs` refusé |
-| `finance2@suivisante.mg` | COMPTABILITE | Finance (rôle COMPTABILITE) | Appels de fonds, paiements, montants payés/restants, KPI | Validé — connexion |
-| `sante@suivisante.mg` | SANTE | Contrôle médical | Contrôle (début/fin), validation/rejet, vérification assuré, simulation acte, KPI | Validé — connexion |
-| `sante2@suivisante.mg` | SANTE | Contrôle médical | Dossiers assignés, contrôle/validation/rejet, KPI | Validé — sondes (`/api/dossiers`, `/api/sante/actes-assure?assureId=…`) ; `/api/kpis`, `/api/appels-fonds`, `/api/reporting` refusés ; KPI alimenté |
-| `utilisateur@suivisante.mg` | SANTE | Contrôle médical | Compte historique du seed de base — vérification assuré, contrôle médical | Validé — connexion |
-| `dg@suivisante.mg` | DIRECTION_GENERALE | Direction générale | Tableau de bord direction : KPI collaborateurs (périmètre global), alertes, exports | Validé — sondes (`/api/kpi/performance`, `/api/kpi/alertes`) ; `/api/dossiers`, `/api/utilisateurs` refusés |
-| `rs-accueil@suivisante.mg` | RESPONSABLE_SERVICE (ACCUEIL) | Chef de service — Accueil | KPI collaborateurs bornés au service ACCUEIL (périmètre forcé serveur via `serviceResponsable`) | Validé — connexion |
-| `rs-technique@suivisante.mg` | RESPONSABLE_SERVICE (TECHNIQUE) | Chef de service — Technique | KPI collaborateurs bornés au service TECHNIQUE, Ma Performance | Validé — sondes (`/api/kpi/performance`, `/api/kpi/ma-performance`) ; `/api/dossiers`, `/api/utilisateurs` refusés |
-| `rs-controle-medical@suivisante.mg` | RESPONSABLE_SERVICE (CONTROLE_MEDICAL) | Chef de service — Contrôle médical | KPI collaborateurs bornés au service CONTROLE_MEDICAL | Validé — connexion |
-| `rs-comptabilite@suivisante.mg` | RESPONSABLE_SERVICE (COMPTABILITE) | Chef de service — Comptabilité | KPI collaborateurs bornés au service COMPTABILITE | Validé — connexion |
+| `admin@innova.mg` | ADMINISTRATEUR | Administration | Utilisateurs, sociétés, contrats, barèmes, permissions, journal, objectifs et seuils KPI | Validé — sondes (`/api/utilisateurs`, `/api/kpi/objectifs`) ; mot de passe verrouillé (jamais réinitialisé par le seed) |
+| `accueil@innova.mg` | ACCUEIL | Accueil | Réception, import, affectation, transmission, kanban, Ma Performance | Validé — sondes (+ `/api/import`) ; mot de passe erroné refusé |
+| `technique@innova.mg` | TECHNIQUE | Service Technique | Dossiers affectés, analyse, validation, rejet, barèmes, prestataires, KPI | Validé — connexion |
+| `technique2@innova.mg` | TECHNIQUE | Service Technique | Analyse/validation/retour, KPI individuels | Validé — sondes (`/api/prestataires`, `/api/technique/societes`) ; KPI `ma-performance` alimenté |
+| `technique3@innova.mg` | TECHNIQUE | Service Technique | Analyse/validation/retour, KPI individuels | Validé — connexion |
+| `technique4@innova.mg` | TECHNIQUE | Service Technique | Analyse/validation/retour, KPI individuels | Validé — connexion |
+| `technique5@innova.mg` | TECHNIQUE | Service Technique | Analyse/validation/retour, KPI individuels | Validé — connexion + cycle actif complet (désactivation → révocation 401 → login refusé → réactivation → login OK) |
+| `compta@innova.mg` | COMPTABILITE | Comptabilité | Comptabilisation, contrôles, transmission finance, KPI | Validé — connexion |
+| `compta2@innova.mg` | COMPTABILITE | Comptabilité | Décomptes, contrôles comptables, KPI | Validé — connexion |
+| `finance1@innova.mg` | COMPTABILITE | Finance (rôle COMPTABILITE) | Appels de fonds, paiements, reporting, KPI | Validé — sondes (`/api/reporting/rapport`, `/api/appels-fonds`) ; KPI alimenté ; `/api/utilisateurs` refusé |
+| `finance2@innova.mg` | COMPTABILITE | Finance (rôle COMPTABILITE) | Appels de fonds, paiements, montants payés/restants, KPI | Validé — connexion |
+| `sante@innova.mg` | SANTE | Contrôle médical | Contrôle (début/fin), validation/rejet, vérification assuré, simulation acte, KPI | Validé — connexion |
+| `sante2@innova.mg` | SANTE | Contrôle médical | Dossiers assignés, contrôle/validation/rejet, KPI | Validé — sondes (`/api/dossiers`, `/api/sante/actes-assure?assureId=…`) ; `/api/kpis`, `/api/appels-fonds`, `/api/reporting` refusés ; KPI alimenté |
+| `utilisateur@innova.mg` | SANTE | Contrôle médical | Compte historique du seed de base — vérification assuré, contrôle médical | Validé — connexion |
+| `dg@innova.mg` | DIRECTION_GENERALE | Direction générale | Tableau de bord direction : KPI collaborateurs (périmètre global), alertes, exports | Validé — sondes (`/api/kpi/performance`, `/api/kpi/alertes`) ; `/api/dossiers`, `/api/utilisateurs` refusés |
+| `rs-accueil@innova.mg` | RESPONSABLE_SERVICE (ACCUEIL) | Chef de service — Accueil | KPI collaborateurs bornés au service ACCUEIL (périmètre forcé serveur via `serviceResponsable`) | Validé — connexion |
+| `rs-technique@innova.mg` | RESPONSABLE_SERVICE (TECHNIQUE) | Chef de service — Technique | KPI collaborateurs bornés au service TECHNIQUE, Ma Performance | Validé — sondes (`/api/kpi/performance`, `/api/kpi/ma-performance`) ; `/api/dossiers`, `/api/utilisateurs` refusés |
+| `rs-controle-medical@innova.mg` | RESPONSABLE_SERVICE (CONTROLE_MEDICAL) | Chef de service — Contrôle médical | KPI collaborateurs bornés au service CONTROLE_MEDICAL | Validé — connexion |
+| `rs-comptabilite@innova.mg` | RESPONSABLE_SERVICE (COMPTABILITE) | Chef de service — Comptabilité | KPI collaborateurs bornés au service COMPTABILITE | Validé — connexion |
 
 ### Comptes externes (mot de passe à la création : `Contact@2026`)
 
@@ -101,11 +101,11 @@ Statut de validation — exécution du 2026-11-27, script
 | `j.rakotoarison@jirama.mg` | CONTACT_ENTREPRISE | Société JIRAMA (liaison par e-mail général de la société) | Isolation via `Societe.email` | Validé — connexion |
 | `contact.airtel@airtel.mg` | CONTACT_ENTREPRISE | Société AIRTEL (liaison par contact déclaré) | Portail entreprise, périmètre SA société | Validé — connexion |
 | `contact.bni@bni.mg` | CONTACT_ENTREPRISE | Société BNI (liaison par contact déclaré) | Portail entreprise, périmètre SA société | Validé — connexion |
-| `portail.sanlam@suivisante.mg` | PORTAIL_CLIENT | Assuré SANLAM (assuré dédié portant l'e-mail) | Portail assuré : ses dossiers, ses ayants droit, son barème | Validé — sondes ; `/api/dossiers` limité à UNE société (isolation vérifiée) |
-| `portail.telma@suivisante.mg` | PORTAIL_CLIENT | Assuré TELMA | Portail assuré, périmètre propre | Validé — connexion + isolation : périmètre distinct de sanlam |
-| `portail.jirama@suivisante.mg` | PORTAIL_CLIENT | Assuré JIRAMA | Portail assuré, périmètre propre | Validé — connexion |
-| `portail.airtel@suivisante.mg` | PORTAIL_CLIENT | Assuré AIRTEL | Portail assuré, périmètre propre | Validé — connexion |
-| `portail.bni@suivisante.mg` | PORTAIL_CLIENT | Assuré BNI | Portail assuré, périmètre propre | Validé — connexion |
+| `portail.sanlam@innova.mg` | PORTAIL_CLIENT | Assuré SANLAM (assuré dédié portant l'e-mail) | Portail assuré : ses dossiers, ses ayants droit, son barème | Validé — sondes ; `/api/dossiers` limité à UNE société (isolation vérifiée) |
+| `portail.telma@innova.mg` | PORTAIL_CLIENT | Assuré TELMA | Portail assuré, périmètre propre | Validé — connexion + isolation : périmètre distinct de sanlam |
+| `portail.jirama@innova.mg` | PORTAIL_CLIENT | Assuré JIRAMA | Portail assuré, périmètre propre | Validé — connexion |
+| `portail.airtel@innova.mg` | PORTAIL_CLIENT | Assuré AIRTEL | Portail assuré, périmètre propre | Validé — connexion |
+| `portail.bni@innova.mg` | PORTAIL_CLIENT | Assuré BNI | Portail assuré, périmètre propre | Validé — connexion |
 | `contact@clinique-saintemarie.mg` | PRESTATAIRE | Prestataire — Clinique Sainte Marie (liaison par e-mail de facturation) | Portail prestataire : ses dossiers, ses sociétés conventionnées, ses factures | Validé — sondes (`/api/portail-prestataire`, `/api/profil`) ; `/api/dossiers`, `/api/societes`, `/api/utilisateurs` refusés |
 | `facturation@hopital-principal.mg` | PRESTATAIRE | Prestataire — Hôpital Principal HJ Anosy | Portail prestataire, périmètre propre | Validé — connexion |
 

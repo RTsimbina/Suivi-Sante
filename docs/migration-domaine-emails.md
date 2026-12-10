@@ -10,6 +10,17 @@ par la variable d'environnement **`SEED_EMAIL_DOMAIN`** (défaut :
 Cette procédure prépare la bascule vers un domaine de la marque (par exemple
 `@innova.mg`) sans interruption de service et sans perte d'accès.
 
+> **Statut (10/12/2026)** : les **identifiants de connexion** sont basculés
+> vers `@innova.mg` — catalogue `src/lib/comptes-demo.ts`, seeds, affichage
+> de connexion, tests, scripts et UPDATE SQL direct en base (règle ARC-01 :
+> remplacement du seul suffixe, 24 identifiants `Utilisateur` + 5 emails
+> `Assure` liés, comptages vérifiés). Mot de passe interne de démonstration :
+> `InnovA@2026` (externe : `Contact@2026`, inchangé). La **partie ENVOI**
+> reste à réaliser : mode PRÉPARER (Resend + records DNS) puis `SMTP_FROM` —
+> l'envoi continue depuis `@suivisante.mg` jusqu'à la vérification DNS. Le
+> workflow BASCULER reste disponible pour les bascules futures et le retour
+> arrière (`SEED_EMAIL_DOMAIN=suivisante.mg`).
+
 ## 1. Prérequis (aucune action possible depuis le dépôt)
 
 1. **Enregistrer le domaine cible** (ex. `innova.mg`) chez le registrar, sous

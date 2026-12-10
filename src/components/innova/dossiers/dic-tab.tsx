@@ -279,7 +279,7 @@ export default function DicTab({ dossierId, statut, montantReclame, onDossierCha
                 <Input
                   value={destinataireEmail}
                   onChange={(e) => setDestinataireEmail(e.target.value)}
-                  placeholder="prenom.nom@suivisante.mg"
+                  placeholder="prenom.nom@innova.mg"
                   className="text-sm"
                 />
               </div>

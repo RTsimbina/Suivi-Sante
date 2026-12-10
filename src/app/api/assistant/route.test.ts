@@ -65,7 +65,7 @@ const TOKEN_INTERNE = {
   id: 'u-1',
   role: 'SANTE',
   nom: 'Gestion Santé',
-  email: 'sante@suivisante.mg',
+  email: 'sante@innova.mg',
   sessionVersion: 1, // P1 : version de session figée au login
 };
 

@@ -20,7 +20,7 @@ import { resoudreLiaisonContactEntreprise } from '../src/lib/liaison-externe';
 import { resoudreLiaisonPrestataireAvecControle } from '../src/lib/liaison-prestataire';
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
-const MDP = { INTERNE: 'SuiviSante@2026', EXTERNE: 'Contact@2026' } as const;
+const MDP = { INTERNE: 'InnovA@2026', EXTERNE: 'Contact@2026' } as const;
 const lignes: string[] = [];
 const log = (l: string) => { lignes.push(l); console.log(l); };
 
@@ -62,7 +62,7 @@ async function main() {
       const attendu = MDP[c.categorie];
       let mdpOk = false;
       try { mdpOk = await compare(attendu, u.password); } catch { /* hash illisible */ }
-      if (!mdpOk) probs.push(`MOT DE PASSE ≠ ${c.categorie === 'INTERNE' ? 'SuiviSante@2026' : 'Contact@2026'}`);
+      if (!mdpOk) probs.push(`MOT DE PASSE ≠ ${c.categorie === 'INTERNE' ? 'InnovA@2026' : 'Contact@2026'}`);
       // Liaison portail (n'empêche pas la connexion mais casse le portail)
       try {
         if (c.role === 'PORTAIL_CLIENT') {

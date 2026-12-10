@@ -69,7 +69,7 @@ export interface CompteDemo {
  */
 export const COMPTES_INTERNES_DEMO: CompteDemo[] = [
   {
-    email: 'admin@suivisante.mg',
+    email: 'admin@innova.mg',
     nom: 'Administrateur Système',
     role: 'ADMINISTRATEUR',
     categorie: 'INTERNE',
@@ -79,7 +79,7 @@ export const COMPTES_INTERNES_DEMO: CompteDemo[] = [
     motDePasseVerrouille: true,
   },
   {
-    email: 'accueil@suivisante.mg',
+    email: 'accueil@innova.mg',
     nom: 'Ravao Andrianjaka',
     role: 'ACCUEIL',
     categorie: 'INTERNE',
@@ -88,7 +88,7 @@ export const COMPTES_INTERNES_DEMO: CompteDemo[] = [
     existant: true,
   },
   {
-    email: 'technique@suivisante.mg',
+    email: 'technique@innova.mg',
     nom: 'Jean-Pierre Rakoto',
     role: 'TECHNIQUE',
     categorie: 'INTERNE',
@@ -97,7 +97,7 @@ export const COMPTES_INTERNES_DEMO: CompteDemo[] = [
     existant: true,
   },
   {
-    email: 'technique2@suivisante.mg',
+    email: 'technique2@innova.mg',
     nom: 'Haingo Tovono',
     role: 'TECHNIQUE',
     categorie: 'INTERNE',
@@ -105,7 +105,7 @@ export const COMPTES_INTERNES_DEMO: CompteDemo[] = [
     usage: 'Collaborateur technique n°2 : analyse/validation/retour de dossiers, KPI individuels',
   },
   {
-    email: 'technique3@suivisante.mg',
+    email: 'technique3@innova.mg',
     nom: 'Sitraka Mamy',
     role: 'TECHNIQUE',
     categorie: 'INTERNE',
@@ -113,7 +113,7 @@ export const COMPTES_INTERNES_DEMO: CompteDemo[] = [
     usage: 'Collaborateur technique n°3 : analyse/validation/retour de dossiers, KPI individuels',
   },
   {
-    email: 'technique4@suivisante.mg',
+    email: 'technique4@innova.mg',
     nom: 'Lova Nirina',
     role: 'TECHNIQUE',
     categorie: 'INTERNE',
@@ -121,7 +121,7 @@ export const COMPTES_INTERNES_DEMO: CompteDemo[] = [
     usage: 'Collaborateur technique n°4 : analyse/validation/retour de dossiers, KPI individuels',
   },
   {
-    email: 'technique5@suivisante.mg',
+    email: 'technique5@innova.mg',
     nom: 'Fenitra Koto',
     role: 'TECHNIQUE',
     categorie: 'INTERNE',
@@ -129,7 +129,7 @@ export const COMPTES_INTERNES_DEMO: CompteDemo[] = [
     usage: 'Collaborateur technique n°5 : analyse/validation/retour de dossiers, KPI individuels',
   },
   {
-    email: 'compta@suivisante.mg',
+    email: 'compta@innova.mg',
     nom: 'Marie Rasoa',
     role: 'COMPTABILITE',
     categorie: 'INTERNE',
@@ -138,7 +138,7 @@ export const COMPTES_INTERNES_DEMO: CompteDemo[] = [
     existant: true,
   },
   {
-    email: 'compta2@suivisante.mg',
+    email: 'compta2@innova.mg',
     nom: 'Tahiry Vola',
     role: 'COMPTABILITE',
     categorie: 'INTERNE',
@@ -146,7 +146,7 @@ export const COMPTES_INTERNES_DEMO: CompteDemo[] = [
     usage: 'Comptabilisation n°2 : décomptes, contrôles comptables, KPI individuels',
   },
   {
-    email: 'finance1@suivisante.mg',
+    email: 'finance1@innova.mg',
     nom: 'Ony Dimby',
     role: 'COMPTABILITE',
     categorie: 'INTERNE',
@@ -154,7 +154,7 @@ export const COMPTES_INTERNES_DEMO: CompteDemo[] = [
     usage: 'Finance n°1 : appels de fonds, paiements, reporting, suivi des règlements, KPI individuels',
   },
   {
-    email: 'finance2@suivisante.mg',
+    email: 'finance2@innova.mg',
     nom: 'Hasina Vero',
     role: 'COMPTABILITE',
     categorie: 'INTERNE',
@@ -162,7 +162,7 @@ export const COMPTES_INTERNES_DEMO: CompteDemo[] = [
     usage: 'Finance n°2 : appels de fonds, paiements, reporting, montants payés / restant à payer, KPI individuels',
   },
   {
-    email: 'sante@suivisante.mg',
+    email: 'sante@innova.mg',
     nom: 'Dr. Nahitra Raza',
     role: 'SANTE',
     categorie: 'INTERNE',
@@ -171,7 +171,7 @@ export const COMPTES_INTERNES_DEMO: CompteDemo[] = [
     existant: true,
   },
   {
-    email: 'sante2@suivisante.mg',
+    email: 'sante2@innova.mg',
     nom: 'Dr. Soa Eric',
     role: 'SANTE',
     categorie: 'INTERNE',
@@ -179,7 +179,7 @@ export const COMPTES_INTERNES_DEMO: CompteDemo[] = [
     usage: 'Contrôle médical n°2 : dossiers assignés, contrôle/validation/rejet, KPI individuels',
   },
   {
-    email: 'utilisateur@suivisante.mg',
+    email: 'utilisateur@innova.mg',
     nom: 'Andry Faly',
     role: 'SANTE',
     categorie: 'INTERNE',
@@ -188,7 +188,7 @@ export const COMPTES_INTERNES_DEMO: CompteDemo[] = [
     existant: true,
   },
   {
-    email: 'dg@suivisante.mg',
+    email: 'dg@innova.mg',
     nom: 'Rasoanaivo Zo',
     role: 'DIRECTION_GENERALE',
     categorie: 'INTERNE',
@@ -196,7 +196,7 @@ export const COMPTES_INTERNES_DEMO: CompteDemo[] = [
     usage: 'Tableau de bord direction : KPI collaborateurs (consultation globale), alertes, exports, Ma Performance',
   },
   {
-    email: 'rs-accueil@suivisante.mg',
+    email: 'rs-accueil@innova.mg',
     nom: 'Ravao Hanta',
     role: 'RESPONSABLE_SERVICE',
     serviceResponsable: 'ACCUEIL',
@@ -205,7 +205,7 @@ export const COMPTES_INTERNES_DEMO: CompteDemo[] = [
     usage: 'KPI collaborateurs bornés au service ACCUEIL (périmètre forcé côté serveur), Ma Performance',
   },
   {
-    email: 'rs-technique@suivisante.mg',
+    email: 'rs-technique@innova.mg',
     nom: 'Rakoto Jean-Claude',
     role: 'RESPONSABLE_SERVICE',
     serviceResponsable: 'TECHNIQUE',
@@ -214,7 +214,7 @@ export const COMPTES_INTERNES_DEMO: CompteDemo[] = [
     usage: 'KPI collaborateurs bornés au service TECHNIQUE (périmètre forcé côté serveur), Ma Performance',
   },
   {
-    email: 'rs-controle-medical@suivisante.mg',
+    email: 'rs-controle-medical@innova.mg',
     nom: 'Dr. Razafi Miora',
     role: 'RESPONSABLE_SERVICE',
     serviceResponsable: 'CONTROLE_MEDICAL',
@@ -223,7 +223,7 @@ export const COMPTES_INTERNES_DEMO: CompteDemo[] = [
     usage: 'KPI collaborateurs bornés au service CONTROLE_MEDICAL (périmètre forcé côté serveur)',
   },
   {
-    email: 'rs-comptabilite@suivisante.mg',
+    email: 'rs-comptabilite@innova.mg',
     nom: 'Rasolofa Nirina',
     role: 'RESPONSABLE_SERVICE',
     serviceResponsable: 'COMPTABILITE',
@@ -286,7 +286,7 @@ export const COMPTES_EXTERNES_DEMO: CompteDemo[] = [
     existant: true,
   },
   {
-    email: 'portail.sanlam@suivisante.mg',
+    email: 'portail.sanlam@innova.mg',
     nom: 'Tiana Rasoanaivo',
     role: 'PORTAIL_CLIENT',
     categorie: 'EXTERNE',
@@ -295,7 +295,7 @@ export const COMPTES_EXTERNES_DEMO: CompteDemo[] = [
     existant: true,
   },
   {
-    email: 'portail.telma@suivisante.mg',
+    email: 'portail.telma@innova.mg',
     nom: 'Lova Randrianasolo',
     role: 'PORTAIL_CLIENT',
     categorie: 'EXTERNE',
@@ -304,7 +304,7 @@ export const COMPTES_EXTERNES_DEMO: CompteDemo[] = [
     existant: true,
   },
   {
-    email: 'portail.jirama@suivisante.mg',
+    email: 'portail.jirama@innova.mg',
     nom: 'Aline Rakotoarisoa',
     role: 'PORTAIL_CLIENT',
     categorie: 'EXTERNE',
@@ -312,7 +312,7 @@ export const COMPTES_EXTERNES_DEMO: CompteDemo[] = [
     usage: 'Portail assuré JIRAMA : ses dossiers uniquement (compte ajouté)',
   },
   {
-    email: 'portail.airtel@suivisante.mg',
+    email: 'portail.airtel@innova.mg',
     nom: 'Sitraka Mananjara',
     role: 'PORTAIL_CLIENT',
     categorie: 'EXTERNE',
@@ -320,7 +320,7 @@ export const COMPTES_EXTERNES_DEMO: CompteDemo[] = [
     usage: 'Portail assuré AIRTEL : ses dossiers uniquement (compte ajouté)',
   },
   {
-    email: 'portail.bni@suivisante.mg',
+    email: 'portail.bni@innova.mg',
     nom: 'Vololona Rajaonarivelo',
     role: 'PORTAIL_CLIENT',
     categorie: 'EXTERNE',
@@ -352,11 +352,11 @@ export const COMPTES_DEMO: CompteDemo[] = [...COMPTES_INTERNES_DEMO, ...COMPTES_
 
 /** Sociétés cibles du jeu de démonstration (scripts/reset_seed.mjs). */
 export const SOCIETES_DEMO = [
-  { nom: 'SANLAM MADAGASCAR ASSURANCE', contactEmail: 'contact.sanlam@sanlam.mg', portailEmail: 'portail.sanlam@suivisante.mg' },
-  { nom: 'TELMA MADAGASCAR', contactEmail: 'contact.telma@telma.mg', portailEmail: 'portail.telma@suivisante.mg' },
-  { nom: 'JIRAMA', contactEmail: 'j.rakotoarison@jirama.mg', portailEmail: 'portail.jirama@suivisante.mg' },
-  { nom: 'AIRTEL MADAGASCAR', contactEmail: 'contact.airtel@airtel.mg', portailEmail: 'portail.airtel@suivisante.mg' },
-  { nom: 'BNI MADAGASCAR', contactEmail: 'contact.bni@bni.mg', portailEmail: 'portail.bni@suivisante.mg' },
+  { nom: 'SANLAM MADAGASCAR ASSURANCE', contactEmail: 'contact.sanlam@sanlam.mg', portailEmail: 'portail.sanlam@innova.mg' },
+  { nom: 'TELMA MADAGASCAR', contactEmail: 'contact.telma@telma.mg', portailEmail: 'portail.telma@innova.mg' },
+  { nom: 'JIRAMA', contactEmail: 'j.rakotoarison@jirama.mg', portailEmail: 'portail.jirama@innova.mg' },
+  { nom: 'AIRTEL MADAGASCAR', contactEmail: 'contact.airtel@airtel.mg', portailEmail: 'portail.airtel@innova.mg' },
+  { nom: 'BNI MADAGASCAR', contactEmail: 'contact.bni@bni.mg', portailEmail: 'portail.bni@innova.mg' },
 ] as const;
 
 /** Fiches prestataires de démonstration (e-mail de facturation = identifiant de liaison). */
@@ -396,10 +396,10 @@ export function validerCatalogueDemo(): string[] {
     } else if (c.serviceResponsable) {
       erreurs.push(`serviceResponsable défini hors rôle RESPONSABLE_SERVICE : ${c.email}`);
     }
-    if (c.role === 'PORTAIL_CLIENT' && !c.email.endsWith('@suivisante.mg')) {
+    if (c.role === 'PORTAIL_CLIENT' && !c.email.endsWith('@innova.mg')) {
       erreurs.push(`PORTAIL_CLIENT sans e-mail de liaison assuré dédié : ${c.email}`);
     }
-    if (c.categorie === 'INTERNE' && !c.email.endsWith('@suivisante.mg')) {
+    if (c.categorie === 'INTERNE' && !c.email.endsWith('@innova.mg')) {
       erreurs.push(`compte interne hors domaine de démonstration : ${c.email}`);
     }
   }

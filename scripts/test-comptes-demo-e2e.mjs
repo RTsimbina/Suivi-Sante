@@ -16,39 +16,39 @@
  * Usage : BASE=http://localhost:3000 node test-comptes-demo-e2e.mjs
  */
 const BASE = process.env.BASE ?? 'http://localhost:3000';
-const PWD_INTERNE = 'SuiviSante@2026';
+const PWD_INTERNE = 'InnovA@2026';
 const PWD_EXTERNE = 'Contact@2026';
 
 const COMPTES = [
-  { email: 'admin@suivisante.mg', role: 'ADMINISTRATEUR', cat: 'I' },
-  { email: 'accueil@suivisante.mg', role: 'ACCUEIL', cat: 'I' },
-  { email: 'technique@suivisante.mg', role: 'TECHNIQUE', cat: 'I' },
-  { email: 'technique2@suivisante.mg', role: 'TECHNIQUE', cat: 'I' },
-  { email: 'technique3@suivisante.mg', role: 'TECHNIQUE', cat: 'I' },
-  { email: 'technique4@suivisante.mg', role: 'TECHNIQUE', cat: 'I' },
-  { email: 'technique5@suivisante.mg', role: 'TECHNIQUE', cat: 'I' },
-  { email: 'compta@suivisante.mg', role: 'COMPTABILITE', cat: 'I' },
-  { email: 'compta2@suivisante.mg', role: 'COMPTABILITE', cat: 'I' },
-  { email: 'finance1@suivisante.mg', role: 'COMPTABILITE', cat: 'I' },
-  { email: 'finance2@suivisante.mg', role: 'COMPTABILITE', cat: 'I' },
-  { email: 'sante@suivisante.mg', role: 'SANTE', cat: 'I' },
-  { email: 'sante2@suivisante.mg', role: 'SANTE', cat: 'I' },
-  { email: 'utilisateur@suivisante.mg', role: 'SANTE', cat: 'I' },
-  { email: 'dg@suivisante.mg', role: 'DIRECTION_GENERALE', cat: 'I' },
-  { email: 'rs-accueil@suivisante.mg', role: 'RESPONSABLE_SERVICE', cat: 'I' },
-  { email: 'rs-technique@suivisante.mg', role: 'RESPONSABLE_SERVICE', cat: 'I' },
-  { email: 'rs-controle-medical@suivisante.mg', role: 'RESPONSABLE_SERVICE', cat: 'I' },
-  { email: 'rs-comptabilite@suivisante.mg', role: 'RESPONSABLE_SERVICE', cat: 'I' },
+  { email: 'admin@innova.mg', role: 'ADMINISTRATEUR', cat: 'I' },
+  { email: 'accueil@innova.mg', role: 'ACCUEIL', cat: 'I' },
+  { email: 'technique@innova.mg', role: 'TECHNIQUE', cat: 'I' },
+  { email: 'technique2@innova.mg', role: 'TECHNIQUE', cat: 'I' },
+  { email: 'technique3@innova.mg', role: 'TECHNIQUE', cat: 'I' },
+  { email: 'technique4@innova.mg', role: 'TECHNIQUE', cat: 'I' },
+  { email: 'technique5@innova.mg', role: 'TECHNIQUE', cat: 'I' },
+  { email: 'compta@innova.mg', role: 'COMPTABILITE', cat: 'I' },
+  { email: 'compta2@innova.mg', role: 'COMPTABILITE', cat: 'I' },
+  { email: 'finance1@innova.mg', role: 'COMPTABILITE', cat: 'I' },
+  { email: 'finance2@innova.mg', role: 'COMPTABILITE', cat: 'I' },
+  { email: 'sante@innova.mg', role: 'SANTE', cat: 'I' },
+  { email: 'sante2@innova.mg', role: 'SANTE', cat: 'I' },
+  { email: 'utilisateur@innova.mg', role: 'SANTE', cat: 'I' },
+  { email: 'dg@innova.mg', role: 'DIRECTION_GENERALE', cat: 'I' },
+  { email: 'rs-accueil@innova.mg', role: 'RESPONSABLE_SERVICE', cat: 'I' },
+  { email: 'rs-technique@innova.mg', role: 'RESPONSABLE_SERVICE', cat: 'I' },
+  { email: 'rs-controle-medical@innova.mg', role: 'RESPONSABLE_SERVICE', cat: 'I' },
+  { email: 'rs-comptabilite@innova.mg', role: 'RESPONSABLE_SERVICE', cat: 'I' },
   { email: 'contact.sanlam@sanlam.mg', role: 'CONTACT_ENTREPRISE', cat: 'E' },
   { email: 'contact.telma@telma.mg', role: 'CONTACT_ENTREPRISE', cat: 'E' },
   { email: 'j.rakotoarison@jirama.mg', role: 'CONTACT_ENTREPRISE', cat: 'E' },
   { email: 'contact.airtel@airtel.mg', role: 'CONTACT_ENTREPRISE', cat: 'E' },
   { email: 'contact.bni@bni.mg', role: 'CONTACT_ENTREPRISE', cat: 'E' },
-  { email: 'portail.sanlam@suivisante.mg', role: 'PORTAIL_CLIENT', cat: 'E' },
-  { email: 'portail.telma@suivisante.mg', role: 'PORTAIL_CLIENT', cat: 'E' },
-  { email: 'portail.jirama@suivisante.mg', role: 'PORTAIL_CLIENT', cat: 'E' },
-  { email: 'portail.airtel@suivisante.mg', role: 'PORTAIL_CLIENT', cat: 'E' },
-  { email: 'portail.bni@suivisante.mg', role: 'PORTAIL_CLIENT', cat: 'E' },
+  { email: 'portail.sanlam@innova.mg', role: 'PORTAIL_CLIENT', cat: 'E' },
+  { email: 'portail.telma@innova.mg', role: 'PORTAIL_CLIENT', cat: 'E' },
+  { email: 'portail.jirama@innova.mg', role: 'PORTAIL_CLIENT', cat: 'E' },
+  { email: 'portail.airtel@innova.mg', role: 'PORTAIL_CLIENT', cat: 'E' },
+  { email: 'portail.bni@innova.mg', role: 'PORTAIL_CLIENT', cat: 'E' },
   { email: 'contact@clinique-saintemarie.mg', role: 'PRESTATAIRE', cat: 'E' },
   { email: 'facturation@hopital-principal.mg', role: 'PRESTATAIRE', cat: 'E' },
 ];
@@ -94,14 +94,14 @@ async function main() {
 
   // ── 1-2-3 : connexion + autorisé/interdit par compte ──────────────────────
   const sondes = {
-    'admin@suivisante.mg': { ok: ['/api/utilisateurs', '/api/kpi/objectifs'], ko: [] },
-    'accueil@suivisante.mg': { ok: ['/api/dossiers', '/api/import'], ko: ['/api/utilisateurs', '/api/reporting'] },
-    'technique2@suivisante.mg': { ok: ['/api/prestataires', '/api/technique/societes'], ko: ['/api/reporting', '/api/utilisateurs'] },
-    'finance1@suivisante.mg': { ok: ['/api/reporting/rapport', '/api/appels-fonds'], ko: ['/api/utilisateurs'] },
-    'sante2@suivisante.mg': { ok: ['/api/dossiers'], ko: ['/api/reporting', '/api/kpis', '/api/appels-fonds'] },
-    'dg@suivisante.mg': { ok: ['/api/kpi/performance', '/api/kpi/alertes'], ko: ['/api/dossiers', '/api/utilisateurs'] },
-    'rs-technique@suivisante.mg': { ok: ['/api/kpi/performance', '/api/kpi/ma-performance'], ko: ['/api/dossiers', '/api/utilisateurs'] },
-    'portail.sanlam@suivisante.mg': { ok: ['/api/portail-client', '/api/dossiers'], ko: ['/api/utilisateurs', '/api/societes'] },
+    'admin@innova.mg': { ok: ['/api/utilisateurs', '/api/kpi/objectifs'], ko: [] },
+    'accueil@innova.mg': { ok: ['/api/dossiers', '/api/import'], ko: ['/api/utilisateurs', '/api/reporting'] },
+    'technique2@innova.mg': { ok: ['/api/prestataires', '/api/technique/societes'], ko: ['/api/reporting', '/api/utilisateurs'] },
+    'finance1@innova.mg': { ok: ['/api/reporting/rapport', '/api/appels-fonds'], ko: ['/api/utilisateurs'] },
+    'sante2@innova.mg': { ok: ['/api/dossiers'], ko: ['/api/reporting', '/api/kpis', '/api/appels-fonds'] },
+    'dg@innova.mg': { ok: ['/api/kpi/performance', '/api/kpi/alertes'], ko: ['/api/dossiers', '/api/utilisateurs'] },
+    'rs-technique@innova.mg': { ok: ['/api/kpi/performance', '/api/kpi/ma-performance'], ko: ['/api/dossiers', '/api/utilisateurs'] },
+    'portail.sanlam@innova.mg': { ok: ['/api/portail-client', '/api/dossiers'], ko: ['/api/utilisateurs', '/api/societes'] },
     'contact.sanlam@sanlam.mg': { ok: ['/api/portail-client', '/api/societes'], ko: ['/api/utilisateurs'] },
     'contact@clinique-saintemarie.mg': { ok: ['/api/portail-prestataire', '/api/profil'], ko: ['/api/dossiers', '/api/societes', '/api/utilisateurs'] },
   };
@@ -131,7 +131,7 @@ async function main() {
 
   // SANTE : actes-assure — la route exige un assureId réel (400 sinon) :
   // on le résout d'abord via GET /api/assures (rôle SANTE autorisé en GET).
-  const sSante2 = sessions.get('sante2@suivisante.mg');
+  const sSante2 = sessions.get('sante2@innova.mg');
   if (sSante2) {
     const ass = await api(sSante2.cookie, '/api/assures');
     const items = Array.isArray(ass.body) ? ass.body : (ass.body?.assures ?? ass.body?.data ?? ass.body?.items ?? []);
@@ -154,8 +154,8 @@ async function main() {
     const ids = [...new Set(items.map((d) => d.societeId ?? d.societe?.id).filter(Boolean))];
     return { status, societeIds: ids, total: items.length };
   }
-  const sanlam = await dossiersPortail('portail.sanlam@suivisante.mg');
-  const telma = await dossiersPortail('portail.telma@suivisante.mg');
+  const sanlam = await dossiersPortail('portail.sanlam@innova.mg');
+  const telma = await dossiersPortail('portail.telma@innova.mg');
   rapport('PORTAIL_CLIENT isolation : portail.sanlam ne voit qu\u2019UNE société', !!sanlam && sanlam.societeIds.length <= 1, JSON.stringify(sanlam));
   rapport('PORTAIL_CLIENT isolation : portail.telma ne voit qu\u2019UNE société', !!telma && telma.societeIds.length <= 1, JSON.stringify(telma));
   rapport('PORTAIL_CLIENT isolation : périmètres distincts sanlam ≠ telma', !!sanlam && !!telma && JSON.stringify(sanlam.societeIds) !== JSON.stringify(telma.societeIds));
@@ -176,7 +176,7 @@ async function main() {
   }
 
   // ── 5. KPI individuels alimentés (étapes réelles du seed) ─────────────────
-  for (const email of ['technique2@suivisante.mg', 'finance1@suivisante.mg', 'sante2@suivisante.mg', 'accueil@suivisante.mg']) {
+  for (const email of ['technique2@innova.mg', 'finance1@innova.mg', 'sante2@innova.mg', 'accueil@innova.mg']) {
     const s = sessions.get(email);
     if (!s) continue;
     const { status, body } = await api(s.cookie, '/api/kpi/ma-performance');
@@ -186,8 +186,8 @@ async function main() {
   }
 
   // ── 6. Désactivation → révocation immédiate + login refusé ────────────────
-  const admin = sessions.get('admin@suivisante.mg');
-  const cible = sessions.get('technique5@suivisante.mg');
+  const admin = sessions.get('admin@innova.mg');
+  const cible = sessions.get('technique5@innova.mg');
   if (admin && cible) {
     const id = cible.session.user.id;
     // PATCH sur la ROUTE COLLECTION /api/utilisateurs — corps { id, actif }
@@ -201,7 +201,7 @@ async function main() {
     rapport('admin désactive technique5 (PATCH actif=false)', patch.status === 200, `HTTP ${patch.status}`);
     const sondeApres = await api(cible.cookie, '/api/dossiers');
     rapport('session technique5 révoquée après désactivation', sondeApres.status === 401 || sondeApres.status === 403, `HTTP ${sondeApres.status}`);
-    const relogin = await login('technique5@suivisante.mg', PWD_INTERNE);
+    const relogin = await login('technique5@innova.mg', PWD_INTERNE);
     rapport('login technique5 refusé (compte désactivé)', !relogin.session?.user?.id, `session=${JSON.stringify(relogin.session?.user?.role ?? null)}`);
     const patch2 = await fetch(`${BASE}/api/utilisateurs`, {
       method: 'PATCH',
@@ -209,18 +209,18 @@ async function main() {
       body: JSON.stringify({ id, actif: true }),
     });
     rapport('admin réactive technique5', patch2.status === 200, `HTTP ${patch2.status}`);
-    const relogin2 = await login('technique5@suivisante.mg', PWD_INTERNE);
+    const relogin2 = await login('technique5@innova.mg', PWD_INTERNE);
     rapport('login technique5 OK après réactivation', relogin2.session?.user?.role === 'TECHNIQUE');
   }
 
   // ── Mot de passe erroné refusé ────────────────────────────────────────────
-  const mauvais = await login('accueil@suivisante.mg', 'MAUVAIS-mot-de-passe-123');
+  const mauvais = await login('accueil@innova.mg', 'MAUVAIS-mot-de-passe-123');
   rapport('mot de passe erroné refusé', !mauvais.session?.user?.id);
 
   // ── Middleware : page protégée sans session → 302 /login ──────────────────
   const anonyme = await fetch(`${BASE}/`, { redirect: 'manual', headers: { 'User-Agent': 'e2e-demo/1.0' } });
   rapport('page protégée sans session → redirection /login', anonyme.status === 307 || anonyme.status === 302, `HTTP ${anonyme.status} → ${anonyme.headers.get('location') ?? ''}`);
-  const connecte = sessions.get('admin@suivisante.mg');
+  const connecte = sessions.get('admin@innova.mg');
   if (connecte) {
     const dejaConnecte = await fetch(`${BASE}/login`, { redirect: 'manual', headers: { Cookie: connecte.cookie, 'User-Agent': 'e2e-demo/1.0' } });
     rapport('/login avec session → redirection hors login', dejaConnecte.status === 302 || dejaConnecte.status === 307, `HTTP ${dejaConnecte.status}`);

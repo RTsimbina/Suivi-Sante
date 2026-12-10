@@ -91,7 +91,7 @@ beforeEach(() => {
   dbMocks.dossier.update.mockResolvedValue({});
   dbMocks.dicDemande.update.mockResolvedValue({});
   dbMocks.utilisateur.findUnique.mockResolvedValue({
-    id: 'u-2', email: 'gestionnaire@suivisante.mg', nom: 'Rabemananjara', role: 'TECHNIQUE', actif: true,
+    id: 'u-2', email: 'gestionnaire@innova.mg', nom: 'Rabemananjara', role: 'TECHNIQUE', actif: true,
   });
 });
 
@@ -100,7 +100,7 @@ describe('Circuit cible — POST /api/dic : création par le médecin conseil', 
     const res = await POST_DIC(requete({
       dossierId: 'd-1',
       destinataireService: 'GESTIONNAIRE_PORTEFEUILLE',
-      destinataireEmail: 'gestionnaire@suivisante.mg',
+      destinataireEmail: 'gestionnaire@innova.mg',
       motif: 'Compte rendu opératoire manquant',
       informationsAttendues: 'CR opératoire + ordonnance',
     }, 'SANTE'));
@@ -139,13 +139,13 @@ describe('Circuit cible — POST /api/dic : création par le médecin conseil', 
 
   it('GESTIONNAIRE_PORTEFEUILLE doit être un utilisateur TECHNIQUE (400 sinon)', async () => {
     dbMocks.utilisateur.findUnique.mockResolvedValue({
-      id: 'u-3', email: 'medecin@suivisante.mg', nom: 'Dr Rabe', role: 'SANTE', actif: true,
+      id: 'u-3', email: 'medecin@innova.mg', nom: 'Dr Rabe', role: 'SANTE', actif: true,
     });
 
     const res = await POST_DIC(requete({
       dossierId: 'd-1',
       destinataireService: 'GESTIONNAIRE_PORTEFEUILLE',
-      destinataireEmail: 'medecin@suivisante.mg',
+      destinataireEmail: 'medecin@innova.mg',
       motif: 'x',
       informationsAttendues: 'y',
     }, 'SANTE'));
@@ -191,7 +191,7 @@ describe('Circuit cible — POST /api/dic/[dicId]/reponse : retour automatique a
       destinataireService: 'GESTIONNAIRE_PORTEFEUILLE',
       destinataireUserId: 'u-2',
       statut: statutDic,
-      creeePar: { id: 'u-1', nom: 'Dr Soa', email: 'sante@suivisante.mg' },
+      creeePar: { id: 'u-1', nom: 'Dr Soa', email: 'sante@innova.mg' },
       echanges: [],
       dossier: { id: 'd-1', numeroDossier: 'DOS-2026-0001', beneficiaire: 'Rakoto Jean', statut: statutDossier, historique: '[]' },
     };

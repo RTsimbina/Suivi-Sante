@@ -92,7 +92,7 @@ describe('ARC-01 — executerInstallation', () => {
     // migration email appliquée
     expect(modele('utilisateur').update).toHaveBeenCalledWith({
       where: { id: 'u-1' },
-      data: { email: 'admin@suivisante.mg' },
+      data: { email: 'admin@innova.mg' },
     });
     // aucun seed
     expect(modele('utilisateur').upsert).not.toHaveBeenCalled();
@@ -154,8 +154,8 @@ describe('ARC-01 — executerInstallation', () => {
     // Même si des utilisateurs existaient déjà, le seed d'installation ne
     // touche JAMAIS à la table Utilisateur en écriture (mots de passe intacts).
     modele('utilisateur').findMany.mockResolvedValue([
-      { id: 'u-accueil', email: 'accueil@suivisante.mg', role: 'ACCUEIL' },
-      { id: 'u-sante', email: 'sante@suivisante.mg', role: 'SANTE' },
+      { id: 'u-accueil', email: 'accueil@innova.mg', role: 'ACCUEIL' },
+      { id: 'u-sante', email: 'sante@innova.mg', role: 'SANTE' },
     ]);
     modele('utilisateur').count.mockResolvedValue(2);
 

@@ -40,18 +40,18 @@ import {
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
-const PWD_INTERNE = 'SuiviSante@2026';   // comptes internes de test
+const PWD_INTERNE = 'InnovA@2026';   // comptes internes de test
 const PWD_EXTERNE = 'Contact@2026';      // comptes externes (CONTACT_ENTREPRISE / PORTAIL_CLIENT)
 const EMAILS_A_CONSERVER = [
-  'admin@suivisante.mg',                 // administrateur fonctionnel
+  'admin@innova.mg',                 // administrateur fonctionnel
   'tsimbina.rason@mg.sanlamalli',        // compte réel (COMPTABILITE)
   'tsimbinarason@gmail.com',             // compte personnel du propriétaire (PORTAIL_CLIENT)
 ];
 const EMAILS_DEMO = [
-  'technique@suivisante.mg', 'compta@suivisante.mg', 'sante@suivisante.mg',
-  'accueil@suivisante.mg', 'contact.sanlam@sanlam.mg', 'contact.telma@telma.mg',
+  'technique@innova.mg', 'compta@innova.mg', 'sante@innova.mg',
+  'accueil@innova.mg', 'contact.sanlam@sanlam.mg', 'contact.telma@telma.mg',
   'contact.jirama@jirama.mg', 'contact.airtel@airtel.mg', 'contact.bni@bni.mg',
-  'portail.sanlam@suivisante.mg', 'portail.telma@suivisante.mg',
+  'portail.sanlam@innova.mg', 'portail.telma@innova.mg',
   'contact@clinique-saintemarie.mg', 'facturation@hopital-principal.mg',
 ];
 
@@ -168,8 +168,8 @@ async function main() {
 
   const pwdInt = await hash(PWD_INTERNE, 12);
   const pwdExt = await hash(PWD_EXTERNE, 12);
-  const admin = await db.utilisateur.findUnique({ where: { email: 'admin@suivisante.mg' } });
-  if (!admin) throw new Error('Compte admin@suivisante.mg introuvable — abort.');
+  const admin = await db.utilisateur.findUnique({ where: { email: 'admin@innova.mg' } });
+  if (!admin) throw new Error('Compte admin@innova.mg introuvable — abort.');
 
   // ── 0. Référentiel gestionnaires (conservé, complété si absent) ─────────
   const assurerGestionnaire = async (service, nom) => {
@@ -188,10 +188,10 @@ async function main() {
     where: { email }, update: { nom, role, password, actif: true }, create: { email, nom, role, password },
   });
   const [uAccueil, uTechnique, uCompta, uSante] = await Promise.all([
-    upUtil('accueil@suivisante.mg', 'Ravao Andrianjaka', 'ACCUEIL', pwdInt),
-    upUtil('technique@suivisante.mg', 'Jean-Pierre Rakoto', 'TECHNIQUE', pwdInt),
-    upUtil('compta@suivisante.mg', 'Marie Rasoa', 'COMPTABILITE', pwdInt),
-    upUtil('sante@suivisante.mg', 'Dr. Nahitra Raza', 'SANTE', pwdInt),
+    upUtil('accueil@innova.mg', 'Ravao Andrianjaka', 'ACCUEIL', pwdInt),
+    upUtil('technique@innova.mg', 'Jean-Pierre Rakoto', 'TECHNIQUE', pwdInt),
+    upUtil('compta@innova.mg', 'Marie Rasoa', 'COMPTABILITE', pwdInt),
+    upUtil('sante@innova.mg', 'Dr. Nahitra Raza', 'SANTE', pwdInt),
   ]);
   console.log('  ✅ 4 comptes internes (accueil / technique / compta / sante)');
 
@@ -458,7 +458,7 @@ async function main() {
   // SANLAM (6 : 4 principaux dont 1 radié + 2 ayants droit)
   const san = societes.SANLAM;
   assures.SANLAM_actifs = [];
-  assures.SANLAM_a1 = await A(san, 'Rasoanaivo', 'Tiana', 'SS-401257', 'MAT-SAN-0001', 'ASSURE', { naissance: '1988-05-14', sexe: 'F', effet: `${ANNEE}-01-01`, tel: '+261 34 55 001 01', email: 'portail.sanlam@suivisante.mg', adresse: 'Lot II M 45 Antanimena', budget: '2300000.00' });
+  assures.SANLAM_a1 = await A(san, 'Rasoanaivo', 'Tiana', 'SS-401257', 'MAT-SAN-0001', 'ASSURE', { naissance: '1988-05-14', sexe: 'F', effet: `${ANNEE}-01-01`, tel: '+261 34 55 001 01', email: 'portail.sanlam@innova.mg', adresse: 'Lot II M 45 Antanimena', budget: '2300000.00' });
   assures.SANLAM_a2 = await A(san, 'Rakotomalala', 'Faniry', 'SS-402118', 'MAT-SAN-0002', 'ASSURE', { naissance: '1982-11-02', sexe: 'M', effet: `${ANNEE}-01-01`, budget: '13400000.00' });
   assures.SANLAM_a3 = await A(san, 'Andrianjaka', 'Mialy', 'SS-403322', 'MAT-SAN-0003', 'ASSURE', { naissance: '1990-03-27', sexe: 'F', effet: `${ANNEE}-02-01`, budget: '1500000.00' });
   assures.SANLAM_a4 = await A(san, 'Rakotoarimanana', 'Nirina', 'SS-404477', 'MAT-SAN-0004', 'ASSURE', { naissance: '1979-08-19', sexe: 'M', effet: `${ANNEE}-01-01`, actif: false }); // RADIÉ — cas d'erreur
@@ -467,7 +467,7 @@ async function main() {
   assures.SANLAM_actifs.push(assures.SANLAM_a1, assures.SANLAM_a2, assures.SANLAM_a3, assures.SANLAM_ad1, assures.SANLAM_ad2);
   // TELMA (5 : 3 principaux + 2 ayants droit)
   const tel = societes.TELMA;
-  assures.TELMA_b1 = await A(tel, 'Randrianasolo', 'Lova', 'SS-511203', 'MAT-TEL-0001', 'ASSURE', { naissance: '1991-01-25', sexe: 'F', effet: `${ANNEE}-01-01`, tel: '+261 34 90 111 22', email: 'portail.telma@suivisante.mg', budget: '1500000.00' });
+  assures.TELMA_b1 = await A(tel, 'Randrianasolo', 'Lova', 'SS-511203', 'MAT-TEL-0001', 'ASSURE', { naissance: '1991-01-25', sexe: 'F', effet: `${ANNEE}-01-01`, tel: '+261 34 90 111 22', email: 'portail.telma@innova.mg', budget: '1500000.00' });
   assures.TELMA_b2 = await A(tel, 'Andriamampianina', 'Tojo', 'SS-512388', 'MAT-TEL-0002', 'ASSURE', { naissance: '1986-07-08', sexe: 'M', effet: `${ANNEE}-01-01`, budget: '1500000.00' });
   assures.TELMA_b3 = await A(tel, 'Ratsimba', 'Hanta', 'SS-513441', 'MAT-TEL-0003', 'ASSURE', { naissance: '1993-12-03', sexe: 'F', effet: `${ANNEE}-03-01`, budget: '2300000.00' });
   assures.TELMA_bd1 = await A(tel, 'Andriamampianina', 'Njaka', 'SS-512389', 'MAT-TEL-0002-C1', 'ENFANT', { naissance: '2017-02-14', sexe: 'M', effet: `${ANNEE}-01-01`, principal: assures.TELMA_b2.id, famille: 'FAM-TEL-001', coeff: 0.5 });
@@ -502,8 +502,8 @@ async function main() {
   await upUtil('contact.airtel@airtel.mg', 'Fenosoa Andriamampionona', 'CONTACT_ENTREPRISE', pwdExt);
   await upUtil('contact.bni@bni.mg', 'Tojo Randrianarivelo', 'CONTACT_ENTREPRISE', pwdExt);
   await upUtil('j.rakotoarison@jirama.mg', 'Jean-Claude Rakotoarison', 'CONTACT_ENTREPRISE', pwdExt);
-  await upUtil('portail.sanlam@suivisante.mg', 'Tiana Rasoanaivo', 'PORTAIL_CLIENT', pwdExt);
-  await upUtil('portail.telma@suivisante.mg', 'Lova Randrianasolo', 'PORTAIL_CLIENT', pwdExt);
+  await upUtil('portail.sanlam@innova.mg', 'Tiana Rasoanaivo', 'PORTAIL_CLIENT', pwdExt);
+  await upUtil('portail.telma@innova.mg', 'Lova Randrianasolo', 'PORTAIL_CLIENT', pwdExt);
   // Portail Prestataire : l'e-mail du compte = e-mail de facturation de la
   // fiche Prestataire (liaison serveur par e-mail — src/lib/liaison-prestataire.ts).
   await upUtil('facturation@hopital-principal.mg', 'Hôpital Principal HJ Anosy', 'PRESTATAIRE', pwdExt);
@@ -809,7 +809,7 @@ async function main() {
   chk('source 3 (Societe.email) : JIRAMA', !!(await db.societe.findFirst({ where: { email: { equals: 'j.rakotoarison@jirama.mg', mode: 'insensitive' } } })));
   // comptes
   chk('5 comptes CONTACT_ENTREPRISE actifs (1 par société)', (await db.utilisateur.count({ where: { email: { in: ['contact.sanlam@sanlam.mg', 'contact.telma@telma.mg', 'contact.airtel@airtel.mg', 'contact.bni@bni.mg', 'j.rakotoarison@jirama.mg'] }, role: 'CONTACT_ENTREPRISE', actif: true } })) === 5);
-  chk('2 comptes PORTAIL_CLIENT de démo actifs (+ compte réel conservé)', (await db.utilisateur.count({ where: { email: { in: ['portail.sanlam@suivisante.mg', 'portail.telma@suivisante.mg'] }, role: 'PORTAIL_CLIENT', actif: true } })) === 2);
+  chk('2 comptes PORTAIL_CLIENT de démo actifs (+ compte réel conservé)', (await db.utilisateur.count({ where: { email: { in: ['portail.sanlam@innova.mg', 'portail.telma@innova.mg'] }, role: 'PORTAIL_CLIENT', actif: true } })) === 2);
   chk('2 comptes PRESTATAIRE actifs (Portail Prestataire)', (await db.utilisateur.count({ where: { email: { in: ['facturation@hopital-principal.mg', 'contact@clinique-saintemarie.mg'] }, role: 'PRESTATAIRE', actif: true } })) === 2);
   chk('liaison prestataire : e-mails de facturation portés par les fiches Prestataire', (await db.prestataire.count({ where: { email: { in: ['facturation@hopital-principal.mg', 'contact@clinique-saintemarie.mg'], mode: 'insensitive' } } })) === 2);
   for (const e of EMAILS_A_CONSERVER) {
@@ -840,8 +840,8 @@ async function main() {
   if (echecs.length) throw new Error(`${echecs.length} vérification(s) en échec : ${echecs.map(([l]) => l).join(' | ')}`);
 
   console.log('\n🔑 IDENTIFIANTS DE TEST (comptes créés) :');
-  console.log('  internes (mdp SuiviSante@2026) : accueil@ / technique@ / compta@ / sante@suivisante.mg');
-  console.log('  externes (mdp Contact@2026)    : contact.sanlam@sanlam.mg | contact.telma@telma.mg | contact.airtel@airtel.mg | contact.bni@bni.mg | j.rakotoarison@jirama.mg | portail.sanlam@ + portail.telma@suivisante.mg');
+  console.log('  internes (mdp InnovA@2026) : accueil@ / technique@ / compta@ / sante@innova.mg');
+  console.log('  externes (mdp Contact@2026)    : contact.sanlam@sanlam.mg | contact.telma@telma.mg | contact.airtel@airtel.mg | contact.bni@bni.mg | j.rakotoarison@jirama.mg | portail.sanlam@ + portail.telma@innova.mg');
   console.log('\n🆔 IDS CLÉS (tests isolation — 1 ancre par société) :');
   for (const cfg of SOCIETES) {
     const doss = (dossiersParSociete[cfg.key] ?? [])[0];

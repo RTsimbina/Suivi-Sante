@@ -152,7 +152,7 @@ describe('proxy — A-07 purge des en-têtes d’identité forgés', () => {
     const jeton = await encode({
       token: {
         id: 'usr-1',
-        email: 'admin@suivisante.mg',
+        email: 'admin@innova.mg',
         nom: 'Admin Réel',
         role: 'ADMINISTRATEUR',
         societeId: 'soc-reelle',
@@ -207,7 +207,7 @@ describe('proxy — B-02 : les chemins à point suivent le pipeline complet', ()
     const jeton = await encode({
       token: {
         id: 'usr-1',
-        email: 'admin@suivisante.mg',
+        email: 'admin@innova.mg',
         nom: 'Admin Réel',
         role: 'ADMINISTRATEUR',
         societeId: 'soc-reelle',

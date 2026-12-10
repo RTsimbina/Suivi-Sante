@@ -20,10 +20,10 @@ on:
   workflow_dispatch:
     inputs:
       emails:
-        description: "E-mails séparés par des virgules (ex : accueil@suivisante.mg,contact.sanlam@sanlam.mg)"
+        description: "E-mails séparés par des virgules (ex : accueil@innova.mg,contact.sanlam@sanlam.mg)"
         type: string
         required: true
-        default: "accueil@suivisante.mg,technique@suivisante.mg,compta@suivisante.mg,sante@suivisante.mg,contact.sanlam@sanlam.mg,portail.sanlam@suivisante.mg"
+        default: "accueil@innova.mg,technique@innova.mg,compta@innova.mg,sante@innova.mg,contact.sanlam@sanlam.mg,portail.sanlam@innova.mg"
       categorie:
         description: "Catégorie du mot de passe à tester"
         type: choice
@@ -76,7 +76,7 @@ jobs:
           IFS=',' read -ra EMAILS <<< "${{ inputs.emails }}"
           BYP=()
           if [ -n "${VERCEL_PROTECTION_BYPASS:-}" ]; then BYP=(-H "x-vercel-protection-bypass: ${VERCEL_PROTECTION_BYPASS}"); fi
-          MDP_INTERNE="SuiviSante@2026"
+          MDP_INTERNE="InnovA@2026"
           MDP_EXTERNE="Contact@2026"
 
           tester() {

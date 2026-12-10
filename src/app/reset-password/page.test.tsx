@@ -45,7 +45,7 @@ describe('B-01 — validation e-mail du formulaire « Mot de passe oublié »', 
   it('accepte une adresse e-mail valide et envoie la demande (condition inversée avant correctif)', async () => {
     const fetchMock = stubFetchReponse(true);
     render(<ResetPasswordPage />);
-    await saisirEtSoumettre('utilisateur@suivisante.mg');
+    await saisirEtSoumettre('utilisateur@innova.mg');
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/auth/forgot-password',
@@ -53,7 +53,7 @@ describe('B-01 — validation e-mail du formulaire « Mot de passe oublié »', 
       ),
     );
     expect((fetchMock.mock.calls[0] as unknown[])[1]).toMatchObject({
-      body: JSON.stringify({ email: 'utilisateur@suivisante.mg' }),
+      body: JSON.stringify({ email: 'utilisateur@innova.mg' }),
     });
     expect(await screen.findByText('Lien envoyé')).toBeInTheDocument();
     expect(screen.queryByText('Veuillez saisir une adresse e-mail valide.')).not.toBeInTheDocument();

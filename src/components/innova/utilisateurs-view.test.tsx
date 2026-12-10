@@ -30,7 +30,7 @@ beforeAll(() => {
 
 const utilisateurs = [
   {
-    id: 'u1', email: 'rakoto@suivisante.mg', nom: 'Rakoto Jean', role: 'ADMINISTRATEUR',
+    id: 'u1', email: 'rakoto@innova.mg', nom: 'Rakoto Jean', role: 'ADMINISTRATEUR',
     roleLabel: 'Administrateur', actif: true, avatar: null, dernierLogin: '2026-10-29 08:00',
     failedAttempts: null, lockoutUntil: null, createdAt: '2025-06-01T09:00:00Z',
     updatedAt: '2025-06-01T09:00:00Z', liaisonExterne: null,
@@ -116,7 +116,7 @@ describe('Utilisateurs — statistiques et tableau', () => {
     await screen.findByText('Rakoto Jean');
 
     const table = screen.getByRole('table');
-    expect(within(table).getByText('rakoto@suivisante.mg')).toBeInTheDocument();
+    expect(within(table).getByText('rakoto@innova.mg')).toBeInTheDocument();
     expect(within(table).getByText('Administrateur')).toBeInTheDocument();
     expect(within(table).getByText('contact@cnaps.mg')).toBeInTheDocument();
     expect(within(table).getByText('Entreprise Cliente')).toBeInTheDocument();
@@ -288,7 +288,7 @@ describe('Utilisateurs — création et édition', () => {
 
     await user.click(screen.getByRole('button', { name: /Nouvel utilisateur/ }));
     await user.type(screen.getByLabelText('Nom complet'), 'Nouvel User');
-    await user.type(screen.getByLabelText('Adresse e-mail'), 'nouvel@suivisante.mg');
+    await user.type(screen.getByLabelText('Adresse e-mail'), 'nouvel@innova.mg');
     await user.type(screen.getByLabelText(/Mot de passe/), 'MotDePasse1');
     await user.click(screen.getByRole('button', { name: /Creer l'utilisateur/ }));
 
@@ -299,7 +299,7 @@ describe('Utilisateurs — création et édition', () => {
       expect(post).toBeDefined();
       const body = JSON.parse((post![1] as RequestInit).body as string);
       expect(body.nom).toBe('Nouvel User');
-      expect(body.email).toBe('nouvel@suivisante.mg');
+      expect(body.email).toBe('nouvel@innova.mg');
       expect(body.password).toBe('MotDePasse1');
       expect(body.role).toBe('ACCUEIL'); // valeur par défaut du formulaire
     });
@@ -313,13 +313,13 @@ describe('Utilisateurs — création et édition', () => {
     await screen.findByText('Rakoto Jean');
 
     // Bouton d'édition de la ligne de l'utilisateur u1
-    const rowU1 = screen.getByText('rakoto@suivisante.mg').closest('tr') as HTMLElement;
+    const rowU1 = screen.getByText('rakoto@innova.mg').closest('tr') as HTMLElement;
     await user.click(within(rowU1).getByRole('button', { name: /Modifier l'utilisateur/ }));
 
     // Titre du dialogue (unique : le tableau n'affiche pas ce libellé)
     expect(screen.getByText("Modifier l'utilisateur")).toBeInTheDocument();
     expect(screen.getByLabelText('Nom complet')).toHaveValue('Rakoto Jean');
-    expect(screen.getByLabelText('Adresse e-mail')).toHaveValue('rakoto@suivisante.mg');
+    expect(screen.getByLabelText('Adresse e-mail')).toHaveValue('rakoto@innova.mg');
     expect(screen.getByLabelText(/Mot de passe/)).not.toBeRequired();
 
     await user.click(screen.getByRole('button', { name: /Enregistrer/ }));

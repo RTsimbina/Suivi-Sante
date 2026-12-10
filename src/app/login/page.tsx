@@ -423,7 +423,7 @@ function FormulaireLogin() {
                       <Input
                         id="email"
                         type="email"
-                        placeholder="nom@suivisante.mg"
+                        placeholder="nom@innova.mg"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         className="h-13 rounded-xl border-slate-200 bg-slate-50 pl-12 text-sm transition-all placeholder:text-slate-400 focus-visible:border-blue-500 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-blue-500/10 dark:border-slate-700 dark:bg-slate-800 dark:focus-visible:bg-slate-800"
