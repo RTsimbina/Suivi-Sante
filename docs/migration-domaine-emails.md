@@ -21,27 +21,43 @@ Cette procédure prépare la bascule vers un domaine de la marque (par exemple
    tous les comptes — prévenir les utilisateurs (les anciens emails ne sont
    plus des identifiants valides après la bascule).
 
-## 2. Bascule de la base de production
+## 2. Exécution de la bascule (workflow gardienné)
 
-1. Positionner le secret d'environnement de l'installation :
-   `SEED_EMAIL_DOMAIN=innova.mg` (dans les secrets d'environnement utilisés
-   par l'installation / la recréation de base).
-2. Déclencher la recréation de base gardiennée (workflow « Recréer la base de
-   production », sauvegarde préalable automatique en `innova-*.dump`) :
-   au moment de l'installation, le seed migre automatiquement les emails des
-   deux domaines source connus (`@smartflow.mg` et `@suivisante.mg`) vers
-   `@innova.mg`. La migration est idempotente : ré-exécuter avec le même
-   domaine ne réécrit rien.
-3. Mettre à jour le catalogue des comptes de démonstration : le domaine des
-   emails de démonstration est défini dans les outils d'exploitation
-   (`prisma/seed-demo.ts`, constantes de `src/components/innova/…` affichées
-   sur la page de connexion et assertions de tests associées). Remplacer
-   `suivisante.mg` par le domaine cible dans ces constantes, puis re-déclencher
-   « Activer l'environnement de démonstration » pour recréer les comptes démo
-   et le build d'affichage.
-4. Vérifier la connexion d'un compte de chaque rôle avec le nouvel email
-   (page de connexion, comptes affichés) et l'envoi réel d'un email sortant
-   (le domaine doit être validé dans Resend avant toute bascule).
+La bascule est automatisée par le workflow
+« Emails — bascule du domaine des identifiants »
+(`.github/workflows/migrer-domaine-emails.yml`), en deux modes :
+
+1. **PRÉPARER** (aucune donnée touchée, relançable à volonté) : crée le
+   domaine dans le compte Resend de la plateforme (API, secret
+   `MAIL_API_KEY`), affiche les enregistrements DNS à publier chez le
+   registrar (Cloudflare) — MX, SPF, DKIM — et sonde le statut de
+   vérification. Publier les records affichés dans la zone Cloudflare du
+   domaine, puis relancer en PRÉPARER jusqu'à « verified ».
+2. **BASCULER** (confirmation exacte « BASCULER-EMAILS » exigée) : vérifie le
+   statut « verified » chez Resend, prend une sauvegarde pg_dump vérifiée
+   (`innova-*.dump`), applique l'UPDATE SQL des identifiants — règle
+   identique au seed ARC-01 (remplacement du seul suffixe, emails déjà au
+   domaine cible ignorés, comptages avant/après vérifiés) — positionne la
+   variable Vercel `SEED_EMAIL_DOMAIN`, committe le catalogue de
+   démonstration et les tests (`@ancien → @cible`), redéploie la production
+   et exécute les contrôles post-bascule (`/api/health`, affichage /login).
+
+Champ d'application : les identifiants de connexion des comptes et
+l'affichage du catalogue de démonstration. La bascule du domaine d'ENVOI
+reste manuelle et suit les records du mode PRÉPARER : domaine d'envoi dans
+Resend, variable `SMTP_FROM` (env Vercel) et tests de configuration DNS
+(`src/lib/mail/resend.test.ts`, `src/lib/mail/dns.test.ts`) — aucune donnée
+d'application n'est affectée par cette deuxième étape.
+
+La recréation de base par dump n'est PAS requise pour la bascule : le seed
+ARC-01 (`SEED_EMAIL_DOMAIN`) et l'UPDATE SQL du workflow appliquent la même
+règle idempotente sur la base existante.
+
+Domaine de marque sur Vercel : attacher le domaine au projet « innova » avec
+le workflow « Vercel — liaison du domaine de marque »
+(`.github/workflows/lier-domaine-vercel.yml`), publier les records Vercel
+dans la zone Cloudflare, puis (domaine vérifié) activer l'option de mise à
+jour du secret `VERCEL_APP_URL`.
 
 ## 3. Outils d'exploitation (déjà dé-couplés)
 

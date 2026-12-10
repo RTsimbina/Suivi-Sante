@@ -1,0 +1,120 @@
+# ─── Vercel — liaison du domaine de marque au projet ────────────────────────
+#
+# Attache le domaine de marque (ex. innova.mg) au projet Vercel « innova »
+# comme domaine de production personnalisé :
+#   1. POST /v9/projects/{id}/domains — si le domaine y figure déjà, son
+#      statut est récupéré ;
+#   2. affichage des enregistrements DNS à publier chez le registrar
+#      (Cloudflare) — apex : A 76.76.21.21, sous-domaines : CNAME
+#      cname.vercel-dns.com (les valeurs exactes sont celles de la réponse
+#      de l'API) ;
+#   3. sondage du statut de vérification (relancer après publication DNS).
+#
+# Optionnel (input maj_secret_app_url = OUI, exécuté UNIQUEMENT si le domaine
+# est vérifié) : met à jour le secret GitHub VERCEL_APP_URL vers l'URL de
+# marque — les workflows de vérification utiliseront ensuite https://innova.mg.
+#
+# Lancer : GitHub → Actions → « Vercel — liaison du domaine de marque »
+# → Run workflow. ────────────────────────────────────────────────────────────
+
+name: "Vercel — liaison du domaine de marque"
+
+on:
+  workflow_dispatch:
+    inputs:
+      domaine:
+        description: "Domaine de marque à attacher au projet Vercel"
+        required: true
+        default: "innova.mg"
+      maj_secret_app_url:
+        description: "Mettre à jour le secret VERCEL_APP_URL après vérification (OUI/NON)"
+        required: true
+        default: "NON"
+        type: choice
+        options:
+          - NON
+          - OUI
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lier-domaine-vercel
+
+jobs:
+  lier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Attachement du domaine au projet Vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          DOMAINE: ${{ inputs.domaine }}
+        run: |
+          set -euo pipefail
+          [ -n "${VERCEL_TOKEN:-}" ] && [ -n "${VERCEL_PROJECT_ID:-}" ] || {
+            echo "::error::Secrets VERCEL_TOKEN / VERCEL_PROJECT_ID absents."; exit 1; }
+          HTTP=$(curl -sS -o /tmp/vdomain.json -w "%{http_code}" -X POST \
+            -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" \
+            "https://api.vercel.com/v9/projects/${VERCEL_PROJECT_ID}/domains" \
+            -d "{\"name\":\"${DOMAINE}\"}")
+          echo "POST /projects/{id}/domains → HTTP ${HTTP}"
+          if [ "${HTTP}" != "200" ] && [ "${HTTP}" != "409" ]; then
+            echo "::error::L'API Vercel a refusé l'attachement — inspecter la réponse :"
+            head -c 500 /tmp/vdomain.json; echo
+            exit 1
+          fi
+          [ "${HTTP}" = "409" ] && echo "Domaine déjà attaché au projet — statut ci-dessous."
+          python3 - <<'PY'
+          import json, os
+          d = json.load(open('/tmp/vdomain.json'))
+          dom = d.get('name') or os.environ['DOMAINE']
+          print(f"Domaine : {dom}")
+          for v in d.get('verification', []):
+              print(f"  vérification : {v.get('type')} {v.get('domain')} → {v.get('value')}"
+                    f" ({v.get('reason') or 'ok'})")
+          if d.get('verified') is True:
+              print("✅ Domaine vérifié et servi.")
+          else:
+              print("⏳ En attente de vérification — publier les records chez le registrar (Cloudflare) :")
+              print("    apex      : A     76.76.21.21")
+              print("    sous-doms : CNAME cname.vercel-dns.com")
+              print("    (les valeurs exactes restent celles de la réponse de vérification ci-dessus)")
+          print("Relancer ce workflow après publication DNS pour confirmer, puis activer « maj_secret_app_url ».")
+          PY
+          shred -u /tmp/vdomain.json 2>/dev/null || rm -f /tmp/vdomain.json
+
+      - name: Statut du domaine (sondage)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          DOMAINE: ${{ inputs.domaine }}
+        run: |
+          set -euo pipefail
+          CODE=$(curl -sS -o /tmp/vstat.json -w "%{http_code}" \
+            -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v9/projects/${VERCEL_PROJECT_ID}/domains/${DOMAINE}")
+          echo "GET domains/${DOMAINE} → HTTP ${CODE}"
+          [ "${CODE}" = "200" ] || { head -c 300 /tmp/vstat.json; echo; exit 1; }
+          printf '%s' "$(cat /tmp/vstat.json)" | python3 -c "import json,sys; d=json.load(sys.stdin); print('Statut :', d.get('name'), '— verified =', d.get('verified'))"
+          shred -u /tmp/vstat.json 2>/dev/null || rm -f /tmp/vstat.json
+
+      - name: Mise à jour du secret VERCEL_APP_URL (optionnel)
+        if: inputs.maj_secret_app_url == 'OUI'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          DOMAINE: ${{ inputs.domaine }}
+          GH_TOKEN: ${{ secrets.GH_SECRETS_WRITER }}
+        run: |
+          set -euo pipefail
+          ETAT=$(curl -sS -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v9/projects/${VERCEL_PROJECT_ID}/domains/${DOMAINE}" \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); print('verifie' if d.get('verified') else 'attente')")
+          if [ "$ETAT" != "verifie" ]; then
+            echo "::error::Domaine pas encore vérifié — le secret VERCEL_APP_URL ne doit pointer dessus qu'après vérification."
+            exit 1
+          fi
+          gh secret set VERCEL_APP_URL --repo RTsimbina/InnovA --body "https://${DOMAINE}"
+          echo "✅ Secret VERCEL_APP_URL mis à jour : https://${DOMAINE}"

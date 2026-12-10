@@ -1,0 +1,294 @@
+# ─── Emails — bascule du domaine des identifiants (PRÉPARER / BASCULER) ─────
+#
+# Bascule des identifiants de connexion des comptes vers un nouveau domaine
+# (ex. @suivisante.mg → @innova.mg). Précédent : @smartflow.mg → @suivisante.mg
+# (seed ARC-01, src/lib/seed/installation.ts — SEED_EMAIL_DOMAIN paramétrable).
+#
+# Champ d'application : les EMAILS DES COMPTES (identifiants de connexion) et
+# le catalogue de démonstration affiché sur /login. Le domaine d'ENVOI
+# (configuration Resend, SMTP_FROM, tests DNS) est géré séparément — voir
+# docs/migration-domaine-emails.md.
+#
+# MODE PRÉPARER (aucune donnée touchée, relançable à volonté) :
+#   1. crée le domaine dans le compte Resend de la plateforme (API — secret
+#      MAIL_API_KEY) ; si le domaine y figure déjà, il est récupéré ;
+#   2. affiche les enregistrements DNS à publier chez le registrar
+#      (Cloudflare) : MX, SPF, DKIM ;
+#   3. sonde le statut de vérification. Après publication des records chez le
+#      registrar, relancer en PRÉPARER pour confirmer « verified ».
+#
+# MODE BASCULER (gardienné, confirmation obligatoire) :
+#   1. exigences : confirmation exacte « BASCULER-EMAILS » + domaine cible
+#      vérifié chez Resend — sinon échec explicite, rien n'est modifié ;
+#   2. sauvegarde pg_dump VÉRIFIÉE de production (innova-*.dump) préalable ;
+#   3. UPDATE SQL des identifiants — règle identique au seed ARC-01
+#      (remplacement du seul suffixe, emails déjà au domaine cible ignorés),
+#      comptages avant/après affichés et vérifiés ;
+#   4. upsert de la variable Vercel SEED_EMAIL_DOMAIN = domaine cible (les
+#      installations futures suivront le même domaine) ;
+#   5. commit du catalogue de démonstration et des tests (emails @ancien →
+#      @cible), push sur main, redéploiement production ;
+#   6. contrôles post-bascule : /login affiche le nouveau domaine,
+#      /api/health répond.
+#
+# ⚠️ IMPACT UTILISATEUR : les identifiants de connexion changent — prévenir
+#    les utilisateurs AVANT la bascule (l'ancien email n'est plus un
+#    identifiant de connexion ; le mot de passe est inchangé).
+#    Réversibilité : relancer en BASCULER avec domaine_cible = ancien domaine.
+#
+# Lancer : GitHub → Actions → « Emails — bascule du domaine des identifiants »
+# → Run workflow. ────────────────────────────────────────────────────────────
+
+name: "Emails — bascule du domaine des identifiants"
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "PRÉPARER : domaine chez Resend + records à publier — BASCULER : migration des identifiants"
+        required: true
+        default: "PRÉPARER"
+        type: choice
+        options:
+          - PRÉPARER
+          - BASCULER
+      domaine_cible:
+        description: "Domaine cible (enregistré chez le registrar, DNS géré par l'opérateur)"
+        required: true
+        default: "innova.mg"
+      ancien_domaine:
+        description: "Domaine actuel des identifiants (source de la migration)"
+        required: true
+        default: "suivisante.mg"
+      confirmation:
+        description: "BASCULER uniquement : taper exactement BASCULER-EMAILS"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: migrer-domaine-emails
+  cancel-in-progress: false
+
+jobs:
+  preparer:
+    if: inputs.mode == 'PRÉPARER'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Domaine chez Resend (création idempotente) + records à publier
+        env:
+          MAIL_API_KEY: ${{ secrets.MAIL_API_KEY }}
+          DOMAINE: ${{ inputs.domaine_cible }}
+        run: |
+          set -euo pipefail
+          [ -n "${MAIL_API_KEY:-}" ] || { echo "::error::Secret MAIL_API_KEY absent."; exit 1; }
+          echo "Domaine cible : ${DOMAINE}"
+          HTTP=$(curl -sS -o /tmp/resend-dom.json -w "%{http_code}" -X POST \
+            -H "Authorization: Bearer $MAIL_API_KEY" -H "Content-Type: application/json" \
+            "https://api.resend.com/domains" -d "{\"name\":\"${DOMAINE}\"}")
+          echo "POST /domains → HTTP ${HTTP}"
+          if [ "${HTTP}" = "422" ] || [ "${HTTP}" = "409" ]; then
+            echo "Domaine déjà présent dans Resend — récupération de l'existant."
+            HTTP=$(curl -sS -o /tmp/resend-list.json -w "%{http_code}" \
+              -H "Authorization: Bearer $MAIL_API_KEY" "https://api.resend.com/domains")
+            [ "${HTTP}" = "200" ] || { echo "::error::GET /domains → HTTP ${HTTP}"; head -c 300 /tmp/resend-list.json; echo; exit 1; }
+            python3 - <<'PY'
+            import json, os
+            dom = os.environ['DOMAINE']
+            items = json.load(open('/tmp/resend-list.json')).get('data', [])
+            trouves = [x for x in items if x.get('name') == dom]
+            if trouves:
+                json.dump(trouves[0], open('/tmp/resend-dom.json', 'w'))
+            else:
+                print(f"⚠️ Le domaine {dom} ne figure pas dans la liste Resend — vérifier le compte.")
+            PY
+          elif [ "${HTTP}" != "201" ]; then
+            echo "::error::POST /domains → HTTP ${HTTP} (clé MAIL_API_KEY valable pour Resend ?)"
+            head -c 300 /tmp/resend-dom.json; echo
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json, os
+          d = json.load(open('/tmp/resend-dom.json'))
+          dom_id = d.get('id', '')
+          print(f"Domaine Resend : {d.get('name')} — statut : {d.get('status')} (id {dom_id})")
+          with open('/tmp/dom-id.txt', 'w') as f:
+              f.write(dom_id)
+          recs = d.get('records') or []
+          if recs:
+              print("\nEnregistrements DNS à publier chez le registrar (Cloudflare) :")
+              for r in recs:
+                  prio = r.get('priority')
+                  print(f"  - {r.get('record')}/{r.get('type')}  {r.get('name') or '@'}  →  {r.get('value')}"
+                        + (f"  (priorité {prio})" if prio else ""))
+          else:
+              print("\n⚠️ Records indisponibles via l'API pour un domaine existant — les lire dans l'UI Resend (Domains).")
+          print("\nÉtape suivante : publier ces records chez le registrar, puis relancer ce workflow en PRÉPARER pour vérifier « verified ».")
+          PY
+          shred -u /tmp/resend-dom.json /tmp/resend-list.json 2>/dev/null || rm -f /tmp/resend-dom.json /tmp/resend-list.json
+
+      - name: Statut de vérification chez Resend
+        env:
+          MAIL_API_KEY: ${{ secrets.MAIL_API_KEY }}
+        run: |
+          set -euo pipefail
+          ID=$(cat /tmp/dom-id.txt 2>/dev/null || true)
+          if [ -z "$ID" ]; then echo "Statut déjà affiché ci-dessus."; exit 0; fi
+          curl -sS -H "Authorization: Bearer $MAIL_API_KEY" "https://api.resend.com/domains/$ID" \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); print(f\"Statut : {d.get('status')} — « verified » requis avant la bascule (mode BASCULER).\")"
+          shred -u /tmp/dom-id.txt 2>/dev/null || rm -f /tmp/dom-id.txt
+
+  basculer:
+    if: inputs.mode == 'BASCULER'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DECLENCHEUR: "migrer-domaine-emails BASCULER (acteur : ${{ github.triggering_actor }})"
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Garde-fou de confirmation
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.confirmation }}" != "BASCULER-EMAILS" ]; then
+            echo "::error::Confirmation invalide — taper exactement BASCULER-EMAILS dans l'input « confirmation »."
+            exit 1
+          fi
+          echo "Acquittement BASCULER-EMAILS reçu (acteur : ${{ github.triggering_actor }})."
+
+      - name: Vérifier que le domaine cible est vérifié chez Resend
+        env:
+          MAIL_API_KEY: ${{ secrets.MAIL_API_KEY }}
+          DOMAINE: ${{ inputs.domaine_cible }}
+        run: |
+          set -euo pipefail
+          HTTP=$(curl -sS -o /tmp/resend-list.json -w "%{http_code}" \
+            -H "Authorization: Bearer $MAIL_API_KEY" "https://api.resend.com/domains")
+          [ "${HTTP}" = "200" ] || { echo "::error::GET /domains → HTTP ${HTTP}"; exit 1; }
+          python3 - "$DOMAINE" <<'PY'
+          import json, sys
+          dom = sys.argv[1]
+          items = json.load(open('/tmp/resend-list.json')).get('data', [])
+          cibles = [x for x in items if x.get('name') == dom]
+          statut = cibles[0].get('status') if cibles else None
+          if statut != 'verified':
+              print(f"::error::Le domaine {dom} est « {statut or 'absent'} » chez Resend — « verified » exigé."
+                    " Publier les records DNS (mode PRÉPARER les affiche) puis relancer.")
+              sys.exit(1)
+          print(f"✅ Domaine {dom} vérifié chez Resend.")
+          PY
+          shred -u /tmp/resend-list.json 2>/dev/null || rm -f /tmp/resend-list.json
+
+      - name: Client PostgreSQL
+        run: |
+          sudo apt-get update -qq >/dev/null 2>&1 || true
+          sudo apt-get install -y -qq postgresql-client >/dev/null 2>&1
+          psql --version
+
+      - name: Garde structurelle de l'URI de production
+        run: |
+          set -euo pipefail
+          if [ -z "${DATABASE_URL:-}" ]; then echo "::error::Secret DATABASE_URL absent."; exit 1; fi
+          echo "::add-mask::$DATABASE_URL"
+          if ! echo "$DATABASE_URL" | grep -qE '^postgresql(\+[a-z]+)?://[^@]+@ep-[a-z0-9-]+(\.pooler)?\.neon\.tech/[^/?]+'; then
+            echo "::error::L'URI ne ressemble pas à une URI Neon valide (forme masquée)."; exit 1
+          fi
+          DIRECT_URI="$(echo "$DATABASE_URL" | sed -E -e 's/-pooler\././' -e 's/\?channel_binding=[^&]*&*/?/' -e 's/\?$//' -e 's/&channel_binding=[^&]*//g' -e 's/([?&])sslmode=[^&]*/\1sslmode=require/')"
+          echo "::add-mask::$DIRECT_URI"
+          echo "DIRECT_URI=$DIRECT_URI" >> "$GITHUB_ENV"
+
+      - name: Sauvegarde pg_dump VÉRIFIÉE (préalable obligatoire)
+        env:
+          DATABASE_URL: ${{ env.DIRECT_URI }}
+        run: bash scripts/backup-db.sh
+
+      - name: UPDATE SQL des identifiants (règle ARC-01) + comptages vérifiés
+        env:
+          DATABASE_URL: ${{ env.DIRECT_URI }}
+          ANCIEN: ${{ inputs.ancien_domaine }}
+          CIBLE: ${{ inputs.domaine_cible }}
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tA \
+            -c "SELECT 'identifiants @' || '$ANCIEN' || ' à migrer : ' || count(*) FROM \"Utilisateur\" WHERE email LIKE '%@$ANCIEN';" \
+            -c "SELECT 'identifiants déjà @$CIBLE : ' || count(*) FROM \"Utilisateur\" WHERE email LIKE '%@$CIBLE';"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -c "UPDATE \"Utilisateur\" SET email = regexp_replace(email, '@$ANCIEN$', '@$CIBLE') WHERE email LIKE '%@$ANCIEN' AND email NOT LIKE '%@$CIBLE';"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tA \
+            -c "SELECT 'contrôle — restants @$ANCIEN : ' || count(*) FROM \"Utilisateur\" WHERE email LIKE '%@$ANCIEN';" \
+            -c "SELECT 'contrôle — total @$CIBLE : ' || count(*) FROM \"Utilisateur\" WHERE email LIKE '%@$CIBLE';"
+          RESTE=$(psql "$DATABASE_URL" -tA -c "SELECT count(*) FROM \"Utilisateur\" WHERE email LIKE '%@$ANCIEN';")
+          [ "$RESTE" = "0" ] || { echo "::error::Des identifiants @$ANCIEN subsistent — ne pas continuer."; exit 1; }
+          echo "✅ Migration des identifiants appliquée (le mot de passe est inchangé)."
+
+      - name: Upsert de la variable Vercel SEED_EMAIL_DOMAIN
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          CIBLE: ${{ inputs.domaine_cible }}
+        run: |
+          set -euo pipefail
+          HTTP=$(curl -sS -o /tmp/upsert.json -w "%{http_code}" -X POST \
+            -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" \
+            "https://api.vercel.com/v10/projects/${VERCEL_PROJECT_ID}/env?upsert=true" \
+            -d '[{"key":"SEED_EMAIL_DOMAIN","value":"'"$CIBLE"'","target":["production"]}]')
+          echo "Upsert env Vercel SEED_EMAIL_DOMAIN → HTTP ${HTTP}"
+          [ "${HTTP}" = "200" ] || { head -c 300 /tmp/upsert.json; echo; exit 1; }
+          shred -u /tmp/upsert.json 2>/dev/null || rm -f /tmp/upsert.json
+
+      - name: Commit du catalogue de démonstration et des tests (@ancien → @cible)
+        run: |
+          set -euo pipefail
+          ANCIEN_ECHAP=$(printf '%s' "${{ inputs.ancien_domaine }}" | sed 's/\./\\./g')
+          CIBLE="${{ inputs.domaine_cible }}"
+          grep -rl "@${{ inputs.ancien_domaine }}" src scripts prisma docs 2>/dev/null > /tmp/fichiers.txt || true
+          [ -s /tmp/fichiers.txt ] || { echo "Aucun fichier à mettre à jour."; exit 0; }
+          xargs -a /tmp/fichiers.txt sed -i "s/@${ANCIEN_ECHAP}/@${CIBLE}/g"
+          rm -f /tmp/fichiers.txt
+          git config user.name "InnovA Ops"
+          git config user.email "ops@innova.mg"
+          git add -A
+          git commit -m "feat(domains): bascule des identifiants vers @${CIBLE} (catalogue démo, tests, docs)"
+          git push origin main
+
+      - name: Redéploiement production
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          SHA=$(git ls-remote "https://github.com/RTsimbina/InnovA" refs/heads/main | cut -f1)
+          echo "Déploiement production depuis main @ ${SHA:0:12}…"
+          DEP=$(curl -sS -X POST "https://api.vercel.com/v13/deployments" \
+            -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" \
+            -d "{\"name\":\"${VERCEL_PROJECT_ID}\",\"target\":\"production\",\"gitSource\":{\"type\":\"github\",\"org\":\"RTsimbina\",\"repo\":\"InnovA\",\"ref\":\"${SHA}\"}}")
+          DPL_ID=$(printf '%s' "$DEP" | python3 -c "import json,sys; print(json.load(sys.stdin).get('id',''))")
+          [ -n "$DPL_ID" ] || { printf '%s' "$DEP" | head -c 400; echo; exit 1; }
+          for i in $(seq 1 60); do
+            ETAT=$(curl -sS -H "Authorization: Bearer $VERCEL_TOKEN" \
+              "https://api.vercel.com/v13/deployments/${DPL_ID}" \
+              | python3 -c "import json,sys; print(json.load(sys.stdin).get('readyState',''))")
+            echo "  [$i] readyState=$ETAT"
+            case "$ETAT" in READY) break;; ERROR|CANCELED) echo "::error::Déploiement $ETAT"; exit 1;; esac
+            sleep 10
+          done
+
+      - name: Contrôles post-bascule
+        env:
+          URL_APP: https://smart-flow-ia.vercel.app
+          CIBLE: ${{ inputs.domaine_cible }}
+        run: |
+          set -euo pipefail
+          H=$(curl -sS --max-time 30 -o /dev/null -w "%{http_code}" "$URL_APP/api/health")
+          echo "GET /api/health → HTTP ${H} (attendu 200)"
+          [ "${H}" = "200" ] || exit 1
+          N=$(curl -sS --max-time 30 "$URL_APP/login" | grep -oE "[a-z0-9.-]+@[a-z0-9.-]+\.[a-z]{2,}" | grep -c "@${CIBLE}$" || true)
+          echo "Identifiants @$CIBLE affichés sur /login : ${N}"
+          [ "${N}" -gt 0 ] || { echo "::error::Le catalogue démo @$CIBLE n'apparaît pas sur /login — vérifier le déploiement."; exit 1; }
+          echo "✅ Bascule terminée. Rappels : prévenir les utilisateurs (nouveaux identifiants) ;"
+          echo "   mettre à jour les identités des scripts d'exploitation locaux ;"
+          echo "   la bascule du domaine d'ENVOI (SMTP_FROM / Resend) suit la procédure docs/migration-domaine-emails.md §2."
