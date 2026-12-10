@@ -429,12 +429,13 @@
 }
 
 /* Variante bandeau de la page de connexion : voile bleu nuit DÉGRADÉ —
-   dense en haut à gauche (zone des titres blancs), plus léger vers la droite
-   et le bas pour rendre la photo identifiable ; cercles décoratifs inchangés. */
+   dense en haut à gauche (zone des titres blancs), nettement plus léger
+   vers la droite et le bas pour rendre la photo identifiable (silhouette et
+   ciel reconnaissables) ; cercles décoratifs inchangés. */
 .bandeau-connexion {
   background-color: #0b1230;
   background-image:
-    linear-gradient(135deg, rgba(2, 6, 23, 0.84) 0%, rgba(3, 10, 34, 0.66) 50%, rgba(8, 26, 82, 0.4) 100%),
+    linear-gradient(135deg, rgba(2, 6, 23, 0.78) 0%, rgba(3, 10, 34, 0.56) 50%, rgba(10, 30, 90, 0.32) 100%),
     url('/images/bandeau-innova.jpg');
   background-size: cover, cover;
   background-position: center, center;

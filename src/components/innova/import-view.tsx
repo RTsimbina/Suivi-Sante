@@ -191,7 +191,7 @@ export default function ImportView() {
     <div className="space-y-6">
 
       {/* ── EN-TÊTE : Deux flux métier (bandeau InnovA, figé) ── */}
-      <div className="bandeau-innova sticky top-0 z-20 rounded-xl border px-4 py-3 shadow-sm">
+      <div className="bandeau-innova sticky -top-4 md:-top-6 z-20 rounded-xl border px-4 py-3 shadow-sm">
         <h2 className="text-lg font-semibold flex items-center gap-2 mb-1">
           <ClipboardList className="size-5 text-brand-600" />
           Accueil — Enregistrement des dossiers

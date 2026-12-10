@@ -73,7 +73,7 @@ export default function SanteView() {
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
       {/* En-tête (bandeau InnovA, figé) */}
-      <div className="bandeau-innova sticky top-0 z-20 rounded-xl border px-4 py-3 shadow-sm">
+      <div className="bandeau-innova sticky -top-4 md:-top-6 z-20 rounded-xl border px-4 py-3 shadow-sm">
         <h2 className="text-lg font-semibold flex items-center gap-2">
           <HeartPulse className="h-5 w-5 text-brand-600" />
           Contrôle Santé — Vérification Assuré
