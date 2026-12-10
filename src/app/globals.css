@@ -387,45 +387,54 @@
 
 /* ═══ Bandeau InnovA — image d'arrière-plan des en-têtes ══════════════════
    Identité graphique partagée par TOUS les en-têtes de la plateforme (coque
-   interne, portails client/entreprise et prestataire, en-têtes de vues) :
-   l'image de marque (ciel bleu + silhouette) sous un voile du bleu
-   institutionnel #0C42A0.
-   background-size: cover + background-position: center → l'image conserve ses
-   proportions et son rendu, sans déformation, avec un recadrage adaptatif à
-   la taille de chaque écran. Le voile garantit le contraste des titres blancs
-   et des boutons. Intégration exclusivement décorative (CSS) : aucune donnée
-   ni fonctionnalité n'est affectée. */
+   interne, portails client/entreprise et prestataire, en-têtes de vues).
+   Design clair, image IDENTIFIABLE (et non abstraite) :
+   • la photo (ciel + silhouette) est affichée ENTIÈRE à droite du bandeau,
+     à hauteur du bandeau (« auto 100 % ») : aucune déformation, aucun
+     recadrage, proportions conservées — la silhouette et le ciel restent
+     reconnaissables ;
+   • un voile clair dégradé (bleu-blanc) éclaircit la zone de texte à gauche
+     et s'estompe vers la droite pour laisser voir la photo ;
+   • le texte est bleu marine institutionnel #0C42A0 (codé en dur : le
+     bandeau reste clair en mode sombre aussi, --primary passe à #3B72D6
+     la nuit) — contraste fort sur les zones claires ;
+   • backdrop-filter floute le contenu qui défile SOUS les en-têtes figés
+     (sticky) — effet verre dépoli ; la photo du bandeau, elle, reste nette.
+   Intégration exclusivement décorative (CSS) : aucune donnée ni
+   fonctionnalité n'est affectée. */
 .bandeau-innova {
+  background-color: #e9f1ff;
   background-image:
-    linear-gradient(rgba(12, 66, 160, 0.88), rgba(12, 66, 160, 0.84)),
+    linear-gradient(to right, rgba(233, 241, 255, 0.97) 0%, rgba(233, 241, 255, 0.92) 45%, rgba(233, 241, 255, 0.6) 72%, rgba(233, 241, 255, 0.3) 100%),
     url('/images/bandeau-innova.jpg');
-  background-size: cover, cover;
-  background-position: center, center;
+  background-size: cover, auto 100%;
+  background-position: center, right center;
   background-repeat: no-repeat;
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.18);
+  color: #0c42a0;
+  border-color: rgba(12, 66, 160, 0.22);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
-/* Lisibilité des textes secondaires et de la marque bleue sur le voile */
-.bandeau-innova .text-muted-foreground { color: rgba(255, 255, 255, 0.75); }
-.bandeau-innova .text-brand-600 { color: #ffffff; }
-/* Boutons « outline » du bandeau (ex. ThemeToggle) : fond translucide blanc
-   au lieu du fond opaque clair (bg-background), libellé hérité blanc —
-   lisibilité garantie sur le voile, états de survol inclus. */
-.bandeau-innova .bg-background { background-color: rgba(255, 255, 255, 0.12); }
-.bandeau-innova .bg-background:hover { background-color: rgba(255, 255, 255, 0.22); }
+/* Lisibilité des textes secondaires sur le voile clair (marine adouci) */
+.bandeau-innova .text-muted-foreground { color: rgba(12, 66, 160, 0.72); }
+/* Boutons « outline » du bandeau (ex. ThemeToggle) : fond blanc translucide
+   et libellé marine hérité — lisibles sur le voile clair comme sur la photo ;
+   états de survol teintés bleu. */
+.bandeau-innova .bg-background { background-color: rgba(255, 255, 255, 0.65); }
+.bandeau-innova .bg-background:hover { background-color: rgba(255, 255, 255, 0.85); }
 .bandeau-innova .hover\:bg-accent:hover,
 .bandeau-innova .hover\:bg-muted:hover {
-  background-color: rgba(255, 255, 255, 0.2);
-  color: #ffffff;
+  background-color: rgba(12, 66, 160, 0.1);
+  color: #0c42a0;
 }
 
-/* Variante bandeau de la page de connexion : voile bleu nuit translucide
-   (univers nocturne de la connexion conservé, cercles décoratifs inchangés)
-   posé sur la même image de marque — assez léger pour laisser voir la
-   texture du ciel, assez dense pour le contraste du texte blanc. */
+/* Variante bandeau de la page de connexion : voile bleu nuit DÉGRADÉ —
+   dense en haut à gauche (zone des titres blancs), plus léger vers la droite
+   et le bas pour rendre la photo identifiable ; cercles décoratifs inchangés. */
 .bandeau-connexion {
+  background-color: #0b1230;
   background-image:
-    linear-gradient(rgba(2, 6, 23, 0.72), rgba(12, 26, 80, 0.64)),
+    linear-gradient(135deg, rgba(2, 6, 23, 0.84) 0%, rgba(3, 10, 34, 0.66) 50%, rgba(8, 26, 82, 0.4) 100%),
     url('/images/bandeau-innova.jpg');
   background-size: cover, cover;
   background-position: center, center;

@@ -190,13 +190,13 @@ export default function ImportView() {
   return (
     <div className="space-y-6">
 
-      {/* ── EN-TÊTE : Deux flux métier (bandeau InnovA) ── */}
-      <div className="bandeau-innova rounded-xl border px-4 py-3 shadow-sm">
-        <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-1">
+      {/* ── EN-TÊTE : Deux flux métier (bandeau InnovA, figé) ── */}
+      <div className="bandeau-innova sticky top-0 z-20 rounded-xl border px-4 py-3 shadow-sm">
+        <h2 className="text-lg font-semibold flex items-center gap-2 mb-1">
           <ClipboardList className="size-5 text-brand-600" />
           Accueil — Enregistrement des dossiers
         </h2>
-        <p className="text-sm text-white/75">
+        <p className="text-sm text-muted-foreground">
           Deux flux d&apos;entrée : les dossiers de remboursement des assurés et les règlements des prestataires.
           Chaque flux peut être enregistré par importation Excel ou par saisie manuelle.
         </p>
