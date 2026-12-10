@@ -408,13 +408,24 @@
 /* Lisibilité des textes secondaires et de la marque bleue sur le voile */
 .bandeau-innova .text-muted-foreground { color: rgba(255, 255, 255, 0.75); }
 .bandeau-innova .text-brand-600 { color: #ffffff; }
+/* Boutons « outline » du bandeau (ex. ThemeToggle) : fond translucide blanc
+   au lieu du fond opaque clair (bg-background), libellé hérité blanc —
+   lisibilité garantie sur le voile, états de survol inclus. */
+.bandeau-innova .bg-background { background-color: rgba(255, 255, 255, 0.12); }
+.bandeau-innova .bg-background:hover { background-color: rgba(255, 255, 255, 0.22); }
+.bandeau-innova .hover\:bg-accent:hover,
+.bandeau-innova .hover\:bg-muted:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
 
 /* Variante bandeau de la page de connexion : voile bleu nuit translucide
    (univers nocturne de la connexion conservé, cercles décoratifs inchangés)
-   posé sur la même image de marque. */
+   posé sur la même image de marque — assez léger pour laisser voir la
+   texture du ciel, assez dense pour le contraste du texte blanc. */
 .bandeau-connexion {
   background-image:
-    linear-gradient(rgba(2, 6, 23, 0.85), rgba(12, 26, 80, 0.78)),
+    linear-gradient(rgba(2, 6, 23, 0.72), rgba(12, 26, 80, 0.64)),
     url('/images/bandeau-innova.jpg');
   background-size: cover, cover;
   background-position: center, center;
