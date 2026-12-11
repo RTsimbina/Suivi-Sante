@@ -258,7 +258,11 @@ export const API_PERMISSIONS: Record<
   // échanges (membres internes). Chemin statique : la matrice est à base de
   // préfixes littéraux.
   '/api/dic': {
-    roles: ['ADMINISTRATEUR', 'SANTE', 'TECHNIQUE'],
+    // Workflow REÇU 2026-12 : le responsable du service TECHNIQUE (R2) lit
+    // les DIC pour dispatcher en connaissance de cause — la RÉPONSE reste
+    // gardée par la route (destinataire nommé + rôles habilités du
+    // destinataire, RESPONSABLE_SERVICE volontairement hors liste POST).
+    roles: ['ADMINISTRATEUR', 'SANTE', 'TECHNIQUE', 'RESPONSABLE_SERVICE'],
     // DG : consultation des demandes DIC dans le circuit dossiers — GET seul.
     readOnly: ['DIRECTION_GENERALE'],
     methods: {
