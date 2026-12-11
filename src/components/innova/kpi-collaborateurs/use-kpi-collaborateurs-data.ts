@@ -20,9 +20,10 @@ export interface KpiCollaborateurUI {
   traites: number;
   enCours: number;
   enRetard: number;
-  delaiMoyenPriseEnChargeMin: number | null;
-  tempsMoyenTraitementMin: number | null;
-  delaiMedianTraitementMin: number | null;
+  // Durées en JOURS fractionnaires (2 décimales) — unité homogène du module.
+  delaiMoyenPriseEnChargeJours: number | null;
+  tempsMoyenTraitementJours: number | null;
+  delaiMedianTraitementJours: number | null;
   tauxRespectDelais: number | null;
   tauxRetourCorrection: number | null;
   evolutionMensuelle: { mois: string; traites: number; tauxRespect: number | null }[];
@@ -39,9 +40,10 @@ export interface KpiPerfBundle {
     totalAffectes: number;
     enCours: number;
     enRetard: number;
-    delaiMoyenTraitementMin: number | null;
-    delaiMedianTraitementMin: number | null;
-    delaiMoyenResponsabiliteMin: number | null;
+    // Durées en JOURS fractionnaires (2 décimales) — unité homogène du module.
+    delaiMoyenTraitementJours: number | null;
+    delaiMedianTraitementJours: number | null;
+    delaiMoyenResponsabiliteJours: number | null;
     tauxRespectDelais: number | null;
     tauxRetourCorrection: number | null;
     parService: KpiServiceUI[];
@@ -50,8 +52,8 @@ export interface KpiPerfBundle {
     evolutionAnnuelle: { annee: string; traites: number; tauxRespect: number | null }[];
   };
   alertes: {
-    dossiersProches: { dossierId: string; numeroDossier: string; service: string; pourcentageObjectif: number }[];
-    dossiersDepasses: { dossierId: string; numeroDossier: string; service: string; pourcentageObjectif: number }[];
+    dossiersProches: { dossierId: string; numeroDossier: string; service: string; pourcentageObjectif: number; joursEcoules: number }[];
+    dossiersDepasses: { dossierId: string; numeroDossier: string; service: string; pourcentageObjectif: number; joursEcoules: number }[];
     accumulations: { service: string; nbOuverts: number; seuil: number }[];
     degradations: { service: string; tauxActuel: number; tauxPrecedent: number; seuil: number }[];
     hausseRetours: { service: string; taux: number; seuil: number }[];

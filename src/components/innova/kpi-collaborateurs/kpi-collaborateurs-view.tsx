@@ -51,7 +51,14 @@ const monthLabels: Record<string, string> = {
 };
 const labelMois = (v: string) => monthLabels[v.split('-')[1]] ?? v;
 
-const fmtMin = (v: number | null) => (v === null ? '—' : v.toLocaleString('fr-FR'));
+/**
+ * Durées du module : JOURS fractionnaires, unité homogène pour tous les
+ * collaborateurs et tous les services (0,5 jour = 12 h ; 1,25 jour = 30 h ;
+ * 3 jours). Les valeurs proviennent du moteur serveur (ms réels convertis
+ * en jours) — aucun autre usage des heures/minutes à l'affichage.
+ */
+const fmtJours = (v: number | null) =>
+  v === null ? '—' : `${v.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} ${v > 1 ? 'jours' : 'jour'}`;
 const fmtPct = (v: number | null) => (v === null ? '—' : `${v.toFixed(1)} %`);
 
 export default function KpiCollaborateursView() {
@@ -107,8 +114,8 @@ export default function KpiCollaborateursView() {
     { key: 'affectes', label: 'Dossiers affectés', val: p.totalAffectes, icon: FileText, color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-50 dark:bg-sky-950/40' },
     { key: 'enCours', label: 'En cours', val: p.enCours, icon: Timer, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-950/40' },
     { key: 'enRetard', label: 'En retard', val: p.enRetard, icon: AlertTriangle, color: 'text-red-600 dark:text-red-400', bg: 'bg-red-50 dark:bg-red-950/40' },
-    { key: 'delaiMoyen', label: 'Délai moyen (min)', val: p.delaiMoyenTraitementMin, icon: Clock, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-950/40', decimal: true },
-    { key: 'delaiMedian', label: 'Délai médian (min)', val: p.delaiMedianTraitementMin, icon: Clock, color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-50 dark:bg-sky-950/40', decimal: true },
+    { key: 'delaiMoyen', label: 'Délai moyen (jours)', val: p.delaiMoyenTraitementJours, icon: Clock, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-950/40', decimal: true, decimals: 2 },
+    { key: 'delaiMedian', label: 'Délai médian (jours)', val: p.delaiMedianTraitementJours, icon: Clock, color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-50 dark:bg-sky-950/40', decimal: true, decimals: 2 },
     { key: 'respect', label: 'Respect des délais', val: p.tauxRespectDelais, icon: Percent, color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-950/40', decimal: true, suffix: ' %' },
     { key: 'retours', label: 'Retours pour correction', val: p.tauxRetourCorrection, icon: TrendingUp, color: 'text-red-600 dark:text-red-400', bg: 'bg-red-50 dark:bg-red-950/40', decimal: true, suffix: ' %' },
   ];
@@ -163,7 +170,7 @@ export default function KpiCollaborateursView() {
                       <span className="text-xs text-muted-foreground font-medium">{c.label}</span>
                     </div>
                     <p className="text-2xl font-bold tracking-tight">
-                      {c.decimal && typeof c.val === 'number' ? c.val.toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : typeof c.val === 'number' ? c.val.toLocaleString('fr-FR') : '—'}
+                      {c.decimal && typeof c.val === 'number' ? c.val.toLocaleString('fr-FR', { maximumFractionDigits: c.decimals ?? 1 }) : typeof c.val === 'number' ? c.val.toLocaleString('fr-FR') : '—'}
                       {c.suffix ?? ''}
                     </p>
                   </CardContent>
@@ -219,8 +226,8 @@ export default function KpiCollaborateursView() {
                     <th className="pb-2 font-medium text-right">Traités</th>
                     <th className="pb-2 font-medium text-right">En cours</th>
                     <th className="pb-2 font-medium text-right">En retard</th>
-                    <th className="pb-2 font-medium text-right">Moyen (min)</th>
-                    <th className="pb-2 font-medium text-right">Médian (min)</th>
+                    <th className="pb-2 font-medium text-right">Moyen (jours)</th>
+                    <th className="pb-2 font-medium text-right">Médian (jours)</th>
                     <th className="pb-2 font-medium text-right">Respect</th>
                     <th className="pb-2 font-medium text-right">Retours</th>
                   </tr>
@@ -233,8 +240,8 @@ export default function KpiCollaborateursView() {
                       <td className="py-2 text-right">{s.traites}</td>
                       <td className="py-2 text-right">{s.enCours}</td>
                       <td className="py-2 text-right text-red-600 dark:text-red-400">{s.enRetard}</td>
-                      <td className="py-2 text-right">{fmtMin(s.tempsMoyenTraitementMin)}</td>
-                      <td className="py-2 text-right">{fmtMin(s.delaiMedianTraitementMin)}</td>
+                      <td className="py-2 text-right">{fmtJours(s.tempsMoyenTraitementJours)}</td>
+                      <td className="py-2 text-right">{fmtJours(s.delaiMedianTraitementJours)}</td>
                       <td className="py-2 text-right">{fmtPct(s.tauxRespectDelais)}</td>
                       <td className="py-2 text-right">{fmtPct(s.tauxRetourCorrection)}</td>
                     </tr>
@@ -296,9 +303,9 @@ export default function KpiCollaborateursView() {
               <Card>
                 <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Détail — {collabSelectionne.nom ?? collabSelectionne.userId}</CardTitle></CardHeader>
                 <CardContent className="grid grid-cols-2 gap-3 text-sm">
-                  <div>Prise en charge moyenne : <span className="font-medium">{fmtMin(collabSelectionne.delaiMoyenPriseEnChargeMin)} min</span></div>
-                  <div>Traitement moyen : <span className="font-medium">{fmtMin(collabSelectionne.tempsMoyenTraitementMin)} min</span></div>
-                  <div>Traitement médian : <span className="font-medium">{fmtMin(collabSelectionne.delaiMedianTraitementMin)} min</span></div>
+                  <div>Prise en charge moyenne : <span className="font-medium">{fmtJours(collabSelectionne.delaiMoyenPriseEnChargeJours)}</span></div>
+                  <div>Traitement moyen : <span className="font-medium">{fmtJours(collabSelectionne.tempsMoyenTraitementJours)}</span></div>
+                  <div>Traitement médian : <span className="font-medium">{fmtJours(collabSelectionne.delaiMedianTraitementJours)}</span></div>
                   <div>Respect des délais : <span className="font-medium">{fmtPct(collabSelectionne.tauxRespectDelais)}</span></div>
                   <div>Retours correction : <span className="font-medium">{fmtPct(collabSelectionne.tauxRetourCorrection)}</span></div>
                 </CardContent>
@@ -435,7 +442,11 @@ export default function KpiCollaborateursView() {
               {bundle.alertes.dossiersDepasses.map((a) => (
                 <div key={a.dossierId} className="flex items-center justify-between text-sm border-b pb-1">
                   <span className="font-medium">{a.numeroDossier}</span>
-                  <Badge variant="outline" className="bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800">{a.service} — {a.pourcentageObjectif} %</Badge>
+                  <span className="flex items-center gap-2">
+                    {/* Dossier en cours : jours écoulés depuis la prise en charge (unité jour, homogène). */}
+                    <span className="text-xs text-muted-foreground">prise en charge il y a {fmtJours(a.joursEcoules)}</span>
+                    <Badge variant="outline" className="bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800">{a.service} — {a.pourcentageObjectif} %</Badge>
+                  </span>
                 </div>
               ))}
             </CardContent>
@@ -447,7 +458,10 @@ export default function KpiCollaborateursView() {
               {bundle.alertes.dossiersProches.map((a) => (
                 <div key={a.dossierId} className="flex items-center justify-between text-sm border-b pb-1">
                   <span className="font-medium">{a.numeroDossier}</span>
-                  <Badge variant="outline" className="bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800">{a.service} — {a.pourcentageObjectif} %</Badge>
+                  <span className="flex items-center gap-2">
+                    <span className="text-xs text-muted-foreground">prise en charge il y a {fmtJours(a.joursEcoules)}</span>
+                    <Badge variant="outline" className="bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800">{a.service} — {a.pourcentageObjectif} %</Badge>
+                  </span>
                 </div>
               ))}
             </CardContent>

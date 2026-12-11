@@ -27,14 +27,15 @@ interface MaPerfBundle {
     traites: number;
     enCours: number;
     enRetard: number;
-    delaiMoyenPriseEnChargeMin: number | null;
-    tempsMoyenTraitementMin: number | null;
-    delaiMedianTraitementMin: number | null;
+    // Durées en JOURS fractionnaires (2 décimales) — unité homogène du module.
+    delaiMoyenPriseEnChargeJours: number | null;
+    tempsMoyenTraitementJours: number | null;
+    delaiMedianTraitementJours: number | null;
     tauxRespectDelais: number | null;
     tauxRetourCorrection: number | null;
     evolutionMensuelle: { mois: string; traites: number; tauxRespect: number | null }[];
   } | null;
-  attention: { dossierId: string; numeroDossier: string; service: string; pourcentageObjectif: number; enRetard: boolean }[];
+  attention: { dossierId: string; numeroDossier: string; service: string; pourcentageObjectif: number; joursEcoules: number; enRetard: boolean }[];
 }
 
 const monthLabels: Record<string, string> = {
@@ -42,7 +43,12 @@ const monthLabels: Record<string, string> = {
   '07': 'Juil', '08': 'Août', '09': 'Sep', '10': 'Oct', '11': 'Nov', '12': 'Déc',
 };
 const labelMois = (v: string) => monthLabels[v.split('-')[1]] ?? v;
-const fmtMin = (v: number | null) => (v === null ? '—' : `${v.toLocaleString('fr-FR')} min`);
+/**
+ * Durées : JOURS fractionnaires, unité homogène avec le module KPI
+ * (0,5 jour = 12 h ; 1,25 jour = 30 h ; 3 jours) — valeurs du moteur serveur.
+ */
+const fmtJours = (v: number | null) =>
+  v === null ? '—' : `${v.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} ${v > 1 ? 'jours' : 'jour'}`;
 const fmtPct = (v: number | null) => (v === null ? '—' : `${v.toFixed(1)} %`);
 
 export default function MaPerformanceView() {
@@ -96,11 +102,11 @@ export default function MaPerformanceView() {
     { label: 'Dossiers traités', val: k.traites.toLocaleString('fr-FR'), icon: CheckCircle2, color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-950/40' },
     { label: 'En cours', val: k.enCours.toLocaleString('fr-FR'), icon: Timer, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-950/40' },
     { label: 'En retard', val: k.enRetard.toLocaleString('fr-FR'), icon: AlertTriangle, color: 'text-red-600 dark:text-red-400', bg: 'bg-red-50 dark:bg-red-950/40' },
-    { label: 'Délai moyen', val: fmtMin(k.tempsMoyenTraitementMin), icon: Clock, color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-50 dark:bg-sky-950/40' },
-    { label: 'Délai médian', val: fmtMin(k.delaiMedianTraitementMin), icon: Clock, color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-50 dark:bg-sky-950/40' },
+    { label: 'Délai moyen', val: fmtJours(k.tempsMoyenTraitementJours), icon: Clock, color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-50 dark:bg-sky-950/40' },
+    { label: 'Délai médian', val: fmtJours(k.delaiMedianTraitementJours), icon: Clock, color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-50 dark:bg-sky-950/40' },
     { label: 'Respect des délais', val: fmtPct(k.tauxRespectDelais), icon: Percent, color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-950/40' },
     { label: 'Retours pour correction', val: fmtPct(k.tauxRetourCorrection), icon: Percent, color: 'text-red-600 dark:text-red-400', bg: 'bg-red-50 dark:bg-red-950/40' },
-    { label: 'Prise en charge moyenne', val: fmtMin(k.delaiMoyenPriseEnChargeMin), icon: Timer, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-950/40' },
+    { label: 'Prise en charge moyenne', val: fmtJours(k.delaiMoyenPriseEnChargeJours), icon: Timer, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-950/40' },
   ] : [];
 
   return (
@@ -159,11 +165,15 @@ export default function MaPerformanceView() {
           {bundle.attention.map((a) => (
             <div key={a.dossierId} className="flex items-center justify-between text-sm border-b pb-1">
               <span className="font-medium">{a.numeroDossier}</span>
-              <Badge variant="outline" className={a.enRetard
-                ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800'
-                : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'}>
-                {a.service} — {a.pourcentageObjectif} % de l'objectif{a.enRetard ? ' (dépassé)' : ''}
-              </Badge>
+              <span className="flex items-center gap-2">
+                {/* Dossier en cours : jours écoulés depuis la prise en charge (unité jour). */}
+                <span className="text-xs text-muted-foreground">prise en charge il y a {fmtJours(a.joursEcoules)}</span>
+                <Badge variant="outline" className={a.enRetard
+                  ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800'
+                  : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'}>
+                  {a.service} — {a.pourcentageObjectif} % de l'objectif{a.enRetard ? ' (dépassé)' : ''}
+                </Badge>
+              </span>
             </div>
           ))}
         </CardContent>

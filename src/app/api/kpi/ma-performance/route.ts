@@ -11,7 +11,7 @@ import { checkAuth } from '@/lib/authorize';
 import { contexteKpi, periodeKpiDepuisRequest } from '@/lib/kpi-api';
 import {
   chargerEtapesPeriode, chargerObjectifs, calculerPerformance, tempsActifMs,
-  objectifPour, type FiltresKpi, KpiVolumeEtapesDepasse,
+  objectifPour, joursDepuisPriseEnCharge, type FiltresKpi, KpiVolumeEtapesDepasse,
 } from '@/lib/kpi-performance';
 import { db } from '@/lib/db';
 
@@ -52,6 +52,9 @@ export async function GET(request: NextRequest) {
           numeroDossier: e.dossier.numeroDossier,
           service: e.service,
           pourcentageObjectif: pct,
+          // Jours écoulés depuis la prise en charge (dossier en cours) —
+          // même unité que tous les délais du module : le jour.
+          joursEcoules: joursDepuisPriseEnCharge(e, finMesure),
           enRetard: pct >= 100,
         };
       })

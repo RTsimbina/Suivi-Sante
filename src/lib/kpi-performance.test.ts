@@ -9,7 +9,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   tempsActifMs, calculerPerformance, calculerAlertes, objectifPour,
-  resoudrePerimetreKpi, delaiGlobalDossier, type EtapeChargee,
+  resoudrePerimetreKpi, delaiGlobalDossierJours, joursDepuisPriseEnCharge,
+  type EtapeChargee,
 } from './kpi-performance';
 import { OBJECTIFS_DEFAUT_MINUTES, SEUILS_DEFAUT } from './kpi-etapes';
 
@@ -104,8 +105,11 @@ describe('KPI collaborateur — plusieurs dossiers', () => {
     expect(col1).toBeDefined();
     expect(col1!.traites).toBe(3);          // 2 technique + 1 accueil (étapes distinctes)
     expect(col1!.attribues).toBe(3);
-    expect(col1!.tempsMoyenTraitementMin).toBe(66.67); // round2((60+120+20)/3)
-    expect(col1!.delaiMedianTraitementMin).toBe(60);
+    // Durées en JOURS : moyenne calculée sur les ms bruts puis convertie
+    // une seule fois — moyenne (60+120+20)/3 = 66,67 min = 0,0463 j → 0,05 j
+    // (un arrondi par étape aurait donné 0,04 : précision sous 24 h perdue).
+    expect(col1!.tempsMoyenTraitementJours).toBe(0.05);
+    expect(col1!.delaiMedianTraitementJours).toBe(0.04); // médiane 60 min = 60/1440 j
     // Global : distinct dossiers = d1 + d2 = 2 (anti double comptage global)
     expect(perf.totalTraites).toBe(2);
   });
@@ -126,13 +130,13 @@ describe('KPI — dossier transféré entre deux collaborateurs', () => {
     const col1 = perf.parCollaborateur.find((c) => c.userId === 'col1');
     const col2 = perf.parCollaborateur.find((c) => c.userId === 'col2');
     expect(col1!.traites).toBe(1);
-    expect(col1!.tempsMoyenTraitementMin).toBe(60);
+    expect(col1!.tempsMoyenTraitementJours).toBe(0.04); // 60 min = 60/1440 j
     expect(col2!.traites).toBe(1);
-    expect(col2!.tempsMoyenTraitementMin).toBe(30);
+    expect(col2!.tempsMoyenTraitementJours).toBe(0.02); // 30 min = 30/1440 j
     // Global : 1 dossier traité ; délai moyen de responsabilité = moyenne des
-    // périodes (60 min pour col1 + 30 min pour col2) = 45 min
+    // périodes (60 min pour col1 + 30 min pour col2) = 45 min = 0,03 j
     expect(perf.totalTraites).toBe(1);
-    expect(perf.delaiMoyenResponsabiliteMin).toBe(45);
+    expect(perf.delaiMoyenResponsabiliteJours).toBe(0.03);
   });
 });
 
@@ -254,14 +258,78 @@ describe('alertes', () => {
   });
 });
 
-describe('délai global réception → clôture', () => {
+describe('délai global réception → clôture (en jours)', () => {
   it('utilise la dernière étape fermée', () => {
-    const minutes = delaiGlobalDossier(T0, [
+    const jours = delaiGlobalDossierJours(T0, [
       { dateFin: new Date(T0.getTime() + 60 * MIN), service: 'ACCUEIL' },
       { dateFin: new Date(T0.getTime() + 500 * MIN), service: 'COMPTABILITE' },
       { dateFin: null, service: 'TECHNIQUE' },
     ]);
-    expect(minutes).toBe(500);
+    expect(jours).toBe(0.35); // 500 min = 500/1440 j → 0,35
+  });
+});
+
+// ─── Unité des délais : JOURS (exigence — 4 cas à vérifier) ──────────────────
+
+describe('Unité des délais : tous en JOURS', () => {
+  it('dossier traité en moins de 24 h → 0,5 jour (12 h de traitement actif)', () => {
+    const perf = calculerPerformance([
+      etape({ id: 'e1', dossierId: 'd1', service: 'TECHNIQUE', userId: 'col1',
+        dateAffectation: T0, dateDebut: T0, dateFin: new Date(T0.getTime() + 12 * 60 * MIN) }),
+    ], PERIODE, OBJECTIFS, { inclureAnnuel: false });
+    expect(perf.delaiMoyenTraitementJours).toBe(0.5);
+    const col = perf.parCollaborateur.find((c) => c.userId === 'col1');
+    expect(col!.tempsMoyenTraitementJours).toBe(0.5);
+    expect(perf.parService.find((s) => s.service === 'TECHNIQUE')!.tempsMoyenTraitementJours).toBe(0.5);
+  });
+
+  it('dossier traité en 1 jour → 1 jour (24 h)', () => {
+    const perf = calculerPerformance([
+      etape({ id: 'e1', dossierId: 'd1', service: 'TECHNIQUE', userId: 'col1',
+        dateAffectation: T0, dateDebut: T0, dateFin: new Date(T0.getTime() + 24 * 60 * MIN) }),
+    ], PERIODE, OBJECTIFS, { inclureAnnuel: false });
+    expect(perf.delaiMoyenTraitementJours).toBe(1);
+  });
+
+  it('dossier traité en plusieurs jours → 3 jours (72 h)', () => {
+    const perf = calculerPerformance([
+      etape({ id: 'e1', dossierId: 'd1', service: 'TECHNIQUE', userId: 'col1',
+        dateAffectation: T0, dateDebut: T0, dateFin: new Date(T0.getTime() + 72 * 60 * MIN) }),
+    ], PERIODE, OBJECTIFS, { inclureAnnuel: false });
+    expect(perf.delaiMoyenTraitementJours).toBe(3);
+    expect(perf.delaiMedianTraitementJours).toBe(3);
+  });
+
+  it('dossier en cours : jours ÉCOULÉS depuis la prise en charge (36 h → 1,5 j)', () => {
+    const finMesure = new Date(T0.getTime() + 37 * 60 * MIN);
+    // Prise en charge à T0+1h → 36 h écoulées = 1,5 jour
+    expect(joursDepuisPriseEnCharge(
+      { dateAffectation: T0, dateDebut: new Date(T0.getTime() + 60 * MIN) }, finMesure,
+    )).toBe(1.5);
+    // Date de début manquante : repli sur la date d'affectation (37 h = 1,54 j)
+    expect(joursDepuisPriseEnCharge({ dateAffectation: T0, dateDebut: null }, finMesure)).toBe(1.54);
+    // L'alerte d'un dossier ouvert porte le même champ (unité homogène)
+    const alertes = calculerAlertes([
+      etape({ id: 'e1', dossierId: 'd1', service: 'TECHNIQUE', userId: 'col1',
+        dateAffectation: T0, dateDebut: T0, dateFin: null }),
+    ], { debut: T0, fin: finMesure }, OBJECTIFS, []);
+    expect(alertes.dossiersDepasses[0]?.joursEcoules).toBeCloseTo(1.54, 2); // 37 h depuis T0
+  });
+
+  it('valeurs nulles / dates manquantes : prise en charge sans dateDebut → null ; étape ouverte jamais comptée traitée', () => {
+    const perf = calculerPerformance([
+      // Fermée SANS dateDebut (« traitement instantané ») : pas de prise en charge mesurable
+      etape({ id: 'e1', dossierId: 'd1', service: 'TECHNIQUE', userId: 'col1',
+        dateAffectation: T0, dateDebut: null, dateFin: new Date(T0.getTime() + 8 * MIN) }),
+      // Encore ouverte : ni traitée ni prise en charge — mais jours écoulés mesurables
+      etape({ id: 'e2', dossierId: 'd2', service: 'TECHNIQUE', userId: 'col1',
+        dateAffectation: T0, dateDebut: T0, dateFin: null }),
+    ], PERIODE, OBJECTIFS, { inclureAnnuel: false });
+    const col = perf.parCollaborateur.find((c) => c.userId === 'col1');
+    expect(col!.delaiMoyenPriseEnChargeJours).toBeNull(); // aucune prise en charge mesurable
+    expect(col!.traites).toBe(1); // la fermée seulement
+    expect(col!.enCours).toBe(1);
+    expect(perf.delaiMedianTraitementJours).toBe(0.01); // 8 min = 8/1440 j → 0,01
   });
 });
 

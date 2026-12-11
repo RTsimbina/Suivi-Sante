@@ -32,6 +32,17 @@
  *  tauxRetour          = distinct dossiers avec événement RETOUR_CORRECTION
  *                        daté dans P ÷ traités (distinct) × 100
  *
+ * UNITÉ DES DURÉES EXPOSÉES : JOURS — toutes les durées renvoyées par le
+ * moteur (temps moyen/médian de traitement, prise en charge, responsabilité,
+ * délai global) sont exprimées en jours fractionnaires arrondis à 2
+ * décimales (0,5 j = 12 h ; 1,25 j = 30 h), calculés à partir des dates et
+ * heures RÉELLES de début et de fin de traitement (conversion unique
+ * ms → jours en FIN d'agrégation : aucune perte de précision sur les
+ * moyennes). Les étapes encore ouvertes sont mesurées jusqu'à `finMesure`
+ * (jours écoulés depuis la prise en charge). Les OBJECTIFS et les
+ * comparaisons métier (respect des délais, retards, alertes) restent en
+ * MINUTES — règles de traitement inchangées.
+ *
  * Identité du collaborateur C : le compte (userId) quand l'étape en porte un,
  * sinon le gestionnaire du référentiel (gestionnaireId). Le circuit
  * (kpi-etapes.ts) écrit TOUJOURS le gestionnaire responsable ; le userId n'est
@@ -84,9 +95,9 @@ export interface KpiCollaborateur {
   traites: number;
   enCours: number;
   enRetard: number;
-  delaiMoyenPriseEnChargeMin: number | null;
-  tempsMoyenTraitementMin: number | null;
-  delaiMedianTraitementMin: number | null;
+  delaiMoyenPriseEnChargeJours: number | null;
+  tempsMoyenTraitementJours: number | null;
+  delaiMedianTraitementJours: number | null;
   tauxRespectDelais: number | null;
   tauxRetourCorrection: number | null;
   evolutionMensuelle: { mois: string; traites: number; tauxRespect: number | null }[];
@@ -102,9 +113,9 @@ export interface KpiGlobal {
   totalAffectes: number;
   enCours: number;
   enRetard: number;
-  delaiMoyenTraitementMin: number | null;
-  delaiMedianTraitementMin: number | null;
-  delaiMoyenResponsabiliteMin: number | null;
+  delaiMoyenTraitementJours: number | null;
+  delaiMedianTraitementJours: number | null;
+  delaiMoyenResponsabiliteJours: number | null;
   tauxRespectDelais: number | null;
   tauxRetourCorrection: number | null;
   parService: KpiService[];
@@ -116,19 +127,30 @@ export interface KpiGlobal {
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 const MS_MIN = 60_000;
+const MS_JOUR = 86_400_000;
 
-function minutes(ms: number): number { return round2(ms / MS_MIN); }
+/**
+ * Conversion d'affichage : millisecondes → JOURS fractionnaires (2 décimales).
+ * Pour les MOYENNES et MÉDIANES, la conversion n'est appliquée qu'UNE FOIS en
+ * fin d'agrégation (moyenneJours / medianeJours sur les millisecondes bruts) :
+ * arrondir chaque durée avant de moyenner fausserait les durées inférieures
+ * à 24 h (ex. 60+120+20 min = 0,14 j, et non 0,04 j).
+ */
+function jours(ms: number): number { return round2(ms / MS_JOUR); }
 
-function mediane(valeurs: number[]): number | null {
-  if (valeurs.length === 0) return null;
-  const tri = [...valeurs].sort((a, b) => a - b);
-  const m = Math.floor(tri.length / 2);
-  return tri.length % 2 === 1 ? round2(tri[m]) : round2((tri[m - 1] + tri[m]) / 2);
+/** Moyenne de durées brutes (ms) exprimée en jours (null si aucune valeur). */
+function moyenneJours(dureesMs: number[]): number | null {
+  if (dureesMs.length === 0) return null;
+  return jours(dureesMs.reduce((s, v) => s + v, 0) / dureesMs.length);
 }
 
-function moyenne(valeurs: number[]): number | null {
-  if (valeurs.length === 0) return null;
-  return round2(valeurs.reduce((s, v) => s + v, 0) / valeurs.length);
+/** Médiane de durées brutes (ms) exprimée en jours (null si aucune valeur). */
+function medianeJours(dureesMs: number[]): number | null {
+  if (dureesMs.length === 0) return null;
+  const tri = [...dureesMs].sort((a, b) => a - b);
+  const m = Math.floor(tri.length / 2);
+  const med = tri.length % 2 === 1 ? tri[m] : (tri[m - 1] + tri[m]) / 2;
+  return jours(med);
 }
 
 /** Intersection [a1,b1] ∩ [a2,b2] en ms (b2 null = ouverte). */
@@ -154,14 +176,27 @@ export function tempsActifMs(
   return Math.max(0, actif);
 }
 
-/** Délai global réception → clôture (dernière étape fermée) d'un dossier, min. */
-export function delaiGlobalDossier(
+/**
+ * Jours ÉCOULÉS (horloge réelle, suspensions incluses) depuis la prise en
+ * charge d'une étape — pour les dossiers encore en cours : dateDebut si
+ * présente, sinon dateAffectation à défaut (date manquante gérée).
+ */
+export function joursDepuisPriseEnCharge(
+  etape: Pick<EtapeTraitement, 'dateAffectation' | 'dateDebut'>,
+  finMesure: Date,
+): number {
+  const debut = (etape.dateDebut ?? etape.dateAffectation).getTime();
+  return jours(Math.max(0, finMesure.getTime() - debut));
+}
+
+/** Délai global réception → clôture (dernière étape fermée) d'un dossier, en jours. */
+export function delaiGlobalDossierJours(
   dateReception: Date,
   etapes: { dateFin: Date | null; service: string }[],
 ): number | null {
   const fins = etapes.filter((e) => e.dateFin).map((e) => (e.dateFin as Date).getTime());
   if (fins.length === 0) return null;
-  return minutes(Math.max(...fins) - dateReception.getTime());
+  return jours(Math.max(...fins) - dateReception.getTime());
 }
 
 /** Clé mensuelle (fuseau plateforme Indian/Antananarivo, +03 sans DST). */
@@ -280,7 +315,9 @@ interface StatsBrutes {
   dossiersTraites: Set<string>;
   enCours: number;
   enRetard: number;
+  /** Temps actifs des étapes fermées (ms bruts — conversion en jours en fin d'agrégation). */
   temps: number[];
+  /** Délais de prise en charge (ms bruts : dateDebut − dateAffectation). */
   priseEnCharge: number[];
   retoursDossiers: Set<string>;
   parMois: Map<string, { traites: number; conformes: number; total: number }>;
@@ -325,9 +362,9 @@ function agreger(
         s.traites++;
         s.dossiersTraites.add(e.dossierId);
         const actif = tempsActifMs(e, e.suspensions, finMesure);
-        s.temps.push(minutes(actif));
+        s.temps.push(actif);
         if (e.dateDebut) {
-          s.priseEnCharge.push(minutes((e.dateDebut as Date).getTime() - e.dateAffectation.getTime()));
+          s.priseEnCharge.push((e.dateDebut as Date).getTime() - e.dateAffectation.getTime());
         }
         const conforme = actif <= obj * MS_MIN;
         for (const [map, cle] of [[s.parMois, cleMois(e.dateFin as Date)], [s.parAnnee, cleAnnee(e.dateFin as Date)]] as const) {
@@ -371,22 +408,23 @@ export function calculerPerformance(
     tempsMsBruts.push({ actif, conforme: actif <= objectifPour(objectifs, e.service, e.dossier.typeDossier) * MS_MIN });
   }
   // Délai total de responsabilité (3e notion) : dateFin − dateAffectation − suspensions
+  // (ms bruts ; conversion en jours uniquement à la moyenne finale).
   const responsabilite: number[] = etapes
     .filter((e) => e.type === 'TRAVAIL' && e.dateFin)
     .filter((e) => { const f = (e.dateFin as Date).getTime(); return f >= periode.debut.getTime() && f < periode.fin.getTime(); })
-    .map((e) => minutes(tempsActifMs(
+    .map((e) => tempsActifMs(
       { dateAffectation: e.dateAffectation, dateDebut: e.dateAffectation, dateFin: e.dateFin },
       e.suspensions, e.dateFin as Date,
-    )));
+    ));
 
   const globalKpi: KpiGlobal = {
     totalTraites: g.dossiersTraites.size,
     totalAffectes: etapes.filter((e) => e.type === 'TRAVAIL' && e.dateAffectation >= periode.debut && e.dateAffectation < periode.fin).length,
     enCours: g.enCours,
     enRetard: g.enRetard,
-    delaiMoyenTraitementMin: moyenne(tempsMsBruts.map((x) => minutes(x.actif))),
-    delaiMedianTraitementMin: mediane(tempsMsBruts.map((x) => minutes(x.actif))),
-    delaiMoyenResponsabiliteMin: moyenne(responsabilite),
+    delaiMoyenTraitementJours: moyenneJours(tempsMsBruts.map((x) => x.actif)),
+    delaiMedianTraitementJours: medianeJours(tempsMsBruts.map((x) => x.actif)),
+    delaiMoyenResponsabiliteJours: moyenneJours(responsabilite),
     tauxRespectDelais: tempsMsBruts.length > 0
       ? round2((tempsMsBruts.filter((x) => x.conforme).length / tempsMsBruts.length) * 100) : null,
     tauxRetourCorrection: g.dossiersTraites.size > 0
@@ -416,11 +454,11 @@ export function calculerPerformance(
       traites: sg.traites,
       enCours: sg.enCours,
       enRetard: sg.enRetard,
-      tempsMoyenTraitementMin: moyenne(tempsService.map((x) => minutes(x.actif))),
-      delaiMedianTraitementMin: mediane(tempsService.map((x) => minutes(x.actif))),
+      tempsMoyenTraitementJours: moyenneJours(tempsService.map((x) => x.actif)),
+      delaiMedianTraitementJours: medianeJours(tempsService.map((x) => x.actif)),
       tauxRespectDelais: tempsService.length > 0 ? round2((tempsService.filter((x) => x.conforme).length / tempsService.length) * 100) : null,
       tauxRetourCorrection: sg.dossiersTraites.size > 0 ? round2((sg.retoursDossiers.size / sg.dossiersTraites.size) * 100) : null,
-      delaiMoyenPriseEnChargeMin: moyenne(sg.priseEnCharge),
+      delaiMoyenPriseEnChargeJours: moyenneJours(sg.priseEnCharge),
       evolutionMensuelle: [...sg.parMois.entries()].sort(([a], [b]) => a.localeCompare(b))
         .map(([mois, b]) => ({ mois, traites: b.traites, tauxRespect: b.total > 0 ? round2((b.conformes / b.total) * 100) : null })),
     });
@@ -457,9 +495,9 @@ export function calculerPerformance(
       traites: su.traites,
       enCours: su.enCours,
       enRetard: su.enRetard,
-      delaiMoyenPriseEnChargeMin: moyenne(su.priseEnCharge),
-      tempsMoyenTraitementMin: moyenne(tempsUser.map((x) => minutes(x.actif))),
-      delaiMedianTraitementMin: mediane(tempsUser.map((x) => minutes(x.actif))),
+      delaiMoyenPriseEnChargeJours: moyenneJours(su.priseEnCharge),
+      tempsMoyenTraitementJours: moyenneJours(tempsUser.map((x) => x.actif)),
+      delaiMedianTraitementJours: medianeJours(tempsUser.map((x) => x.actif)),
       tauxRespectDelais: tempsUser.length > 0 ? round2((tempsUser.filter((x) => x.conforme).length / tempsUser.length) * 100) : null,
       tauxRetourCorrection: su.dossiersTraites.size > 0 ? round2((su.retoursDossiers.size / su.dossiersTraites.size) * 100) : null,
       evolutionMensuelle: [...su.parMois.entries()].sort(([a], [b]) => a.localeCompare(b))
@@ -480,7 +518,14 @@ export function calculerPerformance(
 
 // ─── Alertes (§9) ────────────────────────────────────────────────────────────
 
-export interface AlerteDossier { dossierId: string; numeroDossier: string; service: string; pourcentageObjectif: number; }
+export interface AlerteDossier {
+  dossierId: string;
+  numeroDossier: string;
+  service: string;
+  pourcentageObjectif: number;
+  /** Jours ÉCOULÉS depuis la prise en charge (dossier encore en cours). */
+  joursEcoules: number;
+}
 
 export interface AlertesKpi {
   dossiersProches: AlerteDossier[];
@@ -504,10 +549,13 @@ export function calculerAlertes(
     const actif = tempsActifMs(e, e.suspensions, finMesure);
     const pct = round2((actif / (obj * MS_MIN)) * 100);
     const seuilProche = seuilPour(seuils, e.service, 'PROCHE_CIBLE');
+    // Jours écoulés depuis la prise en charge (horloge réelle) — dossiers
+    // encore en cours : l'unité d'affichage est le jour, partout.
+    const joursEcoules = joursDepuisPriseEnCharge(e, finMesure);
     if (pct >= 100) {
-      alertes.dossiersDepasses.push({ dossierId: e.dossierId, numeroDossier: e.dossier.numeroDossier, service: e.service, pourcentageObjectif: pct });
+      alertes.dossiersDepasses.push({ dossierId: e.dossierId, numeroDossier: e.dossier.numeroDossier, service: e.service, pourcentageObjectif: pct, joursEcoules });
     } else if (pct >= seuilProche) {
-      alertes.dossiersProches.push({ dossierId: e.dossierId, numeroDossier: e.dossier.numeroDossier, service: e.service, pourcentageObjectif: pct });
+      alertes.dossiersProches.push({ dossierId: e.dossierId, numeroDossier: e.dossier.numeroDossier, service: e.service, pourcentageObjectif: pct, joursEcoules });
     }
     ouvertsParService.set(e.service, (ouvertsParService.get(e.service) ?? 0) + 1);
   }

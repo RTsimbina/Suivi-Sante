@@ -160,7 +160,7 @@ describe('R5 — contenu du digest HTML', () => {
     const html = genererHtmlAlertesKpi(periode, {
       dossiersProches: [],
       dossiersDepasses: [
-        { dossierId: 'd1', numeroDossier: 'REC-2026-0001', service: 'ACCUEIL', pourcentageObjectif: 420 },
+        { dossierId: 'd1', numeroDossier: 'REC-2026-0001', service: 'ACCUEIL', pourcentageObjectif: 420, joursEcoules: 3.5 },
       ],
       accumulations: [],
       degradations: [],
