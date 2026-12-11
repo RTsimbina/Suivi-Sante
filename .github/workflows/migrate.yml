@@ -53,9 +53,16 @@
 #     `migrate resolve --applied` est impossible (P3008 : une entrée
 #     APPLIQUEE du même nom existe déjà — Prisma refuse de cibler la
 #     fantôme). Opération limitée au journal _prisma_migrations : pose
-#     finished_at sur l'entrée inachevée (qui devient APPLIQUEE, conforme
-#     à la réalité : le SQL a bien été matérialisé par l'entrée suivante) ;
-#     aucune table métier, aucune donnée.
+#     finished_at sur l'entrée inachevée (qui devient conforme à la
+#     réalité) ; aucune table métier, aucune donnée.
+#   • purger_journal = <nom de migration> (JOURNAL seul) : supprime les
+#     ENTRÉES D'ESSAIS ABANDONNÉS (rolled_back_at non nul) de ce nom —
+#     uniquement si une entrée APPLIQUEE du même nom existe (garde) : le
+#     journal reprend la forme canonique de Prisma (UNE ligne par
+#     migration). Cas type : migration échouée (P3018), récupérée par
+#     resolve --rolled-back puis rejouée avec succès — la ligne ANNULEE
+#     reste dans le journal et la vérification stricte la compte en
+#     anomalie. Aucune table métier, aucune donnée.
 #   • liberer_verrou = true (RÉCUPÉRATION P1002) : termine les sessions
 #     détenant encore le verrou consultatif prisma migrate
 #     (pg_advisory_lock(72707369)) — typiquement une session pgbouncer
@@ -92,6 +99,11 @@ on:
         required: false
       reparer_journal:
         description: "Journal seul : nom de migration dont l'entrée « EN_COURS » doit être clôturée (SQL déjà matérialisé — P3008 avec entrée appliquée du même nom) (vide sinon)"
+        type: string
+        default: ""
+        required: false
+      purger_journal:
+        description: "Journal seul : nom de migration dont les entrées d'essais abandonnés (ANNULEE) doivent être supprimées si une entrée appliquée existe (vide sinon)"
         type: string
         default: ""
         required: false
@@ -317,6 +329,28 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -c \
             "SELECT migration_name, CASE WHEN finished_at IS NULL THEN 'EN_COURS' ELSE 'CLOTUREE' END FROM \"_prisma_migrations\" WHERE migration_name = '${MIGRATION_A_CLOTURER}' ORDER BY started_at;"
 
+      - name: Purge des essais abandonnés du journal (réparation journal — aucun objet ni donnée touché)
+        if: ${{ inputs.purger_journal != '' }}
+        env:
+          MIGRATION_A_PURGER: ${{ inputs.purger_journal }}
+        run: |
+          set -euo pipefail
+          # Garde anti-injection : un nom de migration est timestamp_nom.
+          if ! [[ "$MIGRATION_A_PURGER" =~ ^[0-9]{14}_[A-Za-z0-9_]+$ ]]; then
+            echo "::error::Nom de migration invalide (format attendu : AAAAMMJJHHMMSS_nom) : $MIGRATION_A_PURGER"
+            exit 1
+          fi
+          # Supprime UNIQUEMENT les entrées d'essais abandonnés
+          # (rolled_back_at non nul) — et SEULEMENT si une entrée appliquée
+          # (finished_at posé, sans rolled_back_at) existe pour le même nom :
+          # le journal reprend la forme canonique de Prisma (une ligne par
+          # migration), l'histoire utile est conservée par l'entrée appliquée.
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -c \
+            "DELETE FROM \"_prisma_migrations\" WHERE migration_name = '${MIGRATION_A_PURGER}' AND rolled_back_at IS NOT NULL AND EXISTS (SELECT 1 FROM \"_prisma_migrations\" g WHERE g.migration_name = '${MIGRATION_A_PURGER}' AND g.rolled_back_at IS NULL AND g.finished_at IS NOT NULL);"
+          # Preuve : les lignes restantes pour ce nom (toutes appliquées).
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -c \
+            "SELECT migration_name, CASE WHEN finished_at IS NULL THEN 'EN_COURS' WHEN rolled_back_at IS NOT NULL THEN 'ANNULEE' ELSE 'APPLIQUEE' END FROM \"_prisma_migrations\" WHERE migration_name = '${MIGRATION_A_PURGER}' ORDER BY started_at;"
+
       - name: Sauvegarde de la base (pg_dump VÉRIFIÉ, avant toute migration)
         if: ${{ inputs.sauvegarde != false }}
         env:
@@ -390,6 +424,8 @@ jobs:
           echo "  dans le journal, SANS re-exécution du SQL) ; si Prisma répond"
           echo "  P3008 (entrée APPLIQUEE du même nom déjà présente), utiliser"
           echo "  « reparer_journal » : clôture de l'entrée fantôme dans le journal"
+          echo "  ; pour retirer les lignes ANNULEE d'essais abandonnés (une entrée"
+          echo "  appliquée existant), utiliser « purger_journal »."
           echo "• Verrou migrate indisponible (P1002) → cocher « liberer_verrou »."
           echo "• Sauvegarde pg_dump avant migration → coché par défaut ; artifact"
           echo "  « backup-pre-migration-<run> » téléchargeable 7 jours (restore-db.sh)."
