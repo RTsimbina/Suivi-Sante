@@ -2,11 +2,12 @@
 
 Généré par le workflow « Vérifier migrations (lecture seule) ». Vérification STRICTEMENT en lecture : `pg_dump`, `prisma migrate status` et `SELECT` sur `information_schema` / `_prisma_migrations` — aucune écriture en base, aucune donnée métier lue (métadonnées de schéma uniquement).
 
-- **Date (UTC)** : 2026-12-11 12:52:52
-- **Run** : [`48786391746`](https://github.com/RTsimbina/InnovA/actions/runs/48786391746)
-- **Branche / commit vérifié** : `main` / `f5649c6dc818ce6db9749be64f69ae46d4d515b2`
-- **Tables attendues trouvées** : 7 / 7
-- **Colonnes « Dossier » attendues trouvées** : 20 / 20
+- **Date (UTC)** : 2026-12-11 13:10:01
+- **Run** : [`48789195722`](https://github.com/RTsimbina/InnovA/actions/runs/48789195722)
+- **Branche / commit vérifié** : `main` / `67ce96acc5cd1fdff66ebc457034d3d2ce841b08`
+- **Tables attendues trouvées** : 8 / 8
+- **Colonnes « Dossier » attendues trouvées** : 24 / 24
+- **Colonnes « DicEchange » attendues trouvées** : 2 / 2
 - **Journal `_prisma_migrations`** : 30 appliquée(s), 0 en anomalie
 
 ## 1. Sauvegarde préalable (pg_dump vérifié)
@@ -15,10 +16,10 @@ Produite AVANT toute vérification par `scripts/backup-db.sh` (contrôles intég
 
 ```
 total 200K
--rw-r--r-- 1 runner runner 194K Dec 11 12:52 innova-20261211-125247.dump
--rw-r--r-- 1 runner runner  102 Dec 11 12:52 innova-20261211-125247.dump.sha256
+-rw-r--r-- 1 runner runner 195K Dec 11 13:09 innova-20261211-130958.dump
+-rw-r--r-- 1 runner runner  102 Dec 11 13:09 innova-20261211-130958.dump.sha256
 
-4c99b044b34b9a73e15f0a8cea67b47f18883102f7a20e73e9515a2d497cbd5b  backups/innova-20261211-125247.dump
+af9ed9806efc347951d15b5c689dc2928c2068a65f0eb8951385c45948d599d5  backups/innova-20261211-130958.dump
 ```
 
 ## 2. prisma migrate status (code de sortie : 0)
@@ -41,8 +42,9 @@ Database schema is up to date!
 - ✅ `EtapeSuspension`
 - ✅ `ObjectifDelai`
 - ✅ `SeuilAlerteKpi`
+- ✅ `Notification`
 
-## 4. Colonnes « Dossier » attendues (migrations additives récentes)
+## 4. Colonnes « Dossier » attendues (migrations additives récentes + workflow REÇU 2026-12)
 
 - ✅ `priorite`
 - ✅ `motifPriorite`
@@ -64,6 +66,15 @@ Database schema is up to date!
 - ✅ `numeroTP`
 - ✅ `numeroFacture`
 - ✅ `nombreFactures`
+- ✅ `techniqueAssigneeId`
+- ✅ `retourDestinataireId`
+- ✅ `retourMotif`
+- ✅ `retourneLe`
+
+## 4 bis. Colonnes « DicEchange » attendues (décision DIC + pièces jointes)
+
+- ✅ `decision`
+- ✅ `pieces`
 
 ## 5. Journal _prisma_migrations
 
@@ -100,4 +111,4 @@ Database schema is up to date!
 
 ## Verdict global
 
-✅ **CONFORME** — la chaîne de migrations Prisma est complète et à jour sur la base de production Neon : aucune migration en attente ni en échec, les 7 tables et les 20 colonnes attendues existent, sauvegarde vérifiée.
+✅ **CONFORME** — la chaîne de migrations Prisma est complète et à jour sur la base de production Neon : aucune migration en attente ni en échec, les 8 tables (dont Notification), les 24 colonnes « Dossier » (dont dispatching/retours) et les 2 colonnes « DicEchange » (décision + pièces) attendues existent, sauvegarde vérifiée.
