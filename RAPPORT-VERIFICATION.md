@@ -2,12 +2,12 @@
 
 Généré par le workflow « Vérifier migrations (lecture seule) ». Vérification STRICTEMENT en lecture : `pg_dump`, `prisma migrate status` et `SELECT` sur `information_schema` / `_prisma_migrations` — aucune écriture en base, aucune donnée métier lue (métadonnées de schéma uniquement).
 
-- **Date (UTC)** : 2026-12-11 10:48:29
-- **Run** : [`48767063393`](https://github.com/RTsimbina/InnovA/actions/runs/48767063393)
-- **Branche / commit vérifié** : `main` / `7c4fee7967a3b00abbe12cd5998861a7ee8a0a5a`
+- **Date (UTC)** : 2026-12-11 11:00:42
+- **Run** : [`48768859665`](https://github.com/RTsimbina/InnovA/actions/runs/48768859665)
+- **Branche / commit vérifié** : `main` / `7042d3f11d0a53ce20e38b7b681fe160d8fda5cd`
 - **Tables attendues trouvées** : 7 / 7
 - **Colonnes « Dossier » attendues trouvées** : 20 / 20
-- **Journal `_prisma_migrations`** : 29 appliquée(s), 1 en anomalie
+- **Journal `_prisma_migrations`** : 29 appliquée(s), 0 en anomalie
 
 ## 1. Sauvegarde préalable (pg_dump vérifié)
 
@@ -15,10 +15,10 @@ Produite AVANT toute vérification par `scripts/backup-db.sh` (contrôles intég
 
 ```
 total 192K
--rw-r--r-- 1 runner runner 186K Dec 11 10:48 innova-20261211-104823.dump
--rw-r--r-- 1 runner runner  102 Dec 11 10:48 innova-20261211-104823.dump.sha256
+-rw-r--r-- 1 runner runner 185K Dec 11 11:00 innova-20261211-110039.dump
+-rw-r--r-- 1 runner runner  102 Dec 11 11:00 innova-20261211-110039.dump.sha256
 
-e26adedadaeffdbf754962efcf7fa8cc2cf247c2a7ae10958053be552dc706e9  backups/innova-20261211-104823.dump
+1deade327a3474a71f79c6fd8f2cc488830b84726f4d66e2fcac070c0ec0328f  backups/innova-20261211-110039.dump
 ```
 
 ## 2. prisma migrate status (code de sortie : 0)
@@ -95,9 +95,8 @@ Database schema is up to date!
 - ✅ `20261209100000_appels_fonds_mode_calcul`
 - ✅ `20261209120000_budget_famille`
 - ✅ `20261211120000_permissions_utilisateur`
-- ❌ `20261211120000_permissions_utilisateur` — ANNULEE
 - ✅ `20261211140000_guide_aide`
 
 ## Verdict global
 
-❌ **NON CONFORME** — au moins un contrôle a échoué (migration en attente ou en échec et/ou objet manquant) : voir les sections ci-dessus et `verification/verdict.txt` dans l'artifact du run.
+✅ **CONFORME** — la chaîne de migrations Prisma est complète et à jour sur la base de production Neon : aucune migration en attente ni en échec, les 7 tables et les 20 colonnes attendues existent, sauvegarde vérifiée.
