@@ -31,6 +31,7 @@ import {
   calculerAlertes, objectifPour,
 } from '@/lib/kpi-performance';
 import { genererExcelKpi } from '@/lib/kpi-export';
+import { calculerDetailCollaborateur, type EtapeDetail } from '@/lib/kpi-detail';
 
 const URL_RECETTE = process.env.DATABASE_URL_RECETTE ?? process.env.DATABASE_URL;
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: URL_RECETTE }) });
@@ -172,6 +173,40 @@ describe.skipIf(!URL_RECETTE)('Module KPI — intégration PostgreSQL réelle', 
     expect(perf.parService).toHaveLength(4);
   }, 30000);
 
+  it('fiche individuelle : dossiers réellement affectés, délais en jours, interventions', async () => {
+    const periode = { debut: new Date(Date.now() - 24 * 3600 * 1000), fin: new Date(Date.now() + 24 * 3600 * 1000) };
+    // Les étapes de COL1 uniquement (identité compte — même chargeur que la route)
+    const etapes = await chargerEtapesPeriode(periode, { societeId: SOC, userId: COL1 });
+    const objectifs = await chargerObjectifs();
+    const [societes, retoursBruts] = await Promise.all([
+      db.societe.findMany({ where: { id: { in: [...new Set(etapes.map((e) => e.dossier.societeId))] } }, select: { id: true, nom: true } }),
+      db.etapeTraitement.findMany({
+        where: { dossierId: { in: [...new Set(etapes.map((e) => e.dossierId))] }, type: 'RETOUR_CORRECTION' },
+        select: { dossierId: true },
+      }),
+    ]);
+    const retoursParDossier = new Map<string, number>();
+    for (const r of retoursBruts) retoursParDossier.set(r.dossierId, (retoursParDossier.get(r.dossierId) ?? 0) + 1);
+    const fiche = calculerDetailCollaborateur(etapes as unknown as EtapeDetail[], periode, objectifs, {
+      nom: 'Collaborateur 1',
+      finMesure: new Date(Math.min(periode.fin.getTime(), Date.now())),
+      filtres: { page: 1, pageEnCours: 1, parPage: 20 },
+      retoursParDossier,
+      nomsSocietes: new Map(societes.map((s) => [s.id, s.nom])),
+    });
+    // D1 : l'étape ACCUEIL de COL1 est fermée dans la période → 1 dossier traité
+    expect(fiche.traites.total).toBeGreaterThanOrEqual(1);
+    expect(fiche.traites.lignes.some((l) => l.dossierId === D1)).toBe(true);
+    const ligne = fiche.traites.lignes.find((l) => l.dossierId === D1)!;
+    // Délai en JOURS (0,xx j pour un traitement de quelques minutes)
+    expect(ligne.delaiJours).toBeLessThan(1);
+    expect(ligne.delaiCibleJours).toBeLessThan(1); // cible 30 min = 0,02 j
+    expect(ligne.societe).toBe('Recette KPI Intégration');
+    // Historique : les interventions de COL1 sur D1 (traitement + retour éventuel)
+    expect(fiche.interventionsParDossier[D1].length).toBeGreaterThanOrEqual(1);
+    expect(fiche.interventionsParDossier[D1].every((i) => i.dureeJours === null || i.dureeJours < 1)).toBe(true);
+  }, 30000);
+
   it('alertes : dossier dépassant son délai cible détecté', async () => {
     // D2 : ouvrir une étape ACCUEIL vieillie artificiellement (cible 30 min)
     const vieux = new Date(Date.now() - 120 * 60 * 1000);
@@ -292,6 +327,13 @@ describe.skipIf(!URL_RECETTE)('Module KPI — intégration PostgreSQL réelle', 
     // Contrôle médical : SANTE autorisé, ACCUEIL refusé
     expect(matchPermission('/api/controle-medical/kpi-int-dossier1', 'POST', 'SANTE').allowed).toBe(true);
     expect(matchPermission('/api/controle-medical/kpi-int-dossier1', 'POST', 'ACCUEIL').allowed).toBe(false);
+    // Fiche individuelle (« Voir ») : mêmes rôles que le tableau de synthèse
+    // (admin/DG/R2) — refusée aux rôles internes (module AUCUN) et externes
+    expect(matchPermission('/api/kpi/performance/detail', 'GET', 'ADMINISTRATEUR').allowed).toBe(true);
+    expect(matchPermission('/api/kpi/performance/detail', 'GET', 'DIRECTION_GENERALE').allowed).toBe(true);
+    expect(matchPermission('/api/kpi/performance/detail', 'GET', 'RESPONSABLE_SERVICE').allowed).toBe(true);
+    expect(matchPermission('/api/kpi/performance/detail', 'GET', 'ACCUEIL').allowed).toBe(false);
+    expect(matchPermission('/api/kpi/performance/detail', 'GET', 'PORTAIL_CLIENT').allowed).toBe(false);
     // default-deny : route non déclarée
     expect(matchPermission('/api/kpi/inexistant', 'GET', 'ADMINISTRATEUR').allowed).toBe(false);
   });

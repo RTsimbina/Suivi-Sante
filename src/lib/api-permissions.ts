@@ -117,6 +117,15 @@ export const API_PERMISSIONS: Record<
     roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'RESPONSABLE_SERVICE'],
     only: ['GET'],
   },
+  // Fiche individuelle (bouton « Voir ») : mêmes rôles que le tableau de
+  // synthèse (la fiche s'ouvre DEPUIS ce tableau — les rôles internes n'ont
+  // pas ce module ; leur espace personnel reste /api/kpi/ma-performance).
+  // R2 : consultation bornée à son service, fail-closed sans service associé.
+  // La route force de toute façon le périmètre (resoudrePerimetreKpi).
+  '/api/kpi/performance/detail': {
+    roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'RESPONSABLE_SERVICE'],
+    only: ['GET'],
+  },
   '/api/kpi/export': {
     roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'RESPONSABLE_SERVICE'],
     only: ['GET'],

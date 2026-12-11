@@ -135,17 +135,21 @@ const MS_JOUR = 86_400_000;
  * fin d'agrégation (moyenneJours / medianeJours sur les millisecondes bruts) :
  * arrondir chaque durée avant de moyenner fausserait les durées inférieures
  * à 24 h (ex. 60+120+20 min = 0,14 j, et non 0,04 j).
+ *
+ * Ces primitives d'unité sont exportées pour la fiche individuelle
+ * (kpi-detail.ts) qui agrège les mêmes étapes sous la MÊME unité jours.
  */
-function jours(ms: number): number { return round2(ms / MS_JOUR); }
+export function jours(ms: number): number { return round2(ms / MS_JOUR); }
+export { MS_MIN, MS_JOUR };
 
 /** Moyenne de durées brutes (ms) exprimée en jours (null si aucune valeur). */
-function moyenneJours(dureesMs: number[]): number | null {
+export function moyenneJours(dureesMs: number[]): number | null {
   if (dureesMs.length === 0) return null;
   return jours(dureesMs.reduce((s, v) => s + v, 0) / dureesMs.length);
 }
 
 /** Médiane de durées brutes (ms) exprimée en jours (null si aucune valeur). */
-function medianeJours(dureesMs: number[]): number | null {
+export function medianeJours(dureesMs: number[]): number | null {
   if (dureesMs.length === 0) return null;
   const tri = [...dureesMs].sort((a, b) => a - b);
   const m = Math.floor(tri.length / 2);

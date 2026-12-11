@@ -36,6 +36,7 @@ import {
   useKpiCollaborateursData, telechargerExportKpi, SERVICES_KPI_UI,
   type KpiCollaborateurUI,
 } from './use-kpi-collaborateurs-data';
+import { FicheCollaborateurDialog } from './fiche-collaborateur-dialog';
 
 const ONGLETS = ['tableau-bord', 'services', 'individuel', 'historique', 'objectifs', 'alertes'] as const;
 
@@ -298,35 +299,15 @@ export default function KpiCollaborateursView() {
             </CardContent>
           </Card>
 
+          {/* Fiche individuelle complète (fenêtre de détail) : informations
+              générales, indicateurs en jours, dossiers traités / en cours,
+              historique des interventions, filtres et pagination. */}
           {collabSelectionne && (
-            <div className="grid md:grid-cols-2 gap-4">
-              <Card>
-                <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Détail — {collabSelectionne.nom ?? collabSelectionne.userId}</CardTitle></CardHeader>
-                <CardContent className="grid grid-cols-2 gap-3 text-sm">
-                  <div>Prise en charge moyenne : <span className="font-medium">{fmtJours(collabSelectionne.delaiMoyenPriseEnChargeJours)}</span></div>
-                  <div>Traitement moyen : <span className="font-medium">{fmtJours(collabSelectionne.tempsMoyenTraitementJours)}</span></div>
-                  <div>Traitement médian : <span className="font-medium">{fmtJours(collabSelectionne.delaiMedianTraitementJours)}</span></div>
-                  <div>Respect des délais : <span className="font-medium">{fmtPct(collabSelectionne.tauxRespectDelais)}</span></div>
-                  <div>Retours correction : <span className="font-medium">{fmtPct(collabSelectionne.tauxRetourCorrection)}</span></div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Évolution mensuelle</CardTitle></CardHeader>
-                <CardContent>
-                  <ResponsiveContainer width="100%" height={200}>
-                    <LineChart data={collabSelectionne.evolutionMensuelle}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border, #e5e7eb)" />
-                      <XAxis dataKey="mois" tickFormatter={labelMois} fontSize={11} />
-                      <YAxis fontSize={11} />
-                      <Tooltip labelFormatter={labelMois} />
-                      <Legend />
-                      <Line type="monotone" dataKey="traites" stroke="#0ea5e9" name="Traités" dot={false} />
-                      <Line type="monotone" dataKey="tauxRespect" stroke="#10b981" name="Respect %" dot={false} />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </CardContent>
-              </Card>
-            </div>
+            <FicheCollaborateurDialog
+              cible={collabSelectionne}
+              serviceFiltre={service}
+              onClose={() => setCollabSelectionne(null)}
+            />
           )}
         </div>
       )}
