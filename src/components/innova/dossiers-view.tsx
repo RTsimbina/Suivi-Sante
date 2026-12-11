@@ -213,8 +213,24 @@ export default function DossiersView() {
     }
   }, [filtres.page, pagesServeur, majFiltres]);
 
+  // ─── Lien direct depuis les notifications (workflow REÇU 2026-12) ──────────
+  // ?dossier=<id> ouvre le détail au chargement (cloche → notification →
+  // dossier) ; la fermeture purge le paramètre pour qu'un F5 ne rouvre pas.
+  const dossierParam = searchParams.get('dossier');
+  useEffect(() => {
+    if (dossierParam && dossierParam !== detailDossierId) {
+      setDetailDossierId(dossierParam);
+    }
+  }, [dossierParam, detailDossierId]);
+
   const fermerDetail = () => {
     setDetailDossierId(null);
+    // Purge du paramètre de lien direct (F5 ne rouvre pas le détail)
+    const params = new URLSearchParams(searchParams.toString());
+    if (params.has('dossier')) {
+      params.delete('dossier');
+      router.replace(`/?${params.toString()}`, { scroll: false });
+    }
     // Rafraîchir la liste : le détail peut avoir changé le statut du dossier
     fetchDossiers();
   };
