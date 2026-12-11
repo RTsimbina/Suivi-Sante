@@ -244,6 +244,9 @@ describe('Permissions serveur par rôle de démonstration', () => {
     // applicative serviceResponsable côté route) consulte et dispatch les dossiers.
     expect(perm('/api/dossiers', 'GET', r)).toBe(true);
     expect(perm('/api/dossiers', 'PATCH', r)).toBe(true);
+    // Tableau de bord KPI de son service (scopage serveur) — alimente la vue
+    // Technique qui héberge la file de dispatching.
+    expect(perm('/api/kpis', 'GET', r)).toBe(true);
     // Pas de gestion globale : utilisateurs, paramétrage KPI, création de dossiers.
     expect(perm('/api/utilisateurs', 'GET', r)).toBe(false);
     expect(perm('/api/kpi/objectifs', 'POST', r)).toBe(false);

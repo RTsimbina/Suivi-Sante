@@ -104,6 +104,11 @@ const DEFAUTS_PAR_ROLE: Record<string, Partial<Record<string, NiveauPermission>>
     dossiers: M,
     technique: M,
     aide: C,
+    // Consultation de /api/kpis — même schéma que TECHNIQUE/COMPTABILITE :
+    // la route ne renvoie à ce rôle QUE la section de son service (scopage
+    // serveur serviceResponsable, fail-closed). La vue « Direction Générale »
+    // reste fermée (filtre par rôle + pare-feu Edge /api/direction).
+    direction: C,
   },
   // ─── Accueil ──────────────────────────────────────────────────────────────
   ACCUEIL: {
