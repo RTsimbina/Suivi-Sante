@@ -272,6 +272,14 @@ describe('défauts par rôle', () => {
     expect(niveauDefautRole('COMPTABILITE', 'dossiers')).toBe('MODIFICATION');
     expect(niveauDefautRole('COMPTABILITE', 'technique')).toBe('CONSULTATION');
     expect(niveauDefautRole('ACCUEIL', 'technique')).toBe('CONSULTATION');
+    // Tableau de bord (« propre à chaque utilisateur ») : Accueil n'a aucun
+    // consommateur de /api/kpis — AUCUN ; Technique et Comptabilité gardent
+    // la CONSULTATION (la route ne renvoie à ces rôles que LEUR section,
+    // scopage serveur — les agrégats stratégiques DG restent ADMIN/DG).
+    expect(niveauDefautRole('ACCUEIL', 'direction')).toBe('AUCUN');
+    expect(matchPermission('/api/kpis', 'GET', 'ACCUEIL').allowed).toBe(false);
+    expect(niveauDefautRole('TECHNIQUE', 'direction')).toBe('CONSULTATION');
+    expect(niveauDefautRole('COMPTABILITE', 'direction')).toBe('CONSULTATION');
   });
 
   it('SANTE : module santé + circuit, JAMAIS la finance', () => {

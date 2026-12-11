@@ -1,10 +1,12 @@
 'use client';
 
 /**
- * ma-performance-view.tsx — Rubrique « Ma performance » de l'espace
- * collaborateur. Les données proviennent de /api/kpi/ma-performance : le
- * serveur mesure TOUJOURS l'utilisateur authentifié (JWT) — aucun paramètre
- * client ne peut faire apparaître les KPI d'un autre collaborateur.
+ * ma-performance-view.tsx — « Mon tableau de bord » : l'espace personnel de
+ * CHAQUE utilisateur (tous les rôles internes, Direction Générale incluse).
+ * Les données proviennent de /api/kpi/ma-performance : le serveur mesure
+ * TOUJOURS l'utilisateur authentifié (JWT) — aucun paramètre client ne peut
+ * faire apparaître les KPI d'un autre collaborateur. Le tableau de bord est
+ * donc propre à chaque utilisateur, par construction serveur.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -12,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import ViewHeader from '../view-header';
 import { CheckCircle2, Clock, Percent, Timer, AlertTriangle, RefreshCw } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
 import { usePeriode } from '@/lib/periode-context';
@@ -102,6 +105,10 @@ export default function MaPerformanceView() {
 
   return (
     <div className="space-y-6">
+      <ViewHeader
+        titre="Mon tableau de bord"
+        description="Vos indicateurs à vous : volumes traités, délais, respect des objectifs et dossiers qui demandent votre attention. Mesuré côté serveur sur votre seul compte."
+      />
       <p className="text-sm text-muted-foreground">
         Vos indicateurs personnels — {bundle.utilisateur.nom} ({bundle.utilisateur.role}). Période :{' '}
         {new Date(bundle.periode.debut).toLocaleDateString('fr-FR')} — {new Date(bundle.periode.fin).toLocaleDateString('fr-FR')}

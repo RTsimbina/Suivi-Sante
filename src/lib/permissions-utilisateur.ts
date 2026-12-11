@@ -104,7 +104,8 @@ const DEFAUTS_PAR_ROLE: Record<string, Partial<Record<string, NiveauPermission>>
     import: M,
     dossiers: M,
     societes: M,
-    direction: C, // /api/kpis alimente les tableaux de bord du service
+    // direction : AUCUN — le tableau de bord (même scopé) n'a aucun
+    // consommateur côté Accueil ; l'agrégat global reste ADMIN/DG.
     technique: C, // lecture sociétés / barèmes / exclusions (baseline)
     assures: C,
     prestataires: C,
@@ -121,6 +122,9 @@ const DEFAUTS_PAR_ROLE: Record<string, Partial<Record<string, NiveauPermission>>
     assures: M,
     prestataires: M,
     societes: M,
+    // direction : consultation de /api/kpis — la route ne renvoie à ce rôle
+    // QUE la section de son périmètre (scopage serveur dans kpis/route.ts) ;
+    // les agrégats stratégiques DG ne quittent jamais le serveur.
     direction: C,
     comptabilite: C, // rapprochement ISA × Compta en lecture (baseline)
     sante: M,
@@ -135,6 +139,9 @@ const DEFAUTS_PAR_ROLE: Record<string, Partial<Record<string, NiveauPermission>>
     reporting: M,
     dossiers: M,
     societes: M,
+    // direction : consultation de /api/kpis — SEULEMENT la section
+    // comptabilité + finances par société (scopage serveur), pas les
+    // agrégats stratégiques DG ni la productivité inter-services.
     direction: C,
     technique: C, // sociétés / barèmes / exclusions en lecture (baseline)
     assures: C,

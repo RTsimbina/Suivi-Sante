@@ -87,7 +87,7 @@ const MODULES: ModuleAide[] = [
   { key: 'configuration', label: 'Configuration Bots', description: 'Statut des bots de suivi, messagerie et historique des conversations.', roles: 'Administrateur', icone: Zap },
   { key: 'journal', label: 'Journal de Bord', description: 'Traçabilité : toute opération sensible est journalisée dans des tables d’audit immuables.', roles: 'Administrateur', icone: Shield },
   { key: 'kpi-collaborateurs', label: 'KPI – Performance Collaborateurs', description: 'Productivité par collaborateur — globale, ou bornée au service pour les responsables.', roles: 'Administrateur, Direction Générale, Responsable de service', icone: TrendingUp },
-  { key: 'ma-performance', label: 'Ma Performance', description: 'Vos propres indicateurs de traitement (nombre de dossiers, montants, temps moyen).', roles: 'Tous les rôles internes', icone: TrendingUp },
+  { key: 'ma-performance', label: 'Mon tableau de bord', description: 'Votre tableau de bord personnel : volumes traités, délais, respect des objectifs, dossiers qui demandent votre attention — mesuré côté serveur sur votre seul compte, jamais celui d’un autre.', roles: 'Tous les rôles internes (Direction Générale incluse)', icone: TrendingUp },
   { key: 'ia', label: 'Intelligence IA', description: 'Analyses et prédictions sur les volumes de dossiers.', roles: 'Rôles internes de traitement', icone: ListChecks },
   { key: 'chat', label: 'Assistant IA', description: 'Réponses aux questions prédéfinies selon votre rôle.', roles: 'Rôles internes de traitement', icone: MessageCircle },
   { key: 'portail', label: 'Portail Client', description: 'Aperçu du portail externe : ce que voient les entreprises clientes et leurs assurés.', roles: 'Rôles internes de traitement', icone: Globe },
@@ -98,7 +98,7 @@ const DATES_REFERENCE: { vue: string; date: string }[] = [
   { vue: 'Direction, Dossiers, Technique, Comptabilité, IA, Santé', date: 'Date de réception des dossiers' },
   { vue: 'Reporting', date: 'Date de début des contrats' },
   { vue: 'Journal de Bord', date: 'Date de modification' },
-  { vue: 'KPI / Ma Performance', date: 'Date d’affectation des dossiers' },
+  { vue: 'KPI / Mon tableau de bord', date: 'Date d’affectation des dossiers' },
 ];
 
 /** Glossaire — chaque définition décrit l’usage réel dans la plateforme. */

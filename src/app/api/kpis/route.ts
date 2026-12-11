@@ -11,6 +11,7 @@ import {
   refuserHorsPerimetre,
   avecPerimetreSociete,
 } from "@/lib/data-isolation";
+import { getUserInfoFromRequest } from "@/lib/audit-log";
 import type { Prisma } from "@prisma/client";
 
 /** Fusionne plusieurs `where` en un seul (AND). Les objets vides sont ignorés. */
@@ -68,6 +69,9 @@ export async function GET(request: NextRequest) {
         safe("getGestionnaireProductivite", () => getGestionnaireProductivite(plage, perimetre), emptyProductivite),
       ]);
 
+    // ─── Identité du demandeur (JWT, posée par le proxy Edge) ──────────────
+    const info = await getUserInfoFromRequest(request);
+
     const c = (s: string) => statuts[s] || 0;
     const totalRecus = c("RECU");
     const totalTraites = c("VALIDE") + c("PAYE");
@@ -80,7 +84,7 @@ export async function GET(request: NextRequest) {
       safe("getTotalSums(PAYE)", () => getTotalSums(combinerWhere({ statut: "PAYE" }, where)), emptySums),
     ]);
 
-    return NextResponse.json({
+    const payload = {
       direction: {
         totalRecus,
         totalTraites,
@@ -113,7 +117,28 @@ export async function GET(request: NextRequest) {
       productivite,
       parSociete,
       volumeMensuel,
-    });
+    };
+
+    // ─── Le tableau de bord est PROPRE À CHAQUE UTILISATEUR ─────────────────
+    // Les agrégats stratégiques globaux (totaux direction, volume mensuel,
+    // finances consolidées, productivité TOUS services) sont réservés à
+    // l'Administrateur système et à la Direction Générale (vue « Direction
+    // Générale »). Les rôles de service ne reçoivent QUE la section de leur
+    // périmètre — celle que leur vue affiche : le reste n'est JAMAIS envoyé,
+    // quel que soit l'outillage côté client (scopage serveur, non masquage).
+    if (info.role === "TECHNIQUE") {
+      return NextResponse.json({
+        technique: payload.technique,
+        productivite: payload.productivite.filter((p) => p.service === "TECHNIQUE"),
+      });
+    }
+    if (info.role === "COMPTABILITE") {
+      return NextResponse.json({
+        comptabilite: payload.comptabilite,
+        parSociete: payload.parSociete,
+      });
+    }
+    return NextResponse.json(payload);
   } catch (error) {
     console.error("Error fetching KPIs:", error);
     return NextResponse.json({ erreur: "Erreur lors de la récupération des KPIs" },

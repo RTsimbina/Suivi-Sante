@@ -85,8 +85,10 @@ const allNavItems: { key: View; label: string; icon: typeof LayoutDashboard; bad
   // globale, R1) ; RESPONSABLE_SERVICE (portée forcée côté serveur à son
   // service, R2 — l'UI n'affiche que son service, la garde est serveur).
   { key: 'kpi-collaborateurs', label: 'KPI – Performance Collaborateurs', icon: TrendingUp, section: 'CONFIGURATION', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'RESPONSABLE_SERVICE'] },
-  // Espace personnel du collaborateur (vues internes uniquement)
-  { key: 'ma-performance', label: 'Ma Performance', icon: Gauge, section: 'PILOTAGE', roles: ['ADMINISTRATEUR', 'RESPONSABLE_SERVICE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
+  // « Mon tableau de bord » — espace personnel de CHAQUE utilisateur (vues
+  // internes uniquement, Direction Générale incluse) : le serveur mesure
+  // toujours l'utilisateur authentifié (JWT), propre à chacun.
+  { key: 'ma-performance', label: 'Mon tableau de bord', icon: Gauge, section: 'PILOTAGE', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'RESPONSABLE_SERVICE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
   { key: 'ia', label: 'Intelligence IA', icon: Brain, badge: 'IA', section: 'IA', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
   { key: 'chat', label: 'Assistant IA', icon: MessageCircle, badge: 'Questions', section: 'IA', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
   { key: 'portail', label: 'Portail Client', icon: Globe, badge: 'Demo', section: 'CLIENT', roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },

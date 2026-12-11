@@ -94,9 +94,14 @@ export const API_PERMISSIONS: Record<
     },
   },
   '/api/kpis': {
-    roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE'],
-    // SANTE volontairement exclu : données financières.
-    // DG : tableau de bord stratégique (vue Direction Générale) — lecture seule.
+    // Tableau de bord — le CONTENU est scopé par rôle DANS LA ROUTE
+    // (kpis/route.ts) : ADMINISTRATEUR + DIRECTION_GENERALE (lecture seule)
+    // reçoivent les agrégats stratégiques globaux ; TECHNIQUE et
+    // COMPTABILITE ne reçoivent que la section de leur périmètre (celle que
+    // leur vue affiche) — jamais les agrégats DG. ACCUEIL n'a aucun
+    // consommateur de cette route : retiré. SANTE volontairement exclu :
+    // données financières.
+    roles: ['ADMINISTRATEUR', 'TECHNIQUE', 'COMPTABILITE'],
     readOnly: ['DIRECTION_GENERALE'],
     only: ['GET'],
   },
