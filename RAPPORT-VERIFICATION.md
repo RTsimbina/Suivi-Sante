@@ -2,23 +2,23 @@
 
 Généré par le workflow « Vérifier migrations (lecture seule) ». Vérification STRICTEMENT en lecture : `pg_dump`, `prisma migrate status` et `SELECT` sur `information_schema` / `_prisma_migrations` — aucune écriture en base, aucune donnée métier lue (métadonnées de schéma uniquement).
 
-- **Date (UTC)** : 2026-12-11 11:00:42
-- **Run** : [`48768859665`](https://github.com/RTsimbina/InnovA/actions/runs/48768859665)
-- **Branche / commit vérifié** : `main` / `7042d3f11d0a53ce20e38b7b681fe160d8fda5cd`
+- **Date (UTC)** : 2026-12-11 12:52:52
+- **Run** : [`48786391746`](https://github.com/RTsimbina/InnovA/actions/runs/48786391746)
+- **Branche / commit vérifié** : `main` / `f5649c6dc818ce6db9749be64f69ae46d4d515b2`
 - **Tables attendues trouvées** : 7 / 7
 - **Colonnes « Dossier » attendues trouvées** : 20 / 20
-- **Journal `_prisma_migrations`** : 29 appliquée(s), 0 en anomalie
+- **Journal `_prisma_migrations`** : 30 appliquée(s), 0 en anomalie
 
 ## 1. Sauvegarde préalable (pg_dump vérifié)
 
 Produite AVANT toute vérification par `scripts/backup-db.sh` (contrôles intégrés : lisibilité via `pg_restore --list`, taille non nulle, empreinte SHA-256). Le dump reste sur le runner et N'EST PAS publié en artifact (dépôt public) ; seuls nom, taille et empreinte figurent ci-dessous.
 
 ```
-total 192K
--rw-r--r-- 1 runner runner 185K Dec 11 11:00 innova-20261211-110039.dump
--rw-r--r-- 1 runner runner  102 Dec 11 11:00 innova-20261211-110039.dump.sha256
+total 200K
+-rw-r--r-- 1 runner runner 194K Dec 11 12:52 innova-20261211-125247.dump
+-rw-r--r-- 1 runner runner  102 Dec 11 12:52 innova-20261211-125247.dump.sha256
 
-1deade327a3474a71f79c6fd8f2cc488830b84726f4d66e2fcac070c0ec0328f  backups/innova-20261211-110039.dump
+4c99b044b34b9a73e15f0a8cea67b47f18883102f7a20e73e9515a2d497cbd5b  backups/innova-20261211-125247.dump
 ```
 
 ## 2. prisma migrate status (code de sortie : 0)
@@ -27,7 +27,7 @@ total 192K
 Prisma schema loaded from prisma/schema.prisma
 Datasource "db": PostgreSQL database "neondb", schema "public" at "ep-wild-wind-aietkisa.c-4.us-east-1.aws.neon.tech"
 
-29 migrations found in prisma/migrations
+30 migrations found in prisma/migrations
 
 Database schema is up to date!
 ```
@@ -96,6 +96,7 @@ Database schema is up to date!
 - ✅ `20261209120000_budget_famille`
 - ✅ `20261211120000_permissions_utilisateur`
 - ✅ `20261211140000_guide_aide`
+- ✅ `20261211160000_notifications_circuit_retours`
 
 ## Verdict global
 
