@@ -300,13 +300,16 @@ jobs:
       - name: Introspection information_schema (SELECT uniquement)
         run: |
           set -euo pipefail
-          TABLES="'DicDemande','DicEchange','RapprochementLigne','EtapeTraitement','EtapeSuspension','ObjectifDelai','SeuilAlerteKpi'"
-          COLONNES="'priorite','motifPriorite','prioriteParId','prioriteLe','montantExclu','montantEligible','typeExclusion','motifExclusion','excluParId','excluLe','montantISA','referenceISA','montantCompta','referenceCompta','dateRapprochement','rapprochementPar','ecartRapprochement','numeroTP','numeroFacture','nombreFactures'"
+          TABLES="'DicDemande','DicEchange','RapprochementLigne','EtapeTraitement','EtapeSuspension','ObjectifDelai','SeuilAlerteKpi','Notification'"
+          COLONNES="'priorite','motifPriorite','prioriteParId','prioriteLe','montantExclu','montantEligible','typeExclusion','motifExclusion','excluParId','excluLe','montantISA','referenceISA','montantCompta','referenceCompta','dateRapprochement','rapprochementPar','ecartRapprochement','numeroTP','numeroFacture','nombreFactures','techniqueAssigneeId','retourDestinataireId','retourMotif','retourneLe'"
+          COLONNES_DIC="'decision','pieces'"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -c "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_name IN ($TABLES) ORDER BY table_name;" > verification/tables-presentes.txt
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -c "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='Dossier' AND column_name IN ($COLONNES) ORDER BY column_name;" > verification/colonnes-dossier-presentes.txt
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -c "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='DicEchange' AND column_name IN ($COLONNES_DIC) ORDER BY column_name;" > verification/colonnes-dicechange-presentes.txt
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -F'|' -c "SELECT migration_name, CASE WHEN finished_at IS NULL THEN 'EN_COURS' WHEN rolled_back_at IS NOT NULL THEN 'ANNULEE' ELSE 'APPLIQUEE' END FROM _prisma_migrations ORDER BY migration_name;" > verification/journal-migrations.txt
-          echo "Tables attendues trouvées : $(wc -l < verification/tables-presentes.txt)/7"
-          echo "Colonnes Dossier attendues trouvées : $(wc -l < verification/colonnes-dossier-presentes.txt)/20"
+          echo "Tables attendues trouvées : $(wc -l < verification/tables-presentes.txt)/8"
+          echo "Colonnes Dossier attendues trouvées : $(wc -l < verification/colonnes-dossier-presentes.txt)/24"
+          echo "Colonnes DicEchange attendues trouvées : $(wc -l < verification/colonnes-dicechange-presentes.txt)/2"
 
       - name: Construire le rapport RAPPORT-VERIFICATION.md
         run: |
@@ -314,15 +317,20 @@ jobs:
           MIGRATE_EXIT=$(cut -d= -f2 verification/migrate-status.exit)
           N_TABLES=$(wc -l < verification/tables-presentes.txt)
           N_COLONNES=$(wc -l < verification/colonnes-dossier-presentes.txt)
+          N_COLONNES_DIC=$(wc -l < verification/colonnes-dicechange-presentes.txt)
           N_APPLIQUEES=$(grep -c '|APPLIQUEE$' verification/journal-migrations.txt || true)
           N_PROBLEMES=$(grep -cv '|APPLIQUEE$' verification/journal-migrations.txt || true)
-          TABLES_ATTENDUES=(DicDemande DicEchange RapprochementLigne EtapeTraitement EtapeSuspension ObjectifDelai SeuilAlerteKpi)
-          COLONNES_ATTENDUES=(priorite motifPriorite prioriteParId prioriteLe montantExclu montantEligible typeExclusion motifExclusion excluParId excluLe montantISA referenceISA montantCompta referenceCompta dateRapprochement rapprochementPar ecartRapprochement numeroTP numeroFacture nombreFactures)
+          # Workflow REÇU 2026-12 : Notification (in-app), dispatching technique
+          # et retours (Dossier), décision + pièces DIC (DicEchange).
+          TABLES_ATTENDUES=(DicDemande DicEchange RapprochementLigne EtapeTraitement EtapeSuspension ObjectifDelai SeuilAlerteKpi Notification)
+          COLONNES_ATTENDUES=(priorite motifPriorite prioriteParId prioriteLe montantExclu montantEligible typeExclusion motifExclusion excluParId excluLe montantISA referenceISA montantCompta referenceCompta dateRapprochement rapprochementPar ecartRapprochement numeroTP numeroFacture nombreFactures techniqueAssigneeId retourDestinataireId retourMotif retourneLe)
+          COLONNES_DIC_ATTENDUES=(decision pieces)
           VERDICT="OK"
           [ "$MIGRATE_EXIT" = "0" ] || VERDICT="ECHEC"
           if grep -qiE "not yet been applied|have failed" verification/migrate-status.txt; then VERDICT="ECHEC"; fi
-          [ "$N_TABLES" = "7" ] || VERDICT="ECHEC"
-          [ "$N_COLONNES" = "20" ] || VERDICT="ECHEC"
+          [ "$N_TABLES" = "8" ] || VERDICT="ECHEC"
+          [ "$N_COLONNES" = "24" ] || VERDICT="ECHEC"
+          [ "$N_COLONNES_DIC" = "2" ] || VERDICT="ECHEC"
           [ "$N_PROBLEMES" = "0" ] || VERDICT="ECHEC"
           echo "VERDICT=$VERDICT" > verification/verdict.txt
           {
@@ -333,8 +341,9 @@ jobs:
             echo "- **Date (UTC)** : $(date -u '+%Y-%m-%d %H:%M:%S')"
             echo "- **Run** : [\`$GITHUB_RUN_ID\`](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
             echo "- **Branche / commit vérifié** : \`$GITHUB_REF_NAME\` / \`$GITHUB_SHA\`"
-            echo "- **Tables attendues trouvées** : $N_TABLES / 7"
-            echo "- **Colonnes « Dossier » attendues trouvées** : $N_COLONNES / 20"
+            echo "- **Tables attendues trouvées** : $N_TABLES / 8"
+            echo "- **Colonnes « Dossier » attendues trouvées** : $N_COLONNES / 24"
+            echo "- **Colonnes « DicEchange » attendues trouvées** : $N_COLONNES_DIC / 2"
             echo "- **Journal \`_prisma_migrations\`** : $N_APPLIQUEES appliquée(s), $N_PROBLEMES en anomalie"
             echo ""
             echo "## 1. Sauvegarde préalable (pg_dump vérifié)"
@@ -359,10 +368,16 @@ jobs:
               if grep -qx "$t" verification/tables-presentes.txt; then echo "- ✅ \`$t\`"; else echo "- ❌ \`$t\` ABSENTE"; fi
             done
             echo ""
-            echo "## 4. Colonnes « Dossier » attendues (migrations additives récentes)"
+            echo "## 4. Colonnes « Dossier » attendues (migrations additives récentes + workflow REÇU 2026-12)"
             echo ""
             for c in "${COLONNES_ATTENDUES[@]}"; do
               if grep -qx "$c" verification/colonnes-dossier-presentes.txt; then echo "- ✅ \`$c\`"; else echo "- ❌ \`$c\` ABSENTE"; fi
+            done
+            echo ""
+            echo "## 4 bis. Colonnes « DicEchange » attendues (décision DIC + pièces jointes)"
+            echo ""
+            for c in "${COLONNES_DIC_ATTENDUES[@]}"; do
+              if grep -qx "$c" verification/colonnes-dicechange-presentes.txt; then echo "- ✅ \`$c\`"; else echo "- ❌ \`$c\` ABSENTE"; fi
             done
             echo ""
             echo "## 5. Journal _prisma_migrations"
@@ -372,7 +387,7 @@ jobs:
             echo "## Verdict global"
             echo ""
             if [ "$VERDICT" = "OK" ]; then
-              echo "✅ **CONFORME** — la chaîne de migrations Prisma est complète et à jour sur la base de production Neon : aucune migration en attente ni en échec, les 7 tables et les 20 colonnes attendues existent, sauvegarde vérifiée."
+              echo "✅ **CONFORME** — la chaîne de migrations Prisma est complète et à jour sur la base de production Neon : aucune migration en attente ni en échec, les 8 tables (dont Notification), les 24 colonnes « Dossier » (dont dispatching/retours) et les 2 colonnes « DicEchange » (décision + pièces) attendues existent, sauvegarde vérifiée."
             else
               echo "❌ **NON CONFORME** — au moins un contrôle a échoué (migration en attente ou en échec et/ou objet manquant) : voir les sections ci-dessus et \`verification/verdict.txt\` dans l'artifact du run."
             fi
