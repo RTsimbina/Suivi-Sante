@@ -110,7 +110,11 @@ export const API_PERMISSIONS: Record<
   // route (serviceResponsable === 'TECHNIQUE' inutile ici : lecture de
   // noms de comptes uniquement, données non sensibles).
   '/api/annuaire': {
-    roles: ['ADMINISTRATEUR', 'TECHNIQUE', 'RESPONSABLE_SERVICE'],
+    // ACCUEIL : affectation nominative du médecin-conseil à la transmission
+    // (refonte espaces de travail). SANTE : destinataires des retours (au
+    // directeur médical / au gestionnaire de portefeuille) — lecture de noms
+    // de comptes uniquement, données non sensibles.
+    roles: ['ADMINISTRATEUR', 'TECHNIQUE', 'RESPONSABLE_SERVICE', 'ACCUEIL', 'SANTE'],
     only: ['GET'],
   },
   '/api/kpis': {
