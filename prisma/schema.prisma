@@ -56,6 +56,10 @@ model Utilisateur {
   seuilsKpi      SeuilAlerteKpi[]  @relation("SeuilsUtilisateur")
   // ─── Gestion des accès — permissions individuelles (matrice) ─────────────
   permissionsAccordees PermissionUtilisateur[]
+  // ─── Workflow REÇU 2026-12 — dispatching technique + notifications ────────
+  dossiersTechniqueAssigne Dossier[]      @relation("DossierTechniqueAssignee")
+  dossiersRetourRecus      Dossier[]      @relation("DossierRetourDestinataire")
+  notificationsRecues      Notification[] @relation("NotificationDestinataire")
 }
 
 // ─── Gestion des accès — permissions individuelles par utilisateur ──────────
@@ -277,6 +281,22 @@ model Dossier {
   statut                    String       @default("RECU")
   source                    String       @default("EXCEL")
   historique                String       @default("[]")
+  // ─── Workflow REÇU 2026-12 — dispatching technique et retours ─────────────
+  // techniqueAssigneeId : le COLLABORATEUR du service TECHNIQUE (compte
+  // Utilisateur actif) chargé du traitement après assignation par le
+  // responsable — destinataire des notifications et acteur du dispatching.
+  // (gestionnaireTechniqueId reste la référence du RÉFÉRENTIEL Gestionnaire,
+  // porté par les KPI ; les deux plans sont indépendants.)
+  // retourDestinataireId : destinataire nommé d'un retour pour correction
+  // (gestionnaire de portefeuille = TECHNIQUE, directeur médical = SANTE) ;
+  // droits de modification réactivés pour lui tant que le statut est
+  // RETOURNE_* (matrice DOSSIER_ROLE_TRANSITIONS + gardes du PATCH).
+  techniqueAssigneeId       String?
+  techniqueAssignee         Utilisateur? @relation("DossierTechniqueAssignee", fields: [techniqueAssigneeId], references: [id])
+  retourDestinataireId      String?
+  retourDestinataire        Utilisateur? @relation("DossierRetourDestinataire", fields: [retourDestinataireId], references: [id])
+  retourMotif               String?
+  retourneLe                DateTime?
   createdAt                 DateTime     @default(now())
   updatedAt                 DateTime     @updatedAt
   commentaires              Commentaire[]
@@ -305,6 +325,7 @@ model Dossier {
   etapesKpi                 EtapeTraitement[] @relation("EtapesDossier")
   dicDemandes               DicDemande[]
   rapprochements            RapprochementLigne[]
+  notifications             Notification[] @relation("NotificationDossier")
 }
 
 // ─── Circuit cible §2 — DIC (Demande d'informations complémentaires) ─────────
@@ -355,6 +376,14 @@ model DicEchange {
   observation String?
   // Référence du document complémentaire joint (Justificatif ou URL de dépôt)
   documentUrl String?
+  // Workflow REÇU 2026-12 (Étape 3) : décision portée par un échange de type
+  // DECISION — APPROBEE | REJETEE (statuts.ts DIC_ECHANGE_DECISIONS). NULL =
+  // simple avis (REPONSE) sans effet sur le statut du dossier.
+  decision    String?
+  // Pièces justificatives jointes à la réponse/décision : liste d'URLs
+  // internes (Justificatifs déposés via /api/upload sur le dossier) —
+  // [{url, nom}] ; affichées et téléchargeables depuis l'onglet DIC.
+  pieces      Json?
   date        DateTime    @default(now())
 
   @@index([dicId])
@@ -950,4 +979,40 @@ model GuideAide {
   updatedAt DateTime @updatedAt
 
   @@index([actif, ordre])
+}
+
+// ─── Workflow REÇU 2026-12 — Notifications in-app ─────────────────────────────
+// Une ligne par notification destinée à UN utilisateur interne. Créée par les
+// actions du circuit (création, transmission, assignation, demande et décision
+// DIC, validation, exclusion, rejet, retour, passage comptabilité) DANS la
+// transaction de l'action — jamais de notification fantôme. Seul le
+// destinataire peut poser `lue` ; aucune autre écriture n'existe. Les
+// utilisateurs non concernés ne reçoivent rien (l'expéditeur est exclu).
+model Notification {
+  id             String      @id @default(cuid())
+  destinataireId String
+  destinataire   Utilisateur @relation("NotificationDestinataire", fields: [destinataireId], references: [id], onDelete: Cascade)
+  /// Type d'action — src/lib/notifications.ts NOTIFICATION_TYPES
+  type           String
+  titre          String
+  message        String
+  /// Contexte dossier : identifiant + numéro dénormalisé (le lien du badge)
+  dossierId      String?
+  dossier        Dossier?    @relation("NotificationDossier", fields: [dossierId], references: [id], onDelete: Cascade)
+  numeroDossier  String?
+  /// Commentaire éventuel accompagnant l'action (motif de rejet, de retour…)
+  commentaire    String?
+  /// Chemin frontend direct vers le dossier (?vue=dossiers&dossier=<id>)
+  lien           String?
+  /// Auteur de l'action, figé au moment de l'événement (jamais re-résolu)
+  expediteurId   String?
+  expediteurNom  String?
+  expediteurRole String?
+  lue            Boolean     @default(false)
+  lueLe          DateTime?
+  createdAt      DateTime    @default(now())
+
+  @@index([destinataireId, lue])
+  @@index([destinataireId, createdAt])
+  @@index([dossierId])
 }

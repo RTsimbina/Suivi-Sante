@@ -48,6 +48,12 @@ export const SERVICE_PAR_STATUT: Record<string, ServiceKpi | null> = {
   RECU: 'ACCUEIL',
   EN_ANALYSE: 'CONTROLE_MEDICAL',
   VALIDE: 'TECHNIQUE',
+  // Retours pour correction (workflow REÇU 2026-12, Étape 4) : le dossier
+  // reste sous la responsabilité du service destinataire du retour
+  // (gestionnaire de portefeuille = TECHNIQUE, directeur médical =
+  // CONTROLE_MEDICAL) jusqu'à sa re-transmission dans le circuit.
+  RETOURNE_GESTIONNAIRE: 'TECHNIQUE',
+  RETOURNE_DIRECTEUR_MEDICAL: 'CONTROLE_MEDICAL',
   EN_COMPTABILITE: 'COMPTABILITE',
   EN_PAIEMENT: 'COMPTABILITE',
   PAYE: null,

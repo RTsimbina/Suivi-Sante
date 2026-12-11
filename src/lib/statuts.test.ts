@@ -33,9 +33,11 @@ function assertReferentielStatutValide(liste: { valeur: string; label: string; b
 }
 
 describe('Statuts — Dossier', () => {
-  it('contient les 7 statuts du workflow dans l\'ordre', () => {
+  it('contient les 9 statuts du workflow dans l\'ordre (workflow REÇU 2026-12 : retours)', () => {
     expect(DOSSIER_STATUT_VALEURS).toEqual([
-      'RECU', 'EN_ANALYSE', 'VALIDE', 'EN_COMPTABILITE', 'EN_PAIEMENT', 'PAYE', 'REJETE',
+      'RECU', 'EN_ANALYSE', 'VALIDE',
+      'RETOURNE_GESTIONNAIRE', 'RETOURNE_DIRECTEUR_MEDICAL',
+      'EN_COMPTABILITE', 'EN_PAIEMENT', 'PAYE', 'REJETE',
     ]);
   });
 
@@ -101,9 +103,15 @@ describe('Statuts — Dossier', () => {
     expect(roleAutoriseTransitionDossier('EN_ANALYSE', 'VALIDE', 'SANTE')).toBe(true);
     expect(roleAutoriseTransitionDossier('EN_ANALYSE', 'REJETE', 'TECHNIQUE')).toBe(false);
     expect(roleAutoriseTransitionDossier('EN_ANALYSE', 'REJETE', 'COMPTABILITE')).toBe(false);
+    // Workflow REÇU 2026-12 (Étape 4 Option D) : VALIDE → REJETE est de
+    // nouveau possible — rejet DÉFINITIF par le responsable du service
+    // TECHNIQUE (motif obligatoire, garde serveur dans le PATCH).
+    expect(transitionDossierAutorisee('VALIDE', 'REJETE')).toBe(true);
+    expect(roleAutoriseTransitionDossier('VALIDE', 'REJETE', 'TECHNIQUE')).toBe(true);
+    expect(roleAutoriseTransitionDossier('VALIDE', 'REJETE', 'SANTE')).toBe(false);
+    expect(roleAutoriseTransitionDossier('VALIDE', 'REJETE', 'ACCUEIL')).toBe(false);
     // La comptabilité ne rejette pas : plus de transitions → REJETE depuis
-    // VALIDE / EN_COMPTABILITE / EN_PAIEMENT (matrice).
-    expect(transitionDossierAutorisee('VALIDE', 'REJETE')).toBe(false);
+    // EN_COMPTABILITE / EN_PAIEMENT (matrice).
     expect(transitionDossierAutorisee('EN_COMPTABILITE', 'REJETE')).toBe(false);
     expect(transitionDossierAutorisee('EN_PAIEMENT', 'REJETE')).toBe(false);
   });

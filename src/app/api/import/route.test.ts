@@ -27,6 +27,11 @@ const dbMocks = vi.hoisted(() => ({
   dossierCreate: vi.fn(),
   importHistoriqueCreate: vi.fn(),
   importDossierCreate: vi.fn(),
+  // Workflow REÇU 2026-12 : écritures de ligne atomiques ($transaction) et
+  // notification agrégée au contrôle médical (source EXCEL).
+  transaction: vi.fn(),
+  utilisateurFindMany: vi.fn(),
+  notificationCreateMany: vi.fn(),
 }));
 
 const excelMocks = vi.hoisted(() => ({
@@ -41,8 +46,8 @@ const parseMocks = vi.hoisted(() => ({
   parseFormData: vi.fn(),
 }));
 
-vi.mock('@/lib/db', () => ({
-  db: {
+vi.mock('@/lib/db', () => {
+  const db = {
     societe: { findMany: dbMocks.societeFindMany },
     dossier: {
       findUnique: dbMocks.dossierFindUnique,
@@ -51,8 +56,15 @@ vi.mock('@/lib/db', () => ({
     },
     importHistorique: { create: dbMocks.importHistoriqueCreate },
     importDossier: { create: dbMocks.importDossierCreate },
-  },
-}));
+    utilisateur: { findMany: dbMocks.utilisateurFindMany },
+    notification: { createMany: dbMocks.notificationCreateMany },
+    // Les écritures de ligne passent dans une transaction : le tx mocké EST
+    // le même db — les assertions dossierUpdate/dossierCreate restent valides.
+    $transaction: dbMocks.transaction,
+  };
+  dbMocks.transaction.mockImplementation((cb: (tx: typeof db) => unknown) => cb(db));
+  return { db };
+});
 
 vi.mock('@/lib/excel', () => ({
   readExcelRows: excelMocks.readExcelRows,

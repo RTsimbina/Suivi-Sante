@@ -28,6 +28,13 @@ import {
   verifierNumeroDemande,
   sommeFactures,
 } from "@/lib/services/creation-factures";
+import {
+  creerNotifications,
+  utilisateursActifsParRole,
+  auteurDepuisHeaders,
+  lienDossier,
+  NOTIFICATION_TYPES,
+} from "@/lib/notifications";
 
 export async function GET(request: NextRequest) {
   try {
@@ -90,6 +97,62 @@ export async function GET(request: NextRequest) {
       where.gestionnaireTechniqueId = { not: null };
     } else if (service === "COMPTABILITE") {
       where.gestionnaireComptaId = { not: null };
+    }
+
+    // ─── Workflow REÇU 2026-12 — filtres du circuit ──────────────────────────
+    // Plage de dates de réception explicite (complète la période globale),
+    // assigné technique (compte Utilisateur), file à assigner (VALIDE sans
+    // collaborateur), fourchettes de montants.
+    const dateReceptionDu = searchParams.get("dateReceptionDu") || undefined;
+    const dateReceptionAu = searchParams.get("dateReceptionAu") || undefined;
+    if (dateReceptionDu || dateReceptionAu) {
+      const borneDate: { gte?: Date; lte?: Date } = {};
+      if (dateReceptionDu) {
+        const d = new Date(dateReceptionDu);
+        if (!isNaN(d.getTime())) borneDate.gte = d;
+      }
+      if (dateReceptionAu) {
+        const d = new Date(dateReceptionAu);
+        if (!isNaN(d.getTime())) borneDate.lte = d;
+      }
+      if (borneDate.gte || borneDate.lte) {
+        where.dateReception = { ...(where.dateReception as object), ...borneDate };
+      }
+    }
+
+    const techniqueAssigneeId = searchParams.get("techniqueAssigneeId") || undefined;
+    if (techniqueAssigneeId === 'moi') {
+      where.techniqueAssigneeId = request.headers.get('x-user-id') || 'aucun';
+    } else if (techniqueAssigneeId) {
+      where.techniqueAssigneeId = techniqueAssigneeId;
+    }
+
+    // File « à assigner » du dispatching technique : dossiers VALIDÉS sans
+    // collaborateur assigné (Étape 4 du workflow).
+    if (searchParams.get("aAssigner") === '1') {
+      where.statut = 'VALIDE';
+      where.techniqueAssigneeId = null;
+    }
+
+    const filtreMontant = (paramMin: string, paramMax: string): { gte?: number; lte?: number } => {
+      const borne: { gte?: number; lte?: number } = {};
+      const min = parseFloat(searchParams.get(paramMin) || '');
+      const max = parseFloat(searchParams.get(paramMax) || '');
+      if (!isNaN(min) && min >= 0) borne.gte = min;
+      if (!isNaN(max) && max >= 0) borne.lte = max;
+      return borne;
+    };
+    const borneReclame = filtreMontant('montantReclameMin', 'montantReclameMax');
+    if (borneReclame.gte !== undefined || borneReclame.lte !== undefined) {
+      where.montantReclame = borneReclame;
+    }
+    const borneExclu = filtreMontant('montantExcluMin', 'montantExcluMax');
+    if (borneExclu.gte !== undefined || borneExclu.lte !== undefined) {
+      where.montantExclu = borneExclu;
+    }
+    const borneEligible = filtreMontant('montantEligibleMin', 'montantEligibleMax');
+    if (borneEligible.gte !== undefined || borneEligible.lte !== undefined) {
+      where.montantEligible = borneEligible;
     }
 
     // Filter by societe name (case-insensitive)
@@ -528,6 +591,25 @@ export async function POST(request: NextRequest) {
         userRole: request.headers.get('x-user-role'),
         source: 'CIRCUIT',
       });
+
+      // ─── Workflow REÇU 2026-12 — Étape 1 : notification du contrôle médical ─
+      // Le dossier RECU est transmis au service CONTRÔLE MÉDICAL : tous les
+      // médecins conseils actifs sont notifiés (la désignation nominative du
+      // médecin-conseil suit via l'assignation — point métier non fixé pour
+      // une auto-assignation). Dans la transaction ; échec non bloquant.
+      const auteurCreation = auteurDepuisHeaders(request.headers);
+      await creerNotifications(tx, {
+        destinataireIds: await utilisateursActifsParRole(tx, 'SANTE'),
+        type: NOTIFICATION_TYPES.NOUVEAU_DOSSIER,
+        titre: 'Nouveau dossier reçu',
+        message: `Dossier ${dossierCree.numeroDossier} — ${dossierCree.beneficiaire} créé par le service Accueil : à transmettre au contrôle médical et à assigner pour analyse.`,
+        expediteurId: auteurCreation.id,
+        expediteurNom: auteurCreation.nom,
+        expediteurRole: auteurCreation.role,
+        dossierId: dossierCree.id,
+        numeroDossier: dossierCree.numeroDossier,
+      });
+
       return dossierCree;
     })); // fin avecRetryNumeroDossier($transaction)
 

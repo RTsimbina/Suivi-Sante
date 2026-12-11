@@ -101,6 +101,14 @@ const exclusions = [
 function stubFetch(opts: { societes?: unknown[]; exclusions?: unknown[]; baremesS1?: unknown[] } = {}) {
   const fetchMock = vi.fn((input: RequestInfo | URL) => {
     const url = String(input);
+    // Workflow REÇU 2026-12 : files du dispatching (onglet par défaut) +
+    // annuaire des collaborateurs.
+    if (url.includes('/api/dossiers?')) {
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ dossiers: [], pagination: { total: 0, totalPages: 0 } }) });
+    }
+    if (url.includes('/api/annuaire')) {
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ utilisateurs: [] }) });
+    }
     if (url.includes('/api/technique/societes?withBaremes=true')) {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ societes: opts.societes ?? societes }) });
     }
@@ -174,7 +182,7 @@ describe('TechniqueView — caractérisation', () => {
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   });
 
-  it('affiche les 6 KPI techniques et les 4 onglets', async () => {
+  it('affiche les 6 KPI techniques et les 5 onglets (dispatching workflow REÇU en premier)', async () => {
     stubFetch();
     render(<TechniqueView kpis={kpis} loading={false} />);
 
@@ -185,7 +193,9 @@ describe('TechniqueView — caractérisation', () => {
     // formatMontantCourt(1_500_000) = "1.5 M Ar" (toFixed utilise le point)
     expect(screen.getByText(/1\.5\s?M\s?Ar/)).toBeInTheDocument();
 
-    // Onglets
+    // Onglets — la file de DISPATCHING (Étape 4 du workflow REÇU) est le
+    // premier onglet du service Technique.
+    expect(screen.getByRole('tab', { name: /Dossiers à traiter/ })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Sociétés/ })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Calcul/ })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Import/ })).toBeInTheDocument();
@@ -206,7 +216,10 @@ describe('TechniqueView — caractérisation', () => {
     stubFetch();
     render(<TechniqueView kpis={kpis} loading={false} />);
 
-    // Table des sociétés (onglet par défaut)
+    // Le défaut est désormais la file de dispatching — activer l'onglet Sociétés.
+    await user.click(screen.getByRole('tab', { name: /Sociétés/ }));
+
+    // Table des sociétés
     expect(await screen.findByText('CNAPS')).toBeInTheDocument();
     expect(screen.getByText('MNS')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Ajouter une société/ })).toBeInTheDocument();

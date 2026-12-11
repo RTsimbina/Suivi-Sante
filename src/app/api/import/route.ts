@@ -9,6 +9,7 @@ import { verifierPlafondAnnuel } from "@/lib/plafond-check";
 import { synchroniserEtapes } from "@/lib/kpi-etapes";
 import { parseFormData } from "@/lib/validation/parse";
 import { importDossiersSchema } from "@/lib/validation";
+import { NOTIFICATION_TYPES } from "@/lib/notifications";
 
 const VALID_STATUTS = DOSSIER_STATUT_VALEURS;
 const ALLOWED_MIME_TYPES = [
@@ -243,29 +244,33 @@ export async function POST(request: NextRequest) {
             }
           }
 
-          // Mise à jour du dossier existant
-          await db.dossier.update({
-            where: { numeroDossier },
-            data: updateData as Prisma.DossierUpdateInput,
-          });
-          // ─── KPI : synchronisation des périodes de responsabilité ─────────
-          // Best-effort : l'import ne doit pas échouer sur la traçabilité
-          // (synchronisation idempotente, réparable par rejeu/backfill).
-          try {
-            await synchroniserEtapes(db, {
-              dossierId: existing.id,
-              statutAvant: existing.statut,
-              statutApres: ((updateData as Record<string, unknown>).statut as string) ?? null,
-              gestionnairesApres: {
-                ACCUEIL: existing.gestionnaireAccueilId,
-                TECHNIQUE: existing.gestionnaireTechniqueId,
-                COMPTABILITE: existing.gestionnaireComptaId,
-              },
-              source: 'CIRCUIT',
+          // ─── Workflow REÇU 2026-12 : écriture de ligne ATOMIQUE ───────────
+          // Le dossier et sa synchronisation KPI passent dans UNE transaction
+          // (opération critique — §8 du cahier) : jamais un dossier mis à
+          // jour sans sa période de responsabilité. La synchronisation KPI
+          // reste tolérante (best-effort) pour ne pas rejeter la ligne sur
+          // une anomalie de traçabilité.
+          await db.$transaction(async (tx) => {
+            await tx.dossier.update({
+              where: { numeroDossier },
+              data: updateData as Prisma.DossierUpdateInput,
             });
-          } catch (e) {
-            console.error('Étape KPI (import, mise à jour) :', e);
-          }
+            try {
+              await synchroniserEtapes(tx, {
+                dossierId: existing.id,
+                statutAvant: existing.statut,
+                statutApres: ((updateData as Record<string, unknown>).statut as string) ?? null,
+                gestionnairesApres: {
+                  ACCUEIL: existing.gestionnaireAccueilId,
+                  TECHNIQUE: existing.gestionnaireTechniqueId,
+                  COMPTABILITE: existing.gestionnaireComptaId,
+                },
+                source: 'CIRCUIT',
+              });
+            } catch (e) {
+              console.error('Étape KPI (import, mise à jour) :', e);
+            }
+          });
         } else {
           // Création nouveau dossier
           const createData: Record<string, unknown> = {
@@ -361,21 +366,26 @@ export async function POST(request: NextRequest) {
             createData.historique = serialiserHistorique(historiqueEntries.map(validerEntreeHistorique));
           }
 
-          const dossierImporte = await db.dossier.create({ data: createData as Prisma.DossierCreateInput });
-          // ─── KPI : étape ACCUEIL initiale du dossier importé ───────────────
-          try {
-            await synchroniserEtapes(db, {
-              dossierId: dossierImporte.id,
-              statutAvant: null,
-              statutApres: 'RECU',
-              gestionnairesApres: {
-                ACCUEIL: (createData.gestionnaireAccueilId as string | null) ?? null,
-              },
-              source: 'CIRCUIT',
-            });
-          } catch (e) {
-            console.error('Étape KPI (import, création) :', e);
-          }
+          await db.$transaction(async (tx) => {
+            const cree = await tx.dossier.create({ data: createData as Prisma.DossierCreateInput });
+            // ─── KPI : étape ACCUEIL initiale du dossier importé ─────────────
+            // (best-effort, même discipline que la mise à jour — la création
+            // du dossier reste l'écriture atomique critique de la ligne)
+            try {
+              await synchroniserEtapes(tx, {
+                dossierId: cree.id,
+                statutAvant: null,
+                statutApres: 'RECU',
+                gestionnairesApres: {
+                  ACCUEIL: (createData.gestionnaireAccueilId as string | null) ?? null,
+                },
+                source: 'CIRCUIT',
+              });
+            } catch (e) {
+              console.error('Étape KPI (import, création) :', e);
+            }
+            return cree;
+          });
         }
 
         nbSucces++;
@@ -411,6 +421,40 @@ export async function POST(request: NextRequest) {
           donnees: imp.donnees,
         },
       });
+    }
+
+    // ─── Workflow REÇU 2026-12 — Étape 1 : notification du contrôle médical ──
+    // Import de dossiers Excel : UNE notification agrégée (jamais une
+    // notification par ligne — anti-spam) à tous les médecins conseils
+    // actifs, leur signalant la file à transmettre et à assigner.
+    if (source === "EXCEL" && nbSucces > 0) {
+      try {
+        const santeActifs = await db.utilisateur.findMany({
+          where: { role: 'SANTE', actif: true },
+          select: { id: true },
+        });
+        const auteurImport = {
+          id: request.headers.get('x-user-id'),
+          nom: request.headers.get('x-user-nom'),
+          role: request.headers.get('x-user-role'),
+        };
+        await db.notification.createMany({
+          data: santeActifs
+            .filter((u) => u.id !== auteurImport.id)
+            .map((u) => ({
+              destinataireId: u.id,
+              type: NOTIFICATION_TYPES.NOUVEAU_DOSSIER,
+              titre: 'Nouveaux dossiers importés',
+              message: `${nbSucces} nouveau(x) dossier(s) importé(s) par le service Accueil (fichier « ${file.name} ») : à transmettre au contrôle médical et à assigner pour analyse.`,
+              commentaire: `Import Excel — ${nbSucces} succès, ${nbErreurs} erreur(s).`,
+              expediteurId: auteurImport.id,
+              expediteurNom: auteurImport.nom,
+              expediteurRole: auteurImport.role,
+            })),
+        });
+      } catch (e) {
+        console.warn('[IMPORT] Notification contrôle médical ignorée (échec non bloquant)', e);
+      }
     }
 
     return NextResponse.json({

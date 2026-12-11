@@ -72,7 +72,11 @@ export const API_PERMISSIONS: Record<
     roles: ['PRESTATAIRE', 'ADMINISTRATEUR'],
   },
   '/api/dossiers': {
-    roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE', 'PORTAIL_CLIENT', 'CONTACT_ENTREPRISE'],
+    // RESPONSABLE_SERVICE (R2) : consultation de la Table des Dossiers +
+    // actions de DISPATCHING du service TECHNIQUE (workflow REÇU 2026-12,
+    // Étape 4) — les écritures restent bornées côté route par la garde
+    // applicative serviceResponsable === 'TECHNIQUE'.
+    roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE', 'RESPONSABLE_SERVICE', 'PORTAIL_CLIENT', 'CONTACT_ENTREPRISE'],
     // DG : consultation globale (cahier « Direction Générale » — Table des
     // Dossiers), écritures refusées au Edge (surcharges individuelles possibles
     // côté Node via la matrice d'accès).
@@ -81,7 +85,7 @@ export const API_PERMISSIONS: Record<
       POST: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE'], // Créer un dossier
       PUT: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE'],
       DELETE: ['ADMINISTRATEUR'],
-      PATCH: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'], // Changer statut
+      PATCH: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE', 'RESPONSABLE_SERVICE'], // Changer statut + dispatching technique (gardes applicatives)
       // ACCUEIL sur PATCH (A-03) : uniquement le glisser-déposer Kanban —
       // transitions RECU → EN_ANALYSE / REJETE (DOSSIER_ROLE_TRANSITIONS).
       // La route /api/dossiers/[id] borne ce rôle au seul champ `statut` :
@@ -92,6 +96,22 @@ export const API_PERMISSIONS: Record<
       // montants et assignations des services du circuit restent refusés.
       // PORTAIL_CLIENT et CONTACT_ENTREPRISE : lecture seule (GET)
     },
+  },
+  // ─── Workflow REÇU 2026-12 — Notifications in-app ──────────────────────────
+  // Strictement personnelles (filtre destinataireId = JWT dans la route) :
+  // tous les rôles internes, y compris DG — « marquer comme lue » est une
+  // action personnelle, pas une mutation de données métier.
+  '/api/notifications': {
+    roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'RESPONSABLE_SERVICE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'],
+  },
+  // Annuaire minimal (id/nom/email/role des comptes ACTIFS) pour les
+  // sélecteurs du dispatching technique et des retours : gestionnaire de
+  // portefeuille (TECHNIQUE) et directeur médical (SANTE). R2 gardé côté
+  // route (serviceResponsable === 'TECHNIQUE' inutile ici : lecture de
+  // noms de comptes uniquement, données non sensibles).
+  '/api/annuaire': {
+    roles: ['ADMINISTRATEUR', 'TECHNIQUE', 'RESPONSABLE_SERVICE'],
+    only: ['GET'],
   },
   '/api/kpis': {
     // Tableau de bord — le CONTENU est scopé par rôle DANS LA ROUTE

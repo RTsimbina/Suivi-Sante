@@ -10,6 +10,12 @@ import {
   ROLES_CREATION_DIC,
 } from '@/lib/statuts';
 import { parserHistorique, serialiserHistorique, validerEntreeHistorique } from '@/lib/historique-dossier';
+import {
+  creerNotifications,
+  utilisateursActifsParRole,
+  auteurDepuisHeaders,
+  NOTIFICATION_TYPES,
+} from '@/lib/notifications';
 
 /**
  * Circuit cible §2 — DIC : Demande d'informations complémentaires.
@@ -183,6 +189,28 @@ export async function POST(
       await tx.dossier.update({
         where: { id },
         data: { historique: serialiserHistorique([...courant, entree]) },
+      });
+
+      // ─── Workflow REÇU 2026-12 : notification in-app du destinataire ────────
+      // Nommé → lui seul ; file de service → tous les comptes actifs du
+      // service destinataire. Dans la transaction (jamais de notification
+      // fantôme) ; échec non bloquant.
+      const destinatairesInApp = destinataireUserId
+        ? [destinataireUserId]
+        : (await utilisateursActifsParRole(
+            tx,
+            destinataireService === 'GESTIONNAIRE_PORTEFEUILLE' ? 'TECHNIQUE' : 'SANTE',
+          ));
+      const auteur = auteurDepuisHeaders(request.headers);
+      await creerNotifications(tx, {
+        destinataireIds: destinatairesInApp,
+        type: NOTIFICATION_TYPES.DIC_DEMANDE,
+        titre: `DIC #${numeroSuivant} — informations complémentaires demandées`,
+        message: `Dossier ${dossier.numeroDossier} — ${dossier.beneficiaire} : une demande d'informations complémentaires vous est adressée (${configDestinataire?.label ?? destinataireService}).`,
+        commentaire: motif,
+        expediteurId: auteur.id,
+        expediteurNom: auteur.nom,
+        expediteurRole: auteur.role,
       });
 
       return demande;

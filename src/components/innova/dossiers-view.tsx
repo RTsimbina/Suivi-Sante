@@ -6,6 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { RefreshCw, Search, AlertTriangle, X } from 'lucide-react';
 import { DOSSIER_STATUT_VALEURS } from '@/lib/statuts';
@@ -67,6 +70,19 @@ export default function DossiersView() {
   // aucune ligne du tableau n'ouvrait le détail (détail inatteignable, audit).
   const [detailDossierId, setDetailDossierId] = useState<string | null>(null);
 
+  // ─── Workflow REÇU 2026-12 : filtres avancés du circuit (état local) ────────
+  // Plage de dates de réception explicite, fourchettes de montants, collaborateur
+  // technique assigné ('moi' = résolu côté serveur depuis le JWT) et file
+  // « à assigner » (dossiers VALIDÉS sans collaborateur). Ces filtres
+  // complètent la période globale partagée ; ils restent locaux (le filtre de
+  // période persisté dans l'URL couvre le cas principal de partage de lien).
+  const [avDateDu, setAvDateDu] = useState('');
+  const [avDateAu, setAvDateAu] = useState('');
+  const [avAssignee, setAvAssignee] = useState('');
+  const [avMontantMin, setAvMontantMin] = useState('');
+  const [avMontantMax, setAvMontantMax] = useState('');
+  const [avAAssigner, setAvAAssigner] = useState(false);
+
   // ─── Filtres : source de vérité = URL ──────────────────────────────────
   // Recherche, statut, urgents seuls, catégorie TP/RD et page sont lus depuis
   // l'URL (?q=&statut=&urgents=&categorie=&page=) : après F5/Ctrl+R, retour
@@ -107,6 +123,13 @@ export default function DossiersView() {
       if (qsPeriode) {
         for (const [cle, valeur] of new URLSearchParams(qsPeriode)) params.set(cle, valeur);
       }
+      // Filtres avancés du circuit (workflow REÇU 2026-12)
+      if (avDateDu) params.set('dateReceptionDu', avDateDu);
+      if (avDateAu) params.set('dateReceptionAu', avDateAu);
+      if (avAssignee) params.set('techniqueAssigneeId', avAssignee);
+      if (avMontantMin) params.set('montantReclameMin', avMontantMin);
+      if (avMontantMax) params.set('montantReclameMax', avMontantMax);
+      if (avAAssigner) params.set('aAssigner', '1');
       const res = await fetch(`/api/dossiers?${params.toString()}`);
       // A-01 : vérifier response.ok AVANT de traiter le corps — un 401/403/500
       // se présente sinon comme une liste vide (« Aucun dossier trouvé »).
@@ -135,7 +158,7 @@ export default function DossiersView() {
     } finally {
       if (seq === requeteSeq.current) setLoading(false);
     }
-  }, [filtres, qsPeriode]);
+  }, [filtres, qsPeriode, avDateDu, avDateAu, avAssignee, avMontantMin, avMontantMax, avAAssigner]);
 
   // Miroir URL : toute modification de filtre est reflétée dans l'URL
   // (router.replace — un filtre ne crée pas d'entrée d'historique), en
@@ -199,11 +222,14 @@ export default function DossiersView() {
   // Filtres actifs (recherche propagée + statut + urgents + catégorie TP/RD) :
   // l'état vide propose alors leur réinitialisation au lieu d'un simple constat.
   const filtresActifs = Boolean(
-    filtres.recherche || filtres.statut || filtres.urgentsSeuls || filtres.categorie,
+    filtres.recherche || filtres.statut || filtres.urgentsSeuls || filtres.categorie
+    || avDateDu || avDateAu || avAssignee || avMontantMin || avMontantMax || avAAssigner,
   );
 
   const reinitialiserFiltres = () => {
     setSearch('');
+    setAvDateDu(''); setAvDateAu(''); setAvAssignee(''); setAvMontantMin(''); setAvMontantMax('');
+    setAvAAssigner(false);
     majFiltres({ recherche: '', statut: '', urgentsSeuls: false, categorie: '', page: 1 });
   };
 
@@ -269,6 +295,44 @@ export default function DossiersView() {
                   </Button>
                 ))}
               </div>
+            </div>
+          </div>
+          {/* ─── Filtres avancés du circuit (workflow REÇU 2026-12) ─── */}
+          <div className="mt-3 pt-3 border-t grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 items-end">
+            <div>
+              <label className="text-[10px] text-muted-foreground block mb-1">Reçu du</label>
+              <Input type="date" value={avDateDu} onChange={(e) => { setAvDateDu(e.target.value); majFiltres({ page: 1 }); }} className="h-8 text-xs" />
+            </div>
+            <div>
+              <label className="text-[10px] text-muted-foreground block mb-1">au</label>
+              <Input type="date" value={avDateAu} onChange={(e) => { setAvDateAu(e.target.value); majFiltres({ page: 1 }); }} className="h-8 text-xs" />
+            </div>
+            <div>
+              <label className="text-[10px] text-muted-foreground block mb-1">Montant demandé ≥</label>
+              <Input type="number" min="0" value={avMontantMin} onChange={(e) => { setAvMontantMin(e.target.value); majFiltres({ page: 1 }); }} className="h-8 text-xs" placeholder="Ar" />
+            </div>
+            <div>
+              <label className="text-[10px] text-muted-foreground block mb-1">Montant demandé ≤</label>
+              <Input type="number" min="0" value={avMontantMax} onChange={(e) => { setAvMontantMax(e.target.value); majFiltres({ page: 1 }); }} className="h-8 text-xs" placeholder="Ar" />
+            </div>
+            <div>
+              <label className="text-[10px] text-muted-foreground block mb-1">Collaborateur technique</label>
+              <Select value={avAssignee} onValueChange={(v) => { setAvAssignee(v); majFiltres({ page: 1 }); }}>
+                <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Tous" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="moi" className="text-xs">Mes dossiers assignés</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant={avAAssigner ? 'default' : 'outline'}
+                size="sm" className="text-xs h-8"
+                onClick={() => { setAvAAssigner(!avAAssigner); majFiltres({ page: 1 }); }}
+                title="Dossiers validés en attente d'assignation (service Technique)"
+              >
+                À assigner
+              </Button>
             </div>
           </div>
         </CardHeader>

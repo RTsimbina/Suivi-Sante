@@ -242,6 +242,9 @@ describe('Circuit cible — garde PREUVE_PAIEMENT_REQUISE pour PAYE', () => {
 
 describe('Circuit cible — priorité : rôles autorisés et traçabilité', () => {
   it('ACCUEIL marque le dossier urgent à la réception → priorité + trace (autor/heure)', async () => {
+    // Workflow REÇU 2026-12 : l'ACCUEIL ne peut agir que sur un dossier RECU
+    // (verrou post-transmission côté serveur) — le scénario est bien « à la réception ».
+    dbMocks.dossierFindUnique.mockResolvedValue({ ...dossierBase(), statut: 'RECU' });
     const res = await PATCH(requetePatch({ priorite: 'URGENTE', motifPriorite: 'Assuré hospitalisé — intervention imminente' }, 'ACCUEIL'), CONTEXTE);
 
     expect(res.status).toBe(200);

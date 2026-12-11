@@ -4,7 +4,13 @@
  * Présentateur de l'en-tête du détail dossier (refactoring P2 — extrait du
  * monolithe dossier-detail.tsx) : titre, métadonnées société/date/statut,
  * sélection du statut et barre d'onglets avec compteurs.
+ * Workflow REÇU 2026-12 : les décisions sensibles (REJET, RETOUR au
+ * gestionnaire de portefeuille / au directeur médical) ouvrent des dialogs
+ * GUIDÉS — commentaire obligatoire, destinataire nommé — alignés sur les
+ * gardes serveur du PATCH (aucun rejet sans motif, aucun retour sans
+ * destinataire), et toute transition simple s'applique directement.
  */
+import { useState } from 'react';
 import {
   Dialog, DialogHeader, DialogTitle, DialogDescription,
 } from '@/components/ui/dialog';
@@ -19,6 +25,7 @@ import { formatDate, statutLabel, statutColor } from '../format';
 import { cn } from '@/lib/utils';
 import { DOSSIER_STATUT_VALEURS, DOSSIER_TRANSITIONS } from '@/lib/statuts';
 import { categorieDossierUi } from './categorie-dossier';
+import { DialogRejet, DialogRetour } from './dialogs-decision';
 import type { DossierDetail } from './types';
 import CircuitDossier from './circuit-dossier';
 
@@ -29,7 +36,10 @@ interface DossierHeaderProps {
   nbAlertesIa: number;
   ongletActif: OngletDossier;
   onOngletChange: (onglet: OngletDossier) => void;
-  onStatutChange: (statut: string) => void;
+  onStatutChange: (
+    statut: string,
+    extras?: { motifRejet?: string; retourDestinataireId?: string; retourMotif?: string },
+  ) => void;
 }
 
 const STATUTS = DOSSIER_STATUT_VALEURS;
@@ -45,6 +55,12 @@ export default function DossierHeader({
   // transitions autorisées par la matrice du circuit cible — le serveur
   // (PATCH /api/dossiers/[id]) refuse de toute façon les autres.
   const statutsProposes = [dossier.statut, ...(DOSSIER_TRANSITIONS[dossier.statut] || [])];
+
+  // Workflow REÇU 2026-12 : dialog ouvert pour la décision en cours
+  // (rejet / retour) — null = aucune dialog, transitions simples directes.
+  const [decisionOuverte, setDecisionOuverte] = useState<
+    'REJETE' | 'RETOURNE_GESTIONNAIRE' | 'RETOURNE_DIRECTEUR_MEDICAL' | null
+  >(null);
 
   const onglets: { key: OngletDossier; label: string; icon: typeof FileText }[] = [
     { key: 'info', label: 'Informations', icon: FileText },
@@ -99,7 +115,20 @@ export default function DossierHeader({
               )}
             </DialogDescription>
           </div>
-          <Select value={dossier.statut} onValueChange={onStatutChange}>
+          <Select
+            value={dossier.statut}
+            onValueChange={(v) => {
+              if (v === dossier.statut) return;
+              // Décisions guidées : rejet (commentaire obligatoire) et
+              // retours (destinataire nommé + commentaire) passent par les
+              // dialogs — le serveur applique les mêmes gardes.
+              if (v === 'REJETE' || v === 'RETOURNE_GESTIONNAIRE' || v === 'RETOURNE_DIRECTEUR_MEDICAL') {
+                setDecisionOuverte(v);
+              } else {
+                onStatutChange(v);
+              }
+            }}
+          >
             <SelectTrigger className="h-9 w-40 text-xs" aria-label="Changer le statut du dossier">
               <SelectValue />
             </SelectTrigger>
@@ -116,6 +145,28 @@ export default function DossierHeader({
           </Select>
         </div>
       </DialogHeader>
+
+      {/* Dialogs de décision guidés (workflow REÇU 2026-12) */}
+      <DialogRejet
+        ouvert={decisionOuverte === 'REJETE'}
+        onClose={() => setDecisionOuverte(null)}
+        onConfirm={(motif) => {
+          setDecisionOuverte(null);
+          onStatutChange('REJETE', { motifRejet: motif });
+        }}
+      />
+      <DialogRetour
+        ouvert={decisionOuverte === 'RETOURNE_GESTIONNAIRE' || decisionOuverte === 'RETOURNE_DIRECTEUR_MEDICAL'}
+        cible={decisionOuverte === 'RETOURNE_DIRECTEUR_MEDICAL' ? 'RETOURNE_DIRECTEUR_MEDICAL' : 'RETOURNE_GESTIONNAIRE'}
+        onClose={() => setDecisionOuverte(null)}
+        onConfirm={(destinataireId, motif) => {
+          const cible = decisionOuverte;
+          setDecisionOuverte(null);
+          if (cible && cible !== 'REJETE') {
+            onStatutChange(cible, { retourDestinataireId: destinataireId, retourMotif: motif });
+          }
+        }}
+      />
 
       {/* Circuit cible : où en est le dossier (cartographie §1 / §5) —
           pastille ambre tant qu'une demande d'informations complémentaires (DIC) attend */}

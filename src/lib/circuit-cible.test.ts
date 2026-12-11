@@ -174,8 +174,11 @@ describe('Circuit cible — machine à états : entrée en paiement vs règlemen
       expect(transitionDossierAutorisee(statut, suivant)).toBe(true);
       statut = suivant;
     }
+    // Workflow REÇU 2026-12 : les deux statuts de retour (Étape 4) s'ajoutent
+    // au cœur du circuit — la chaîne principale reste inchangée.
     expect(DOSSIER_STATUT_VALEURS).toEqual(statut === 'PAYE'
-      ? ['RECU', 'EN_ANALYSE', 'VALIDE', 'EN_COMPTABILITE', 'EN_PAIEMENT', 'PAYE', 'REJETE']
+      ? ['RECU', 'EN_ANALYSE', 'VALIDE', 'RETOURNE_GESTIONNAIRE', 'RETOURNE_DIRECTEUR_MEDICAL',
+         'EN_COMPTABILITE', 'EN_PAIEMENT', 'PAYE', 'REJETE']
       : DOSSIER_STATUT_VALEURS);
   });
 
@@ -210,22 +213,38 @@ describe('Circuit cible — machine à états : entrée en paiement vs règlemen
     // Décision médicale = SANTE
     expect(DOSSIER_ROLE_TRANSITIONS.EN_ANALYSE_VALIDE).toEqual(['ADMINISTRATEUR', 'SANTE']);
     expect(DOSSIER_ROLE_TRANSITIONS.EN_ANALYSE_REJETE).toEqual(['ADMINISTRATEUR', 'SANTE']);
-    // Dispatching = TECHNIQUE (+ prise en charge comptable)
-    expect(DOSSIER_ROLE_TRANSITIONS.VALIDE_EN_COMPTABILITE).toEqual(['ADMINISTRATEUR', 'TECHNIQUE', 'COMPTABILITE']);
+    // Dispatching = TECHNIQUE (+ prise en charge comptable) — le responsable
+    // de service (R2 portée TECHNIQUE) rejoint le dispatching (workflow
+    // REÇU 2026-12, Étape 4 ; garde applicative serviceResponsable côté route).
+    expect(DOSSIER_ROLE_TRANSITIONS.VALIDE_EN_COMPTABILITE).toEqual(['ADMINISTRATEUR', 'TECHNIQUE', 'COMPTABILITE', 'RESPONSABLE_SERVICE']);
   });
 
   it('les dossiers EXCLUS (REJETE) ne sont pas payables : aucun chemin REJETE → payable', () => {
     expect(DOSSIER_TRANSITIONS.REJETE).toEqual([]);
     for (const statut of DOSSIER_STATUT_VALEURS) {
       if (statut === 'REJETE') continue;
-      expect(transitionDossierAutorisee(statut, 'REJETE')).toBe(['RECU', 'EN_ANALYSE'].includes(statut));
+      // Workflow REÇU 2026-12 (Étape 4 Option D) : le rejet par le
+      // responsable TECHNIQUE depuis VALIDE est désormais permis (motif
+      // obligatoire, garde serveur) — sources autorisées : RECU (accueil),
+      // EN_ANALYSE (médecin), VALIDE (technique).
+      expect(transitionDossierAutorisee(statut, 'REJETE')).toBe(['RECU', 'EN_ANALYSE', 'VALIDE'].includes(statut));
     }
+    // Les retours pour correction ne peuvent pas partir d'un dossier déjà en comptabilité.
+    expect(transitionDossierAutorisee('EN_COMPTABILITE', 'RETOURNE_GESTIONNAIRE')).toBe(false);
+    expect(transitionDossierAutorisee('EN_COMPTABILITE', 'RETOURNE_DIRECTEUR_MEDICAL')).toBe(false);
+    // Les retours re-transmettent (VALIDE) ou redescendent à l'analyse (DM).
+    expect(transitionDossierAutorisee('RETOURNE_GESTIONNAIRE', 'VALIDE')).toBe(true);
+    expect(transitionDossierAutorisee('RETOURNE_DIRECTEUR_MEDICAL', 'EN_ANALYSE')).toBe(true);
+    expect(transitionDossierAutorisee('RETOURNE_DIRECTEUR_MEDICAL', 'VALIDE')).toBe(true);
   });
 
   it('KPI : le service responsable suit le circuit cible (analyse = médecin conseil)', () => {
     expect(SERVICE_PAR_STATUT.RECU).toBe('ACCUEIL');
     expect(SERVICE_PAR_STATUT.EN_ANALYSE).toBe('CONTROLE_MEDICAL');
     expect(SERVICE_PAR_STATUT.VALIDE).toBe('TECHNIQUE');
+    // Retours : responsabilité maintenue au service destinataire du retour.
+    expect(SERVICE_PAR_STATUT.RETOURNE_GESTIONNAIRE).toBe('TECHNIQUE');
+    expect(SERVICE_PAR_STATUT.RETOURNE_DIRECTEUR_MEDICAL).toBe('CONTROLE_MEDICAL');
     expect(SERVICE_PAR_STATUT.EN_COMPTABILITE).toBe('COMPTABILITE');
     expect(SERVICE_PAR_STATUT.EN_PAIEMENT).toBe('COMPTABILITE');
     expect(SERVICE_PAR_STATUT.PAYE).toBeNull();

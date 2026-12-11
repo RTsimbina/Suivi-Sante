@@ -27,7 +27,8 @@ import { Label } from '@/components/ui/label';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { RefreshCw, Send, ShieldAlert, MessageSquarePlus } from 'lucide-react';
+import { RefreshCw, Send, ShieldAlert, MessageSquarePlus, Paperclip } from 'lucide-react';
+import { toast } from 'sonner';
 import { formatDate } from '../format';
 import { DESTINATAIRES_DIC } from '@/lib/statuts';
 
@@ -38,6 +39,9 @@ interface DicEchange {
   contenu: string;
   observation?: string | null;
   documentUrl?: string | null;
+  // Workflow REÇU 2026-12 (Étape 3) : décision tranchée + pièces jointes
+  decision?: string | null;
+  pieces?: Array<{ url: string; nom: string }> | null;
   date: string;
 }
 
@@ -87,6 +91,11 @@ export default function DicTab({ dossierId, statut, montantReclame, onDossierCha
   const [documentUrlReponse, setDocumentUrlReponse] = useState('');
   const [envoiReponse, setEnvoiReponse] = useState(false);
   const [messageReponse, setMessageReponse] = useState<string | null>(null);
+  // Workflow REÇU 2026-12 (Étape 3) : décision tranchée + pièces jointes
+  // (chacune déposée via /api/upload → Justificatif du dossier, référencée).
+  const [decisionReponse, setDecisionReponse] = useState<'' | 'APPROBEE' | 'REJETEE'>('');
+  const [piecesReponse, setPiecesReponse] = useState<Array<{ url: string; nom: string }>>([]);
+  const [chargementPiece, setChargementPiece] = useState(false);
 
   // ─── Exclusion médicale ─────────────────────────────────────────────────────
   const [montantExclu, setMontantExclu] = useState('');
@@ -154,6 +163,8 @@ export default function DicTab({ dossierId, statut, montantReclame, onDossierCha
       const body: Record<string, unknown> = { contenu: contenuReponse };
       if (observationReponse.trim()) body.observation = observationReponse.trim();
       if (documentUrlReponse.trim()) body.documentUrl = documentUrlReponse.trim();
+      if (decisionReponse) body.decision = decisionReponse;
+      if (piecesReponse.length > 0) body.pieces = piecesReponse;
       const res = await fetch(`/api/dic/${dicReponseId}/reponse`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -161,16 +172,46 @@ export default function DicTab({ dossierId, statut, montantReclame, onDossierCha
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.erreur ?? `Erreur ${res.status}`);
-      setMessageReponse('Réponse transmise — la demande est de retour dans la file du médecin conseil.');
+      setMessageReponse(
+        decisionReponse === 'APPROBEE'
+          ? 'Décision APPROBÉE enregistrée — le dossier est validé et transmis au service Technique (responsable notifié).'
+          : decisionReponse === 'REJETEE'
+            ? 'Décision REJETÉE enregistrée — le dossier est clôturé, historique conservé (médecin notifié).'
+            : 'Réponse transmise — la demande est de retour dans la file du médecin conseil.',
+      );
       setDicReponseId(null);
       setContenuReponse('');
       setObservationReponse('');
       setDocumentUrlReponse('');
+      setDecisionReponse('');
+      setPiecesReponse([]);
       charger();
+      onDossierChange();
     } catch (e) {
       setMessageReponse(e instanceof Error ? e.message : 'Erreur inconnue');
     } finally {
       setEnvoiReponse(false);
+    }
+  };
+
+  // Workflow REÇU 2026-12 : dépôt d'une pièce jointe sur le dossier
+  // (Justificatif type AUTRE) — l'URL interne est référencée dans la réponse.
+  const deposerPiece = async (file: File) => {
+    setChargementPiece(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('dossierId', dossierId);
+      fd.append('type', 'AUTRE');
+      const res = await fetch('/api/upload', { method: 'POST', body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.erreur ?? `Erreur ${res.status}`);
+      setPiecesReponse((prev) => [...prev, { url: `/api/upload?id=${data.id}`, nom: data.nomFichier ?? file.name }]);
+      toast.success('Pièce déposée', { description: file.name });
+    } catch (e) {
+      setMessageReponse(e instanceof Error ? e.message : 'Erreur lors du dépôt de la pièce');
+    } finally {
+      setChargementPiece(false);
     }
   };
 
@@ -365,13 +406,32 @@ export default function DicTab({ dossierId, statut, montantReclame, onDossierCha
                     {dic.echanges.map((echange) => (
                       <div key={echange.id} className="text-xs">
                         <span className="font-medium">
-                          {echange.type === 'DEMANDE' ? 'Demande' : echange.type === 'REPONSE' ? 'Réponse' : echange.type}
+                          {echange.type === 'DEMANDE' ? 'Demande' : echange.type === 'REPONSE' ? 'Réponse' : 'Décision'}
                         </span>
                         {echange.auteurNom ? ` — ${echange.auteurNom}` : ''}
                         <span className="text-muted-foreground"> ({formatDate(echange.date)})</span>
+                        {echange.decision && (
+                          <Badge variant="outline" className={
+                            echange.decision === 'APPROBEE'
+                              ? 'ml-1.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                              : 'ml-1.5 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800'
+                          }>
+                            {echange.decision === 'APPROBEE' ? 'APPROBÉE' : 'REJETÉE'}
+                          </Badge>
+                        )}
                         <p className="mt-0.5">{echange.contenu}</p>
                         {echange.observation && <p className="text-muted-foreground mt-0.5">Observation : {echange.observation}</p>}
                         {echange.documentUrl && <p className="text-brand-600 mt-0.5">Document : {echange.documentUrl}</p>}
+                        {echange.pieces && Array.isArray(echange.pieces) && echange.pieces.length > 0 && (
+                          <div className="mt-1 space-y-0.5">
+                            <span className="text-muted-foreground">Pièces jointes :</span>
+                            {echange.pieces.map((piece, idx) => (
+                              <a key={idx} href={piece.url} target="_blank" rel="noreferrer" className="block text-brand-600 hover:underline">
+                                <Paperclip className="h-3 w-3 inline mr-1" />{piece.nom}
+                              </a>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -380,10 +440,36 @@ export default function DicTab({ dossierId, statut, montantReclame, onDossierCha
                   {dic.statut === 'EN_ATTENTE' && (
                     dicReponseId === dic.id ? (
                       <div className="space-y-2 pt-2 border-t">
+                        {/* Workflow REÇU 2026-12 (Étape 3) : avis simple OU décision */}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-medium">Nature de la réponse :</span>
+                          {[
+                            { v: '', label: 'Avis simple (retour au médecin)' },
+                            { v: 'APPROBEE', label: 'APPROUVER la demande' },
+                            { v: 'REJETEE', label: 'REJETER la demande' },
+                          ].map((opt) => (
+                            <button
+                              key={opt.v || 'avis'}
+                              type="button"
+                              onClick={() => setDecisionReponse(opt.v as '' | 'APPROBEE' | 'REJETEE')}
+                              className={`px-2 py-1 rounded text-xs border transition-colors ${
+                                decisionReponse === opt.v
+                                  ? 'bg-brand-600 text-white border-brand-600'
+                                  : 'bg-background text-muted-foreground border-border hover:bg-muted/50'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
                         <Textarea
                           value={contenuReponse}
                           onChange={(e) => setContenuReponse(e.target.value)}
-                          placeholder="Réponse (obligatoire)"
+                          placeholder={decisionReponse === 'REJETEE'
+                            ? 'Commentaire justifiant le rejet (OBLIGATOIRE — 10 caractères minimum ; le dossier sera clôturé)'
+                            : decisionReponse === 'APPROBEE'
+                              ? 'Commentaire d\'approbation (le dossier sera validé — barèmes et plafonds re-vérifiés)'
+                              : 'Réponse (obligatoire)'}
                           className="text-sm min-h-[60px]"
                         />
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -400,9 +486,35 @@ export default function DicTab({ dossierId, statut, montantReclame, onDossierCha
                             className="text-sm"
                           />
                         </div>
+                        {/* Pièces jointes — déposées sur le dossier puis référencées */}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <label className="inline-flex items-center gap-1.5 text-xs border rounded px-2 py-1.5 cursor-pointer hover:bg-muted/50">
+                            <Paperclip className="h-3.5 w-3.5" />
+                            {chargementPiece ? 'Dépôt…' : 'Joindre une pièce'}
+                            <input
+                              type="file"
+                              className="hidden"
+                              disabled={chargementPiece}
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) deposerPiece(f);
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+                          {piecesReponse.map((piece, idx) => (
+                            <span key={idx} className="text-xs text-muted-foreground border rounded px-1.5 py-0.5">
+                              {piece.nom}
+                              <button type="button" className="ml-1 text-destructive" onClick={() => setPiecesReponse((prev) => prev.filter((_, i) => i !== idx))}>×</button>
+                            </span>
+                          ))}
+                        </div>
                         <div className="flex gap-2">
-                          <Button size="sm" className="text-xs" disabled={envoiReponse || !contenuReponse.trim()} onClick={repondreDic}>
-                            <Send className="h-3.5 w-3.5 mr-1" />Transmettre la réponse au médecin conseil
+                          <Button size="sm" className="text-xs"
+                            disabled={envoiReponse || !contenuReponse.trim() || (decisionReponse === 'REJETEE' && contenuReponse.trim().length < 10)}
+                            onClick={repondreDic}>
+                            <Send className="h-3.5 w-3.5 mr-1" />
+                            {decisionReponse === 'APPROBEE' ? 'Approuver la demande' : decisionReponse === 'REJETEE' ? 'Rejeter la demande' : 'Transmettre la réponse au médecin conseil'}
                           </Button>
                           <Button variant="outline" size="sm" className="text-xs" onClick={() => setDicReponseId(null)}>Annuler</Button>
                         </div>

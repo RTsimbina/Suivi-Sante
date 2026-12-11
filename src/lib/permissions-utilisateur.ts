@@ -96,7 +96,13 @@ const DEFAUTS_PAR_ROLE: Record<string, Partial<Record<string, NiveauPermission>>
   },
   // ─── Responsable de service : périmètre forcé côté serveur (R2 existant) ─
   RESPONSABLE_SERVICE: {
+    // Workflow REÇU 2026-12 (Étape 4) : le responsable du service TECHNIQUE
+    // (R2, portée serviceResponsable='TECHNIQUE' vérifiée côté route)
+    // dispose du DISPATCHING — Table des Dossiers en MODIFICATION (assignation,
+    // transmissions, retours, rejet) et du module Technique (file de travail).
     'kpi-collaborateurs': C,
+    dossiers: M,
+    technique: M,
     aide: C,
   },
   // ─── Accueil ──────────────────────────────────────────────────────────────

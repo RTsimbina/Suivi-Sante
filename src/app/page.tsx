@@ -23,6 +23,7 @@ import PeriodFilter from '@/components/innova/period-filter';
 import UserMenu from '@/components/innova/user-menu';
 import UtilisateursView from '@/components/innova/utilisateurs-view';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { NotificationsCloche } from '@/components/innova/notifications-cloche';
 import DirectionView from '@/components/innova/direction-view';
 import TechniqueView from '@/components/innova/technique-view';
 import ComptabiliteView from '@/components/innova/comptabilite-view';
@@ -65,10 +66,10 @@ interface Kpis {
 const allNavItems: { key: View; label: string; icon: typeof LayoutDashboard; badge?: string; section?: string; roles: string[] }[] = [
   { key: 'direction', label: 'Direction Générale', icon: LayoutDashboard, section: 'PILOTAGE', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE'] },
   { key: 'import', label: 'Accueil', icon: Inbox, section: 'TRAITEMENT', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'ACCUEIL'] },
-  { key: 'dossiers', label: 'Table des Dossiers', icon: FileText, section: 'PILOTAGE', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
+  { key: 'dossiers', label: 'Table des Dossiers', icon: FileText, section: 'PILOTAGE', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE', 'RESPONSABLE_SERVICE'] },
   // Vue Kanban SUPPRIMÉE (circuit cible) — la vue Liste + le détail dossier
   // sont les seules voies de consultation et de changement de statut.
-  { key: 'technique', label: 'Service Technique', icon: Wrench, section: 'TRAITEMENT', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'TECHNIQUE'] },
+  { key: 'technique', label: 'Service Technique', icon: Wrench, section: 'TRAITEMENT', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'TECHNIQUE', 'RESPONSABLE_SERVICE'] },
   { key: 'comptabilite', label: 'Comptabilité', icon: Calculator, section: 'TRAITEMENT', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'COMPTABILITE'] },
   { key: 'reporting', label: 'Reporting', icon: FileBarChart, section: 'FINANCE', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'COMPTABILITE'] },
 
@@ -405,6 +406,9 @@ function ContenuSante() {
                 Environnement de démonstration
               </Badge>
             )}
+            {/* Workflow REÇU 2026-12 : notifications in-app (compteur non lues,
+                liste, marquer comme lu, actualisation sans reconnexion). */}
+            <NotificationsCloche />
             <ThemeToggle />
             <UserMenu onProfilClick={() => router.push(`/?vue=profil`)} />
           </div>

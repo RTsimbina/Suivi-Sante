@@ -47,6 +47,23 @@ export const DOSSIER_STATUTS: StatutConfig[] = [
     hex: '#10b981',
   },
   {
+    // Retour pour correction / informations complémentaires — destinataire :
+    // un gestionnaire de portefeuille nommé (service TECHNIQUE). Étape 4 du
+    // workflow REÇU 2026-12.
+    valeur: 'RETOURNE_GESTIONNAIRE',
+    label: 'Retourné au gestionnaire de portefeuille',
+    badge: 'bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800',
+    hex: '#8b5cf6',
+  },
+  {
+    // Retour pour correction / avis complémentaire — destinataire : le
+    // directeur médical nommé (service CONTRÔLE MÉDICAL, rôle SANTE).
+    valeur: 'RETOURNE_DIRECTEUR_MEDICAL',
+    label: 'Retourné au directeur médical',
+    badge: 'bg-fuchsia-50 dark:bg-fuchsia-950/40 text-fuchsia-700 dark:text-fuchsia-300 border-fuchsia-200 dark:border-fuchsia-800',
+    hex: '#d946ef',
+  },
+  {
     valeur: 'EN_COMPTABILITE',
     label: 'En comptabilité',
     badge: 'bg-orange-50 dark:bg-orange-950/40 text-orange-700 border-orange-200',
@@ -86,9 +103,11 @@ export const DOSSIER_STATUT_VALEURS: string[] = DOSSIER_STATUTS.map((s) => s.val
  *   PAYE            COMPTABILITÉ (règlement confirmé : preuve comptable obligatoire)
  *   REJETE          exclusion médicale TOTALE (SANTE) ou rejet administratif (ACCUEIL, à réception)
  *
- * SUPPRESSIONS par rapport à l'ancien circuit : VALIDE→REJETE,
- * EN_COMPTABILITE→REJETE et EN_PAIEMENT→REJETE — seule la décision MÉDICALE
- * exclut (depuis EN_ANALYSE) ; la comptabilité ne « rejette » pas un dossier.
+ * SUPPRESSIONS par rapport à l'ancien circuit : EN_COMPTABILITE→REJETE et
+ * EN_PAIEMENT→REJETE — la comptabilité ne « rejette » pas un dossier.
+ * VALIDE→REJETE est RÉINTRODUIT (workflow REÇU 2026-12, Étape 4 Option D) :
+ * le responsable du service TECHNIQUE peut rejeter définitivement un dossier
+ * validé médicalement, avec MOTIF OBLIGATOIRE (garde serveur dans le PATCH).
  * Les transitions vers EN_PAIEMENT / PAYE restent dans la matrice mais sont
  * CONDITIONNÉES côté serveur (rapprochement conforme / preuve de paiement —
  * cf. PATCH /api/dossiers/[id] et lib/rapprochement.ts).
@@ -96,7 +115,9 @@ export const DOSSIER_STATUT_VALEURS: string[] = DOSSIER_STATUTS.map((s) => s.val
 export const DOSSIER_TRANSITIONS: Record<string, string[]> = {
   RECU: ['EN_ANALYSE', 'REJETE'],
   EN_ANALYSE: ['VALIDE', 'REJETE'],
-  VALIDE: ['EN_COMPTABILITE'],
+  VALIDE: ['EN_COMPTABILITE', 'RETOURNE_GESTIONNAIRE', 'RETOURNE_DIRECTEUR_MEDICAL', 'REJETE'],
+  RETOURNE_GESTIONNAIRE: ['VALIDE'],
+  RETOURNE_DIRECTEUR_MEDICAL: ['EN_ANALYSE', 'VALIDE'],
   EN_COMPTABILITE: ['EN_PAIEMENT'],
   EN_PAIEMENT: ['PAYE'],
   PAYE: [],
@@ -121,7 +142,24 @@ export const DOSSIER_ROLE_TRANSITIONS: Record<string, string[]> = {
   // Dispatching : le chargé de sinistre (TECHNIQUE) fait avancer le dossier
   // traité vers la comptabilité ; la comptabilité peut aussi prendre les
   // données d'un dossier validé en charge via les imports (rapprochement).
-  VALIDE_EN_COMPTABILITE: ['ADMINISTRATEUR', 'TECHNIQUE', 'COMPTABILITE'],
+  // RESPONSABLE_SERVICE est admis avec la garde applicative
+  // serviceResponsable === 'TECHNIQUE' (vérifiée dans le PATCH).
+  VALIDE_EN_COMPTABILITE: ['ADMINISTRATEUR', 'TECHNIQUE', 'COMPTABILITE', 'RESPONSABLE_SERVICE'],
+  // ─── Workflow REÇU 2026-12 — Étape 4 : décisions du responsable technique ─
+  // Retour au gestionnaire de portefeuille (TECHNIQUE nommé) pour correction
+  // ou informations complémentaires — motif obligatoire (garde serveur).
+  VALIDE_RETOURNE_GESTIONNAIRE: ['ADMINISTRATEUR', 'TECHNIQUE', 'RESPONSABLE_SERVICE'],
+  // Retour au directeur médical (SANTE nommé) — motif obligatoire.
+  VALIDE_RETOURNE_DIRECTEUR_MEDICAL: ['ADMINISTRATEUR', 'TECHNIQUE', 'RESPONSABLE_SERVICE'],
+  // Rejet définitif par le responsable technique — motif obligatoire.
+  VALIDE_REJETE: ['ADMINISTRATEUR', 'TECHNIQUE', 'RESPONSABLE_SERVICE'],
+  // Le gestionnaire de portefeuille (TECHNIQUE) corrige puis re-transmet au
+  // circuit (VALIDE) — le dossier reprend son cheminement normal.
+  RETOURNE_GESTIONNAIRE_VALIDE: ['ADMINISTRATEUR', 'TECHNIQUE', 'RESPONSABLE_SERVICE'],
+  // Le directeur médical (SANTE) traite le retour : re-mise en analyse ou
+  // validation directe (il dispose des pouvoirs de la décision médicale).
+  RETOURNE_DIRECTEUR_MEDICAL_EN_ANALYSE: ['ADMINISTRATEUR', 'SANTE'],
+  RETOURNE_DIRECTEUR_MEDICAL_VALIDE: ['ADMINISTRATEUR', 'SANTE'],
   // EN_PAIEMENT : rapprochement ISA × Comptabilité conforme obligatoire
   // (garde serveur dans le PATCH — RAPPROCHEMENT_REQUIS).
   EN_COMPTABILITE_EN_PAIEMENT: ['ADMINISTRATEUR', 'COMPTABILITE'],
@@ -205,6 +243,32 @@ export const DIC_ECHANGE_TYPES = {
   REPONSE: 'REPONSE',
   DECISION: 'DECISION',
 } as const;
+
+/**
+ * Décision portée par un échange DIC de type DECISION (workflow REÇU 2026-12,
+ * Étape 3) : le destinataire du DIC tranche la demande.
+ *   APPROBEE → le dossier passe à VALIDE (barème/plafond re-vérifiés côté
+ *              serveur) et entre dans la file du responsable TECHNIQUE ;
+ *   REJETEE  → le dossier est REJETE définitivement (contenu = motif).
+ * Un échange REPONSE sans décision reste un simple avis : retour au médecin.
+ */
+export const DIC_ECHANGE_DECISIONS = {
+  APPROBEE: 'APPROBEE',
+  REJETEE: 'REJETEE',
+} as const;
+
+/**
+ * Rôles habilités au DISPATCHING technique (workflow REÇU 2026-12, Étape 4) :
+ * assignation d'un collaborateur, transmission à la comptabilité, retours
+ * (gestionnaire de portefeuille / directeur médical) et rejet. Pour le rôle
+ * RESPONSABLE_SERVICE, la garde applicative exige serviceResponsable ===
+ * 'TECHNIQUE' (vérifiée côté serveur dans PATCH /api/dossiers/[id]).
+ */
+export const ROLES_DISPATCH_TECHNIQUE: string[] = [
+  'ADMINISTRATEUR',
+  'TECHNIQUE',
+  'RESPONSABLE_SERVICE',
+];
 
 // ─── Rapprochement ISA × Comptabilité (circuit cible §1) ─────────────────────
 

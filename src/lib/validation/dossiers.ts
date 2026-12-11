@@ -90,6 +90,17 @@ export const dossierUpdateSchema = z.object({
   // R3 — assignation native du contrôle médical (mêmes règles que les
   // services du circuit ; idOptionnel accepte null = désaffectation).
   gestionnaireControleMedicalId: idOptionnel,
+  // ─── Workflow REÇU 2026-12 — Étape 4 : dispatching technique ──────────────
+  // techniqueAssigneeId : le COLLABORATEUR (compte Utilisateur actif du
+  // service TECHNIQUE) chargé du traitement — destinataire des notifications.
+  // Réservé aux rôles ROLES_DISPATCH_TECHNIQUE (garde serveur dans le PATCH).
+  techniqueAssigneeId: idOptionnel,
+  // ─── Workflow REÇU 2026-12 — Étape 4 : retours pour correction ────────────
+  // Destination nommée du retour (TECHNIQUE = gestionnaire de portefeuille,
+  // SANTE = directeur médical) + motif OBLIGATOIRE (≥ 10 caractères, garde
+  // serveur). Appliqués uniquement avec les transitions VALIDE → RETOURNE_*.
+  retourDestinataireId: idOptionnel,
+  retourMotif: texteOptionnel(2000),
   assureId: idOptionnel,
   prestataireId: idOptionnel,
   // FIX audit : montantValide / ticketModerateur n'étaient pas contrôlés ici

@@ -234,15 +234,20 @@ describe('Permissions serveur par rôle de démonstration', () => {
     expect(perm('/api/bot-status', 'GET', r)).toBe(false);     // configuration : admin seul
   });
 
-  it('RESPONSABLE_SERVICE : KPI de son service + profil, pas de gestion globale', () => {
+  it('RESPONSABLE_SERVICE : KPI de son service + DISPATCHING technique (workflow REÇU 2026-12), pas de gestion globale', () => {
     const r: RoleType = 'RESPONSABLE_SERVICE';
     expect(perm('/api/kpi/performance', 'GET', r)).toBe(true);
     expect(perm('/api/kpi/alertes', 'GET', r)).toBe(true);
     expect(perm('/api/kpi/ma-performance', 'GET', r)).toBe(true);
     expect(perm('/api/profil', 'PUT', r)).toBe(true); // A-08
-    expect(perm('/api/dossiers', 'GET', r)).toBe(false);
+    // Étape 4 du workflow REÇU : le responsable (portée TECHNIQUE — garde
+    // applicative serviceResponsable côté route) consulte et dispatch les dossiers.
+    expect(perm('/api/dossiers', 'GET', r)).toBe(true);
+    expect(perm('/api/dossiers', 'PATCH', r)).toBe(true);
+    // Pas de gestion globale : utilisateurs, paramétrage KPI, création de dossiers.
     expect(perm('/api/utilisateurs', 'GET', r)).toBe(false);
     expect(perm('/api/kpi/objectifs', 'POST', r)).toBe(false);
+    expect(perm('/api/dossiers', 'POST', r)).toBe(false);
   });
 
   it('PORTAIL_CLIENT : lecture de SES données, aucune écriture métier', () => {

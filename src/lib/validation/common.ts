@@ -217,6 +217,9 @@ const STATUTS_DOSSIER = [
   "RECU",
   "EN_ANALYSE",
   "VALIDE",
+  // Workflow REÇU 2026-12 (Étape 4) — retours pour correction :
+  "RETOURNE_GESTIONNAIRE",
+  "RETOURNE_DIRECTEUR_MEDICAL",
   "EN_COMPTABILITE",
   "EN_PAIEMENT",
   "PAYE",

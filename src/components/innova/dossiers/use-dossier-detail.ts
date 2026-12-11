@@ -48,16 +48,27 @@ export function useDossierDetail({ dossierId, onClose }: UseDossierDetailOptions
     setDossier((prev) => prev ? { ...prev, commentaires: [...prev.commentaires, nouveau] } : prev);
   }, []);
 
-  const changerStatut = useCallback(async (nouveauStatut: string) => {
+  // Workflow REÇU 2026-12 : le changement de statut peut porter des extras
+  // (motif de rejet, destinataire + motif de retour) exigés par les gardes
+  // serveur. Toute erreur API est affichée telle quelle (message explicite).
+  const changerStatut = useCallback(async (
+    nouveauStatut: string,
+    extras?: { motifRejet?: string; retourDestinataireId?: string; retourMotif?: string },
+  ) => {
     try {
       const res = await fetch(`/api/dossiers/${dossierId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ statut: nouveauStatut }),
+        body: JSON.stringify({ statut: nouveauStatut, ...extras }),
       });
       if (res.ok) {
         rafraichir();
         toast.success('Statut mis à jour', { description: statutLabel(nouveauStatut) });
+      } else {
+        const d = await res.json().catch(() => ({ erreur: undefined }));
+        toast.error('Transition refusée', {
+          description: d?.erreur || `Erreur ${res.status} — le serveur a refusé la transition.`,
+        });
       }
     } catch {
       toast.error('Erreur', { description: 'Impossible de changer le statut' });

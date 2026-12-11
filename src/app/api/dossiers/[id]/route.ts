@@ -13,10 +13,19 @@ import {
   ROLES_CHANGEMENT_PRIORITE,
   RAPPROCHEMENT_CORRESPONDANCES,
   RAPPROCHEMENT_STATUTS,
+  ROLES_DISPATCH_TECHNIQUE,
 } from '@/lib/statuts';
 import { synchroniserEtapes, synchroniserEtapeControleMedical } from '@/lib/kpi-etapes';
 import { dossierUpdateSchema } from "@/lib/validation";
 import { parserHistorique, serialiserHistorique, validerEntreeHistorique } from '@/lib/historique-dossier';
+import {
+  creerNotifications,
+  utilisateursActifsParRole,
+  destinatairesServiceTechnique,
+  auteurDepuisHeaders,
+  lienDossier,
+  NOTIFICATION_TYPES,
+} from '@/lib/notifications';
 
 // Matrices centralisées dans src/lib/statuts.ts (DOSSIER_TRANSITIONS / DOSSIER_ROLE_TRANSITIONS)
 
@@ -51,6 +60,9 @@ export async function PATCH(
       gestionnaireTechniqueId,
       gestionnaireComptaId,
       gestionnaireControleMedicalId,
+      techniqueAssigneeId,
+      retourDestinataireId,
+      retourMotif,
       assureId,
       montantValide,
       ticketModerateur,
@@ -69,6 +81,65 @@ export async function PATCH(
       referencePaiement,
     } = parsed.data;
 
+    // ─── Workflow REÇU 2026-12 — Étape 4 : DISPATCHING technique ────────────
+    // L'assignation d'un collaborateur (compte Utilisateur du service
+    // TECHNIQUE) et les retours pour correction sont le fait du responsable :
+    // ADMINISTRATEUR, TECHNIQUE, RESPONSABLE_SERVICE (portée TECHNIQUE —
+    // garde ci-dessous). Toute autre action de dispatch est refusée.
+    const dispatchDemande =
+      techniqueAssigneeId !== undefined ||
+      retourDestinataireId !== undefined ||
+      retourMotif !== undefined;
+    if (dispatchDemande && (!userRole || !ROLES_DISPATCH_TECHNIQUE.includes(userRole))) {
+      return NextResponse.json(
+        { erreur: "Seuls le responsable du service TECHNIQUE (rôles TECHNIQUE / RESPONSABLE_SERVICE portée TECHNIQUE) et l'administrateur peuvent assigner un collaborateur technique ou retourner un dossier." },
+        { status: 403 }
+      );
+    }
+
+    // RESPONSABLE_SERVICE : portée FORCÉE au service TECHNIQUE, et champs
+    // bornés au dispatching (statut, assignation, retours, priorité).
+    let estR2Technique = false;
+    if (userRole === 'RESPONSABLE_SERVICE') {
+      const utilisateurCourant = await db.utilisateur.findUnique({
+        where: { id: userId || '' },
+        select: { serviceResponsable: true, actif: true },
+      });
+      if (!utilisateurCourant?.actif || utilisateurCourant.serviceResponsable !== 'TECHNIQUE') {
+        return NextResponse.json(
+          { erreur: "Le responsable de service ne peut agir sur les dossiers que dans la portée du service TECHNIQUE." },
+          { status: 403 }
+        );
+      }
+      estR2Technique = true;
+      const champHorsDispatch = [
+        gestionnaireAccueilId,
+        gestionnaireTechniqueId,
+        gestionnaireComptaId,
+        gestionnaireControleMedicalId,
+        assureId,
+        montantValide,
+        ticketModerateur,
+        nSS,
+        prestataireId,
+        dateSoins,
+        moyenPaiement,
+        observations,
+        motifRejet,
+        montantExclu,
+        motifExclusion,
+        montantPaye,
+        datePaiement,
+        referencePaiement,
+      ].some((champ) => champ !== undefined);
+      if (champHorsDispatch) {
+        return NextResponse.json(
+          { erreur: "Le responsable du service TECHNIQUE ne peut agir que sur le dispatching : statut (transmission à la comptabilité, retours, rejet), assignation d'un collaborateur technique et priorité." },
+          { status: 403 }
+        );
+      }
+    }
+
     // ─── A-03 : ACCUEIL borne au statut + priorité ──────────────────────────
     // Le circuit cible (A.4) : l'accueil CRÉE et TRANSMET le dossier au
     // service SANTÉ et marque l'urgence à la réception. Il ne prend JAMAIS de
@@ -81,6 +152,9 @@ export async function PATCH(
         gestionnaireTechniqueId,
         gestionnaireComptaId,
         gestionnaireControleMedicalId,
+        techniqueAssigneeId,
+        retourDestinataireId,
+        retourMotif,
         assureId,
         montantValide,
         ticketModerateur,
@@ -113,6 +187,9 @@ export async function PATCH(
         gestionnaireAccueilId,
         gestionnaireTechniqueId,
         gestionnaireComptaId,
+        techniqueAssigneeId,
+        retourDestinataireId,
+        retourMotif,
         assureId,
         montantValide,
         ticketModerateur,
@@ -120,14 +197,13 @@ export async function PATCH(
         prestataireId,
         dateSoins,
         moyenPaiement,
-        motifRejet,
         montantPaye,
         datePaiement,
         referencePaiement,
       ].some((champ) => champ !== undefined);
       if (champInterdit) {
         return NextResponse.json(
-          { erreur: "Le rôle 'SANTE' ne peut agir que sur la décision médicale : statut, exclusion (partielle/totale), priorité, assignation du contrôle médical et observations." },
+          { erreur: "Le rôle 'SANTE' ne peut agir que sur la décision médicale : statut, motif de rejet, exclusion (partielle/totale), priorité, assignation du contrôle médical et observations." },
           { status: 403 }
         );
       }
@@ -158,6 +234,19 @@ export async function PATCH(
 
     if (!existing) {
       return NextResponse.json({ erreur: "Dossier introuvable" }, { status: 404 });
+    }
+
+    // ─── Workflow REÇU 2026-12 — verrouillage post-transmission (Étape 1) ────
+    // Règle fondamentale : après transmission au contrôle médical, l'ACCUEIL
+    // perd le droit de modifier le dossier — contrôle CÔTÉ SERVEUR (un appel
+    // API direct ne contourne pas l'interface). Seul le dossier RECU reste
+    // actionnable par l'accueil (transmission RECU → EN_ANALYSE / rejet à
+    // réception) ; l'ADMINISTRATEUR n'est pas borné par ce verrou.
+    if (userRole === 'ACCUEIL' && existing.statut !== 'RECU') {
+      return NextResponse.json(
+        { erreur: "Dossier transmis : le service ACCUEIL ne peut plus le modifier. Seul le service actuellement responsable du traitement peut agir (contrôle côté backend)." },
+        { status: 403 }
+      );
     }
 
     // ─── Circuit cible : priorité URGENTE ≠ type de dossier ─────────────────
@@ -221,6 +310,84 @@ export async function PATCH(
         return NextResponse.json(
           { erreur: "Une exclusion partielle conserve le dossier en analyse — la validation suit, avec le montant restant éligible." },
           { status: 400 }
+        );
+      }
+    }
+
+    // ─── Workflow REÇU 2026-12 — commentaire obligatoire au rejet ────────────
+    // Toute transition vers REJETE (décision médicale, exclusion totale,
+    // rejet du responsable technique) exige un MOTIF explicite (≥ 10
+    // caractères) : porté par motifRejet, ou par motifExclusion pour une
+    // exclusion totale (reporté dans motifRejet à l'enregistrement).
+    const motifRejetEffectif = (motifRejet ?? motifExclusion ?? '').trim();
+    if (statutEffectif === 'REJETE' && motifRejetEffectif.length < 10) {
+      return NextResponse.json(
+        { erreur: 'Un commentaire justifiant le rejet est obligatoire (10 caractères minimum) — le dossier est clôturé et cette décision doit pouvoir être auditée.' },
+        { status: 400 }
+      );
+    }
+
+    // ─── Workflow REÇU 2026-12 — retours pour correction (Étape 4 B/C) ───────
+    // Retour au gestionnaire de portefeuille (TECHNIQUE nommé) ou au
+    // directeur médical (SANTE nommé) : destinataire + motif OBLIGATOIRES.
+    // Les champs retour* sans transition de retour sont refusés (aucune
+    // modification confuse du dossier).
+    const retourDemande =
+      statutEffectif === 'RETOURNE_GESTIONNAIRE' || statutEffectif === 'RETOURNE_DIRECTEUR_MEDICAL';
+    if (retourDemande) {
+      const motifRetour = (retourMotif ?? '').trim();
+      if (motifRetour.length < 10) {
+        return NextResponse.json(
+          { erreur: 'Un commentaire expliquant les corrections ou informations attendues est obligatoire (10 caractères minimum).' },
+          { status: 400 }
+        );
+      }
+      if (!retourDestinataireId) {
+        return NextResponse.json(
+          { erreur: statutEffectif === 'RETOURNE_GESTIONNAIRE'
+            ? "Le destinataire du retour (gestionnaire de portefeuille, service TECHNIQUE) doit être nommé."
+            : "Le destinataire du retour (directeur médical, service CONTRÔLE MÉDICAL) doit être nommé." },
+          { status: 400 }
+        );
+      }
+      const destinataire = await db.utilisateur.findUnique({
+        where: { id: retourDestinataireId },
+        select: { id: true, nom: true, role: true, actif: true },
+      });
+      const roleAttendu = statutEffectif === 'RETOURNE_GESTIONNAIRE' ? 'TECHNIQUE' : 'SANTE';
+      if (!destinataire || !destinataire.actif || destinataire.role !== roleAttendu) {
+        return NextResponse.json(
+          { erreur: `Le destinataire du retour doit être un utilisateur actif du service ${roleAttendu === 'TECHNIQUE' ? 'TECHNIQUE (gestionnaire de portefeuille)' : 'CONTRÔLE MÉDICAL (directeur médical)'}.` },
+          { status: 400 }
+        );
+      }
+    } else if ((retourDestinataireId !== undefined || retourMotif !== undefined)) {
+      return NextResponse.json(
+        { erreur: "Le destinataire et le motif de retour ne s'appliquent qu'aux transitions de retour (RETOURNE_GESTIONNAIRE / RETOURNE_DIRECTEUR_MEDICAL)." },
+        { status: 400 }
+      );
+    }
+
+    // ─── Workflow REÇU 2026-12 — assignation du collaborateur technique ──────
+    // Le dossier assigné doit être un compte Utilisateur ACTIF du service
+    // TECHNIQUE, et l'assignation ne s'applique qu'aux dossiers VALIDÉS
+    // (file du dispatching — Étape 4).
+    if (techniqueAssigneeId !== undefined && techniqueAssigneeId) {
+      const assigne = await db.utilisateur.findUnique({
+        where: { id: techniqueAssigneeId },
+        select: { id: true, nom: true, role: true, actif: true },
+      });
+      if (!assigne || !assigne.actif || assigne.role !== 'TECHNIQUE') {
+        return NextResponse.json(
+          { erreur: "Le collaborateur assigné doit être un utilisateur actif du service TECHNIQUE." },
+          { status: 400 }
+        );
+      }
+      const statutPourAssignation = statutEffectif ?? existing.statut;
+      if (statutPourAssignation !== 'VALIDE') {
+        return NextResponse.json(
+          { erreur: "L'assignation à un collaborateur technique ne s'applique qu'à un dossier validé (VALIDE) — file du dispatching." },
+          { status: 409 }
         );
       }
     }
@@ -399,6 +566,31 @@ export async function PATCH(
       if (gestionnaireControleMedicalId && !existing.gestionnaireControleMedicalId) {
         assignComments.push('Assigné à un gestionnaire Contrôle médical');
       }
+    }
+
+    // ─── Workflow REÇU 2026-12 — Étape 4 : assignation du collaborateur ──────
+    if (techniqueAssigneeId !== undefined) {
+      updateData.techniqueAssigneeId = techniqueAssigneeId || null;
+      if (techniqueAssigneeId && !existing.techniqueAssigneeId) {
+        assignComments.push('Assigné à un collaborateur du service Technique');
+      }
+    }
+
+    // ─── Workflow REÇU 2026-12 — Étape 4 B/C : effet des retours ─────────────
+    // Le dossier quitte la file du collaborateur assigné et appartient au
+    // destinataire du retour (droits réactivés pour lui via la matrice
+    // DOSSIER_ROLE_TRANSITIONS) ; l'historique porte le motif.
+    if (retourDemande) {
+      const motifRetour = (retourMotif ?? '').trim();
+      updateData.retourDestinataireId = retourDestinataireId || null;
+      updateData.retourMotif = motifRetour;
+      updateData.retourneLe = new Date();
+      updateData.techniqueAssigneeId = null;
+      commentaireStatut.push(
+        statutEffectif === 'RETOURNE_GESTIONNAIRE'
+          ? `Retour au gestionnaire de portefeuille — motif : ${motifRetour}`
+          : `Retour au directeur médical — motif : ${motifRetour}`,
+      );
     }
 
     // Assuré
@@ -722,6 +914,94 @@ export async function PATCH(
         await synchroniserEtapeControleMedical(
           tx, id, (updateData.gestionnaireControleMedicalId as string | null),
         );
+      }
+
+      // ─── Workflow REÇU 2026-12 : notifications in-app du circuit ────────────
+      // Créées DANS la transaction (jamais de notification fantôme) ; un
+      // échec est journalisé sans annuler l'action (creerNotifications).
+      // Les utilisateurs non concernés ne reçoivent rien ; l'expéditeur
+      // jamais lui-même (gestion dans creerNotifications).
+      const auteur = auteurDepuisHeaders(request.headers);
+      const numero = dossier.numeroDossier ?? existing.numeroDossier;
+      const baseNotification = {
+        dossierId: id,
+        numeroDossier: numero,
+        expediteurId: auteur.id,
+        expediteurNom: auteur.nom,
+        expediteurRole: auteur.role,
+      };
+      const sujetDossier = `Dossier ${numero} — ${existing.beneficiaire}`;
+
+      if (statutEffectif === 'EN_ANALYSE') {
+        // Transmission à l'analyse : file du CONTRÔLE MÉDICAL (tous les
+        // médecins conseils actifs) — l'assignation nominative suit au besoin.
+        await creerNotifications(tx, {
+          ...baseNotification,
+          destinataireIds: await utilisateursActifsParRole(tx, 'SANTE'),
+          type: NOTIFICATION_TYPES.TRANSMISSION,
+          titre: 'Nouveau dossier en analyse',
+          message: `${sujetDossier} vous est transmis pour analyse (contrôle médical).`,
+          commentaire: commentaireStatut.join(' ; ') || null,
+        });
+      } else if (statutEffectif === 'VALIDE') {
+        // Validation (décision médicale, retour du directeur médical ou du
+        // gestionnaire de portefeuille) → file du DISPATCHING technique :
+        // à assigner à un collaborateur du service Technique.
+        await creerNotifications(tx, {
+          ...baseNotification,
+          destinataireIds: await destinatairesServiceTechnique(tx),
+          type: NOTIFICATION_TYPES.VALIDATION,
+          titre: 'Dossier validé — à assigner',
+          message: `${sujetDossier} est validé et attend l'assignation à un collaborateur du service Technique.`,
+          commentaire: commentaireStatut.join(' ; ') || null,
+        });
+      } else if (statutEffectif === 'EN_COMPTABILITE') {
+        // Transmission automatique au service COMPTABILITÉ (Étape 5) : tous
+        // les comptes du service sont notifiés (l'identité de l'assistant
+        // administratif assigné est une donnée métier non fixée).
+        await creerNotifications(tx, {
+          ...baseNotification,
+          destinataireIds: await utilisateursActifsParRole(tx, 'COMPTABILITE'),
+          type: NOTIFICATION_TYPES.TRANSMISSION,
+          titre: 'Dossier transmis à la comptabilité',
+          message: `${sujetDossier} est transmis au service Comptabilité — décisions, montants calculés, commentaires et pièces consultables dans le dossier.`,
+          commentaire: commentaireStatut.join(' ; ') || null,
+        });
+      } else if (statutEffectif === 'REJETE') {
+        // Clôture par rejet : le créateur (ACCUEIL) et le collaborateur
+        // technique éventuel sont informés ; l'historique est conservé.
+        await creerNotifications(tx, {
+          ...baseNotification,
+          destinataireIds: [existing.createurId, existing.techniqueAssigneeId],
+          type: NOTIFICATION_TYPES.REJET,
+          titre: 'Dossier rejeté',
+          message: `${sujetDossier} a été rejeté définitivement — le dossier est clôturé, l'intégralité de l'historique est conservée.`,
+          commentaire: motifRejetEffectif,
+        });
+      } else if (retourDemande && statutEffectif) {
+        // Retour pour correction : notification du destinataire nommé.
+        await creerNotifications(tx, {
+          ...baseNotification,
+          destinataireIds: [retourDestinataireId],
+          type: NOTIFICATION_TYPES.RETOUR,
+          titre: statutEffectif === 'RETOURNE_GESTIONNAIRE'
+            ? 'Dossier retourné par le service Technique'
+            : 'Dossier retourné par le service Technique (avis du directeur médical attendu)',
+          message: `${sujetDossier} vous est retourné pour correction / informations complémentaires.`,
+          commentaire: (retourMotif ?? '').trim(),
+        });
+      }
+
+      // Assignation nominative du collaborateur technique (avec ou sans
+      // transition) — le destinataire est l'assigné lui-même.
+      if (techniqueAssigneeId) {
+        await creerNotifications(tx, {
+          ...baseNotification,
+          destinataireIds: [techniqueAssigneeId],
+          type: NOTIFICATION_TYPES.ASSIGNATION,
+          titre: 'Dossier assigné',
+          message: `${sujetDossier} vous est assigné pour traitement.`,
+        });
       }
 
       return dossier;

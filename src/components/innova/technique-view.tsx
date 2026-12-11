@@ -38,6 +38,8 @@ import SocietesBaremesTab from './technique/societes-baremes-tab';
 import CalculTMTab from './technique/calcul-tm-tab';
 import ImportISATab from './technique/import-isa-tab';
 import ExclusionsTab from './technique/exclusions-tab';
+// Workflow REÇU 2026-12 (Étape 4) : file de dispatching des dossiers.
+import DispatchDossiersTab from './technique/dispatch-dossiers-tab';
 
 interface TechniqueViewProps {
   kpis: TechniqueKpis | null;
@@ -48,13 +50,13 @@ interface TechniqueViewProps {
 }
 
 /** Onglets de la vue Technique, adressables par URL : /?vue=technique&onglet=<key> */
-const ONGLETS_TECHNIQUE = ['societes', 'calcul', 'import', 'exclusions'] as const;
+const ONGLETS_TECHNIQUE = ['dossiers', 'societes', 'calcul', 'import', 'exclusions'] as const;
 
 export default function TechniqueView({ kpis, loading, erreur, onReessayer }: TechniqueViewProps) {
-  // ─── État des onglets (hooks conteneur) ───
-  // L'onglet actif vit dans l'URL (/?vue=technique&onglet=calcul) : restauré
-  // après actualisation, partagé par lien.
-  const [onglet, setOnglet] = useOngletUrl(ONGLETS_TECHNIQUE, 'societes');
+  // ─── Etat des onglets (hooks conteneur) ───
+  // L'onglet actif vit dans l'URL (/?vue=technique&onglet=dossiers) : restauré
+  // après actualisation, partagé par lien. Défaut : la file de dispatching.
+  const [onglet, setOnglet] = useOngletUrl(ONGLETS_TECHNIQUE, 'dossiers');
   const societesBaremes = useSocietesBaremes();
   const calculTM = useCalculTM(societesBaremes.societes);
   const importISA = useImportISA();
@@ -192,6 +194,13 @@ export default function TechniqueView({ kpis, loading, erreur, onReessayer }: Te
       {/* ─── Section 2: Tabs ─── */}
       <Tabs value={onglet} onValueChange={setOnglet} className="w-full">
         <TabsList>
+          {/* Workflow REÇU 2026-12 (Étape 4) : file de dispatching — premier
+              onglet du service Technique. */}
+          <TabsTrigger value="dossiers" className="gap-1.5">
+            <ClipboardCheck className="h-4 w-4" />
+            <span className="hidden sm:inline">Dossiers à traiter</span>
+            <span className="sm:hidden">Dossiers</span>
+          </TabsTrigger>
           <TabsTrigger value="societes" className="gap-1.5">
             <Building2 className="h-4 w-4" />
             <span className="hidden sm:inline">Sociétés &amp; Barèmes</span>
@@ -213,6 +222,13 @@ export default function TechniqueView({ kpis, loading, erreur, onReessayer }: Te
             <span className="sm:hidden">Exclusions</span>
           </TabsTrigger>
         </TabsList>
+
+        {/* ────────────────────────────────────────────────
+            Tab 0 (workflow REÇU Étape 4) : Dossiers à traiter — dispatching
+        ──────────────────────────────────────────────── */}
+        <TabsContent value="dossiers">
+          <DispatchDossiersTab />
+        </TabsContent>
 
         {/* ────────────────────────────────────────────────
             Tab 1: Sociétés & Barèmes
