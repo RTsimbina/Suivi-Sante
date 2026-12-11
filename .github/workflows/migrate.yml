@@ -48,6 +48,14 @@
 #     une ligne ANNULEE que la vérification stricte compterait en anomalie.
 #     Prisma cible l'entrée INACHEVÉE de ce nom ; les objets ne sont pas
 #     touchés (opération limitée au journal _prisma_migrations).
+#   • reparer_journal = <nom de migration> (JOURNAL seul) : clôture
+#     l'entrée « EN_COURS » (finished_at nul) de ce nom. Utile quand
+#     `migrate resolve --applied` est impossible (P3008 : une entrée
+#     APPLIQUEE du même nom existe déjà — Prisma refuse de cibler la
+#     fantôme). Opération limitée au journal _prisma_migrations : pose
+#     finished_at sur l'entrée inachevée (qui devient APPLIQUEE, conforme
+#     à la réalité : le SQL a bien été matérialisé par l'entrée suivante) ;
+#     aucune table métier, aucune donnée.
 #   • liberer_verrou = true (RÉCUPÉRATION P1002) : termine les sessions
 #     détenant encore le verrou consultatif prisma migrate
 #     (pg_advisory_lock(72707369)) — typiquement une session pgbouncer
@@ -79,6 +87,11 @@ on:
         required: false
       resoudre_applique:
         description: "Récupération P3018 (objets déjà en base) : nom de la migration « EN_COURS » à marquer appliquée SANS re-exécuter son SQL (vide sinon)"
+        type: string
+        default: ""
+        required: false
+      reparer_journal:
+        description: "Journal seul : nom de migration dont l'entrée « EN_COURS » doit être clôturée (SQL déjà matérialisé — P3008 avec entrée appliquée du même nom) (vide sinon)"
         type: string
         default: ""
         required: false
@@ -283,6 +296,27 @@ jobs:
         if: ${{ inputs.resoudre_applique != '' }}
         run: npx prisma migrate resolve --applied "${{ inputs.resoudre_applique }}"
 
+      - name: Clôture de l'entrée journal EN_COURS (réparation journal — aucun objet ni donnée touché)
+        if: ${{ inputs.reparer_journal != '' }}
+        env:
+          MIGRATION_A_CLOTURER: ${{ inputs.reparer_journal }}
+        run: |
+          set -euo pipefail
+          # Garde anti-injection : un nom de migration est timestamp_nom.
+          if ! [[ "$MIGRATION_A_CLOTURER" =~ ^[0-9]{14}_[A-Za-z0-9_]+$ ]]; then
+            echo "::error::Nom de migration invalide (format attendu : AAAAMMJJHHMMSS_nom) : $MIGRATION_A_CLOTURER"
+            exit 1
+          fi
+          # Équivalent de `prisma migrate resolve --applied`, rendu nécessaire
+          # par le P3008 (entrée APPLIQUEE du même nom déjà présente : Prisma
+          # refuse de cibler la fantôme). On clôte UNIQUEMENT l'entrée
+          # inachevée — finished_at = started_at (heure de lancement réelle).
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -c \
+            "UPDATE \"_prisma_migrations\" SET finished_at = started_at WHERE migration_name = '${MIGRATION_A_CLOTURER}' AND finished_at IS NULL;"
+          # Preuve : plus aucune entrée EN_COURS pour ce nom.
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -c \
+            "SELECT migration_name, CASE WHEN finished_at IS NULL THEN 'EN_COURS' ELSE 'CLOTUREE' END FROM \"_prisma_migrations\" WHERE migration_name = '${MIGRATION_A_CLOTURER}' ORDER BY started_at;"
+
       - name: Sauvegarde de la base (pg_dump VÉRIFIÉ, avant toute migration)
         if: ${{ inputs.sauvegarde != false }}
         env:
@@ -353,7 +387,9 @@ jobs:
           echo "• Migration en échec (P3018) → renseigner « resoudre_echec » avec le nom de la migration."
           echo "• Entrée « EN_COURS » fantôme (SQL déjà matérialisé) → renseigner"
           echo "  « resoudre_applique » avec le nom de la migration (enregistrement"
-          echo "  dans le journal, SANS re-exécution du SQL)."
+          echo "  dans le journal, SANS re-exécution du SQL) ; si Prisma répond"
+          echo "  P3008 (entrée APPLIQUEE du même nom déjà présente), utiliser"
+          echo "  « reparer_journal » : clôture de l'entrée fantôme dans le journal"
           echo "• Verrou migrate indisponible (P1002) → cocher « liberer_verrou »."
           echo "• Sauvegarde pg_dump avant migration → coché par défaut ; artifact"
           echo "  « backup-pre-migration-<run> » téléchargeable 7 jours (restore-db.sh)."
