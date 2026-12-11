@@ -6,8 +6,13 @@
 -- aucun comportement changé pour les comptes actuels).
 --
 -- Réversible : DROP TABLE "PermissionUtilisateur";
+--
+-- RÉDACTION IDEMPOTENTE : la première application (run du 11/12/2026) a
+-- échoué sur l'ALTER CONSTRAINT mal orthographié APRÈS avoir créé la table
+-- et les index (P3018). Après `migrate resolve --rolled-back`, ce fichier
+-- est rejoué : IF NOT EXISTS + garde DO $$ tolèrent les objets déjà créés.
 
-CREATE TABLE "PermissionUtilisateur" (
+CREATE TABLE IF NOT EXISTS "PermissionUtilisateur" (
     "id" TEXT NOT NULL,
     "utilisateurId" TEXT NOT NULL,
     "vue" TEXT NOT NULL,
@@ -19,7 +24,15 @@ CREATE TABLE "PermissionUtilisateur" (
     CONSTRAINT "PermissionUtilisateur_pkey" PRIMARY KEY ("id")
 );
 
-CREATE UNIQUE INDEX "PermissionUtilisateur_utilisateurId_vue_key" ON "PermissionUtilisateur"("utilisateurId", "vue");
-CREATE INDEX "PermissionUtilisateur_utilisateurId_idx" ON "PermissionUtilisateur"("utilisateurId");
+CREATE UNIQUE INDEX IF NOT EXISTS "PermissionUtilisateur_utilisateurId_vue_key" ON "PermissionUtilisateur"("utilisateurId", "vue");
+CREATE INDEX IF NOT EXISTS "PermissionUtilisateur_utilisateurId_idx" ON "PermissionUtilisateur"("utilisateurId");
 
-ADD CONSTRAINT "PermissionUtilisateur_utilisateurId_fkey" FOREIGN KEY ("utilisateurId") REFERENCES "Utilisateur"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'PermissionUtilisateur_utilisateurId_fkey'
+  ) THEN
+    ALTER TABLE "PermissionUtilisateur" ADD CONSTRAINT "PermissionUtilisateur_utilisateurId_fkey"
+      FOREIGN KEY ("utilisateurId") REFERENCES "Utilisateur"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+  END IF;
+END $$;
