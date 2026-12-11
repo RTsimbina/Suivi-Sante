@@ -69,8 +69,8 @@ const allNavItems: { key: View; label: string; icon: typeof LayoutDashboard; bad
   { key: 'dossiers', label: 'Table des Dossiers', icon: FileText, section: 'PILOTAGE', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE', 'RESPONSABLE_SERVICE'] },
   // Vue Kanban SUPPRIMÉE (circuit cible) — la vue Liste + le détail dossier
   // sont les seules voies de consultation et de changement de statut.
-  { key: 'technique', label: 'Service Technique', icon: Wrench, section: 'TRAITEMENT', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'TECHNIQUE', 'RESPONSABLE_SERVICE'] },
-  { key: 'comptabilite', label: 'Comptabilité', icon: Calculator, section: 'TRAITEMENT', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'COMPTABILITE'] },
+  { key: 'technique', label: 'Outils Technique', icon: Wrench, section: 'TRAITEMENT', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'TECHNIQUE', 'RESPONSABLE_SERVICE'] },
+  { key: 'comptabilite', label: 'Outils Comptabilité', icon: Calculator, section: 'TRAITEMENT', roles: ['ADMINISTRATEUR', 'COMPTABILITE'] },
   { key: 'reporting', label: 'Reporting', icon: FileBarChart, section: 'FINANCE', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'COMPTABILITE'] },
 
   { key: 'assures', label: 'Assurés', icon: Heart, section: 'GESTION', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
@@ -100,7 +100,7 @@ const allNavItems: { key: View; label: string; icon: typeof LayoutDashboard; bad
 ];
 
 /** Vues concernées par le filtre de période (la barre n'y est affichée que pour elles). */
-const VUES_AVEC_PERIODE: View[] = ['direction', 'dossiers', 'technique', 'comptabilite', 'reporting', 'ia', 'journal', 'sante', 'kpi-collaborateurs', 'ma-performance'];
+const VUES_AVEC_PERIODE: View[] = ['direction', 'dossiers', 'reporting', 'ia', 'journal', 'sante', 'kpi-collaborateurs', 'ma-performance'];
 
 /** Date de référence du filtre de période, définie explicitement par module. */
 const DATE_REFERENCE_PAR_VUE: Partial<Record<View, string>> = {
@@ -425,8 +425,8 @@ function ContenuSante() {
         <main className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
           {isViewAllowed && view === 'direction' && <DirectionView kpis={kpis} loading={loadingKpis} erreur={erreurKpis} onReessayer={fetchKpis} />}
           {isViewAllowed && view === 'dossiers' && <DossiersView />}
-          {isViewAllowed && view === 'technique' && <TechniqueView kpis={kpis} loading={loadingKpis} erreur={erreurKpis} onReessayer={fetchKpis} />}
-          {isViewAllowed && view === 'comptabilite' && <ComptabiliteView kpis={kpis} loading={loadingKpis} erreur={erreurKpis} onReessayer={fetchKpis} />}
+          {isViewAllowed && view === 'technique' && <TechniqueView />}
+          {isViewAllowed && view === 'comptabilite' && <ComptabiliteView />}
           {isViewAllowed && view === 'import' && <ImportView />}
           {isViewAllowed && view === 'reporting' && <ReportingView />}
           {isViewAllowed && view === 'ia' && <IaView />}

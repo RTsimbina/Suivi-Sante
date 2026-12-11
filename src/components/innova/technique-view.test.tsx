@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 /**
- * Tests de caractérisation de la vue Technique — filet de sécurité du refactoring
- * de découpage (Vague 3). Ils verrouillent le comportement observable AVANT et
- * APRÈS le découpage en sous-composants : rendu KPI, filtre service, 4 onglets,
- * consultation des barèmes, calcul du ticket modérateur, import ISA, exclusions.
+ * Tests de caractérisation de la vue Outils Technique.
+ *
+ * Refonte espaces de travail (cahier des charges 2026-12) : la vue ne
+ * contient PLUS la file de traitement (déménagée dans « Mon tableau de
+ * bord ») ni le tableau de bord secondaire (KPI / pie / performance —
+ * couverts par le module KPI et la vue Direction). Les tests verrouillent :
+ * l'absence des éléments redondants, les 4 onglets d'outils métier distincts
+ * (barèmes, calcul TM, import ISA, exclusions) et leur fonctionnement.
  */
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
@@ -175,48 +179,36 @@ describe('TechniqueView — caractérisation', () => {
     vi.stubGlobal('ResizeObserver', ResizeObserverStub);
   });
 
-  it('affiche un squelette pendant le chargement (kpis null)', () => {
+  it('refonte espaces de travail : OUTILS uniquement — ni KPI du service ni file de traitement', async () => {
     stubFetch();
-    const { container } = render(<TechniqueView kpis={null} loading />);
-    expect(container.querySelectorAll('[data-slot="skeleton"], .animate-pulse').length).toBeGreaterThan(0);
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
-  });
+    render(<TechniqueView />);
 
-  it('affiche les 6 KPI techniques et les 5 onglets (dispatching workflow REÇU en premier)', async () => {
-    stubFetch();
-    render(<TechniqueView kpis={kpis} loading={false} />);
+    // Le tableau de bord secondaire (KPI, pie, performance gestionnaires) est
+    // supprimé : les mêmes informations vivent dans le module KPI et la vue
+    // Direction — jamais deux fois la même page (cahier des charges §5).
+    expect(screen.queryByText('Dossiers analysés')).not.toBeInTheDocument();
+    expect(screen.queryByText('Performance gestionnaires techniques')).not.toBeInTheDocument();
 
-    // KPI cards (en-tête toujours visible)
-    expect(screen.getByText('Dossiers analysés')).toBeInTheDocument();
-    expect(screen.getByText('Validés')).toBeInTheDocument();
-    expect(screen.getByText('Montant validé')).toBeInTheDocument();
-    // formatMontantCourt(1_500_000) = "1.5 M Ar" (toFixed utilise le point)
-    expect(screen.getByText(/1\.5\s?M\s?Ar/)).toBeInTheDocument();
+    // La FILE DE TRAVAIL a déménagé dans « Mon tableau de bord » : plus
+    // d'onglet de dispatching ici.
+    expect(screen.queryByRole('tab', { name: /Dossiers à traiter/ })).not.toBeInTheDocument();
 
-    // Onglets — la file de DISPATCHING (Étape 4 du workflow REÇU) est le
-    // premier onglet du service Technique.
-    expect(screen.getByRole('tab', { name: /Dossiers à traiter/ })).toBeInTheDocument();
+    // Les 4 onglets d'OUTILS métier réellement distincts restent.
     expect(screen.getByRole('tab', { name: /Sociétés/ })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Calcul/ })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Import/ })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Exclusions/ })).toBeInTheDocument();
-  });
 
-  it('filtre la performance sur le service TECHNIQUE uniquement', async () => {
-    stubFetch();
-    render(<TechniqueView kpis={kpis} loading={false} />);
-    expect(screen.getByText('Rakoto')).toBeInTheDocument();
-    expect(screen.queryByText('Rabe')).not.toBeInTheDocument();
-    // "Aucune donnée" absent car 1 gestionnaire technique
-    expect(screen.queryByText('Aucune donnée de performance disponible.')).not.toBeInTheDocument();
+    // L'onglet Sociétés est le défaut (l'ancien défaut était la file).
+    expect(await screen.findByText('CNAPS')).toBeInTheDocument();
   });
 
   it('onglet Sociétés : liste les sociétés et permet la consultation des barèmes', async () => {
     const user = userEvent.setup();
     stubFetch();
-    render(<TechniqueView kpis={kpis} loading={false} />);
+    render(<TechniqueView />);
 
-    // Le défaut est désormais la file de dispatching — activer l'onglet Sociétés.
+    // Onglet Sociétés (défaut de la vue Outils).
     await user.click(screen.getByRole('tab', { name: /Sociétés/ }));
 
     // Table des sociétés
@@ -239,7 +231,7 @@ describe('TechniqueView — caractérisation', () => {
   it('onglet Calcul : calcule le ticket modérateur (taux 80 %, plafond 100 000)', async () => {
     const user = userEvent.setup();
     stubFetch();
-    render(<TechniqueView kpis={kpis} loading={false} />);
+    render(<TechniqueView />);
 
     await user.click(screen.getByRole('tab', { name: /Calcul/ }));
 
@@ -275,7 +267,7 @@ describe('TechniqueView — caractérisation', () => {
   it('onglet Import : affiche la dropzone et le bouton désactivé sans fichier', async () => {
     const user = userEvent.setup();
     stubFetch();
-    render(<TechniqueView kpis={kpis} loading={false} />);
+    render(<TechniqueView />);
 
     await user.click(screen.getByRole('tab', { name: /Import/ }));
     expect(screen.getByText(/Glissez-déposez votre fichier/)).toBeInTheDocument();
@@ -285,7 +277,7 @@ describe('TechniqueView — caractérisation', () => {
   it('onglet Exclusions : affiche les KPI d\u2019écarts et le tableau des dossiers', async () => {
     const user = userEvent.setup();
     stubFetch();
-    render(<TechniqueView kpis={kpis} loading={false} />);
+    render(<TechniqueView />);
 
     await user.click(screen.getByRole('tab', { name: /Exclusions/ }));
 
@@ -307,7 +299,7 @@ describe('TechniqueView — caractérisation', () => {
   it('filtre les exclusions par type via les pills', async () => {
     const user = userEvent.setup();
     stubFetch();
-    render(<TechniqueView kpis={kpis} loading={false} />);
+    render(<TechniqueView />);
 
     await user.click(screen.getByRole('tab', { name: /Exclusions/ }));
     await screen.findByText('DOS-2024-001');

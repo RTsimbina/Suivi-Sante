@@ -21,6 +21,7 @@ import {
   avecRetryNumeroDossier,
 } from "@/lib/numero-dossier";
 import { plageDepuisParams, filtreDateChamp } from "@/lib/periodes";
+import { whereFichierEspaceTravail, type FichierEspace } from "@/lib/espace-travail";
 import { masquerDossierPourRole } from "@/lib/services/serialisation-dossier";
 import {
   verifierFacturesTp,
@@ -132,6 +133,49 @@ export async function GET(request: NextRequest) {
     if (searchParams.get("aAssigner") === '1') {
       where.statut = 'VALIDE';
       where.techniqueAssigneeId = null;
+    }
+
+    // ─── Espace de travail personnel (refonte 2026-12, §7 sécurité) ──────────
+    // ?fileEspaceTravail=a-traiter|retours|traites|dispatch : la file de
+    // TRAVAIL est construite côté serveur depuis l'identité authentifiée
+    // (rôle + id du JWT, serviceResponsable résolu en base) — aucun
+    // paramètre client ne peut élargir le périmètre. DG / Administrateur :
+    // refus explicite (consultation uniquement, cf. espace-travail.ts).
+    const fileEspace = searchParams.get("fileEspaceTravail") || undefined;
+    if (fileEspace) {
+      if (fileEspace !== 'a-traiter' && fileEspace !== 'retours' && fileEspace !== 'traites' && fileEspace !== 'dispatch') {
+        return NextResponse.json({ erreur: "Fichier d'espace de travail inconnu." }, { status: 400 });
+      }
+      const infoEspace = await getUserInfoFromRequest(request);
+      let serviceResponsable: string | null = null;
+      if (infoEspace.role === 'RESPONSABLE_SERVICE') {
+        const moi = await db.utilisateur.findUnique({
+          where: { id: infoEspace.id },
+          select: { serviceResponsable: true },
+        });
+        serviceResponsable = moi?.serviceResponsable ?? null;
+      }
+      // DIC nommées en attente : leurs dossiers rejoignent « à traiter ».
+      let dicDossiersIds: string[] = [];
+      if (infoEspace.role === 'TECHNIQUE' || infoEspace.role === 'RESPONSABLE_SERVICE') {
+        const dicNommees = await db.dicDemande.findMany({
+          where: { statut: 'EN_ATTENTE', destinataireUserId: infoEspace.id },
+          select: { dossierId: true },
+        });
+        dicDossiersIds = [...new Set(dicNommees.map((d) => d.dossierId))];
+      }
+      const whereFichier = whereFichierEspaceTravail(
+        { role: infoEspace.role ?? '', userId: infoEspace.id, serviceResponsable },
+        fileEspace as FichierEspace,
+        dicDossiersIds,
+      );
+      if (!whereFichier) {
+        return NextResponse.json(
+          { erreur: "Ce compte est en consultation : il ne dispose pas de file de travail." },
+          { status: 403 },
+        );
+      }
+      Object.assign(where, whereFichier);
     }
 
     const filtreMontant = (paramMin: string, paramMax: string): { gte?: number; lte?: number } => {

@@ -27,6 +27,16 @@ describe('vueParDefaut', () => {
     expect(vueParDefaut('PRESTATAIRE', [])).toBeNull();
     expect(vueParDefaut(null, ADMIN)).toBeNull();
   });
+
+  it('refonte espaces de travail : « Mon tableau de bord » par défaut pour les rôles hors ACCUEIL', () => {
+    // Chaque utilisateur hors Accueil traite depuis son tableau de bord
+    // (cahier des charges 2026-12, §3) — l'Accueil garde la vue « Accueil ».
+    expect(vueParDefaut('SANTE', ['ma-performance', ...SANTE])).toBe('ma-performance');
+    expect(vueParDefaut('TECHNIQUE', ['ma-performance', ...SANTE])).toBe('ma-performance');
+    expect(vueParDefaut('ACCUEIL', ['import', 'ma-performance'])).toBe('import');
+    // Sans le tableau de bord dans la navigation : comportement historique.
+    expect(vueParDefaut('SANTE', SANTE)).toBe('dossiers');
+  });
 });
 
 describe('resoudreVue', () => {

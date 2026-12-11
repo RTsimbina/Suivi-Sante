@@ -125,6 +125,13 @@ export const API_PERMISSIONS: Record<
     readOnly: ['DIRECTION_GENERALE'],
     only: ['GET'],
   },
+  // Espace de travail personnel (« Mon tableau de bord ») : le serveur mesure
+  // l'utilisateur authentifié (JWT) — le périmètre est fail-closed
+  // (src/lib/espace-travail.ts) : DG / Administrateur en consultation.
+  '/api/tableau-de-bord': {
+    roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'RESPONSABLE_SERVICE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'],
+    only: ['GET'],
+  },
   // ─── Module KPI — Performance des collaborateurs ─────────────────────────
   // Consultation GLOBALE (tableaux de bord, exports, alertes) :
   // ADMINISTRATEUR + DIRECTION_GENERALE (R1 — consultation globale sans le

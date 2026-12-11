@@ -32,7 +32,12 @@ export const PARAM_ONGLET = 'onglet';
  */
 export function vueParDefaut(role: string | null, clesAutorisees: string[]): string | null {
   if (!role || clesAutorisees.length === 0) return null;
+  // Refonte des espaces de travail (cahier des charges 2026-12) :
+  // « Mon tableau de bord » est le point d'entrée principal du travail de
+  // tous les utilisateurs SAUF l'Accueil (son espace de réception reste la
+  // vue « Accueil », cahier §2.A).
   if (role === 'ACCUEIL' && clesAutorisees.includes('import')) return 'import';
+  if (role !== 'ACCUEIL' && clesAutorisees.includes('ma-performance')) return 'ma-performance';
   return clesAutorisees[0];
 }
 
