@@ -479,6 +479,21 @@ export const API_PERMISSIONS: Record<
     readOnly: ['DIRECTION_GENERALE'],
     only: ['GET'],
   },
+  // ─── Aide & Prise en main — guides (cahier §1 et §2) ───────────────────────
+  // Lecture pour tous les rôles internes. Les écritures sont posées en
+  // baseline POUR TOUS (extension par surcharge, modèle /api/utilisateurs) :
+  // la matrice côté Node applique le niveau requis (MODIFICATION sur le
+  // module « aide ») — ADMIN + DG écrivent (défauts), les rôles de service
+  // sont refusés sauf surcharge explicite de l'administrateur.
+  '/api/aide': {
+    roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'RESPONSABLE_SERVICE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'],
+    methods: {
+      GET: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'RESPONSABLE_SERVICE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'],
+      POST: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'RESPONSABLE_SERVICE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'],
+      PUT: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'RESPONSABLE_SERVICE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'],
+      DELETE: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'RESPONSABLE_SERVICE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'],
+    },
+  },
   // ─── Gestion des accès — matrice de permissions (ADMINISTRATEUR) ─────────
   // L'espace unique d'administration des accès (cahier §4 règle 1) : lecture
   // et écriture des surcharges individuelles, journalisées. Le raffinement

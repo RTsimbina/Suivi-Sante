@@ -11,13 +11,36 @@
  * (DIC = demandes d'informations complémentaires, barème = taux de couverture
  * + plafond, imports ISA/Sage, appels de fonds et leurs 5 modes de calcul).
  * Ne pas inventer de fonctionnalité ici : chaque phrase décrit ce qui existe.
+ *
+ * PARTIE GÉRÉE (cahier §1 et §2) : les « Guides » sont des contenus stockés
+ * en base (GuideAide), créés et tenus à jour par l'Administrateur système et
+ * la Direction Générale — niveau MODIFICATION du module « aide » dans la
+ * matrice d'accès (usePeutModifier). Consultation : tous les rôles internes.
+ * Toute écriture passe par /api/aide et est journalisée dans le Journal de
+ * Bord ; la sécurité reste côté serveur (le masquage des boutons est un
+ * confort, pas la garde).
  */
+import { useCallback, useEffect, useState } from 'react';
 import {
   BookOpen, Building2, Calculator, FileText, Globe, Heart, HeartPulse,
-  Inbox, LayoutDashboard, LifeBuoy, ListChecks, MessageCircle, Shield,
-  Stethoscope, TrendingUp, Users, Wrench, Zap,
+  Inbox, LayoutDashboard, LifeBuoy, ListChecks, Loader2, MessageCircle,
+  Pencil, Plus, Shield, Stethoscope, Trash2, TrendingUp, Users, Wrench, Zap,
 } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import ViewHeader from './view-header';
+import { usePeutModifier } from '@/lib/permissions-context';
 
 /** Un module réel de la barre latérale (key = clé d'URL /?vue=…). */
 interface ModuleAide {
@@ -27,6 +50,26 @@ interface ModuleAide {
   roles: string;
   icone: typeof LayoutDashboard;
 }
+
+/** Guide géré (partie en base — /api/aide). */
+interface GuideItem {
+  id: string;
+  titre: string;
+  categorie: string;
+  contenu: string;
+  ordre: number;
+  updatedAt: string;
+}
+
+interface FormulaireGuide {
+  id: string | null;
+  titre: string;
+  categorie: string;
+  contenu: string;
+  ordre: string;
+}
+
+const FORMULAIRE_VIDE: FormulaireGuide = { id: null, titre: '', categorie: 'Prise en main', contenu: '', ordre: '0' };
 
 /** Synchronisé avec allNavItems (page.tsx) — libellés et rôles réels. */
 const MODULES: ModuleAide[] = [
@@ -72,6 +115,89 @@ const GLOSSAIRE: { terme: string; definition: string }[] = [
 
 export default function AideView() {
   const estDemo = process.env.NEXT_PUBLIC_ENV_DEMO === 'OUI';
+  // Partie gérée : niveau MODIFICATION du module « aide » (matrice d'accès) —
+  // ADMIN et Direction Générale par défaut ; la décision finale reste serveur.
+  const peutEditer = usePeutModifier('aide');
+
+  const [guides, setGuides] = useState<GuideItem[]>([]);
+  const [chargementGuides, setChargementGuides] = useState(true);
+  const [dialogOuvert, setDialogOuvert] = useState(false);
+  const [formulaire, setFormulaire] = useState<FormulaireGuide>(FORMULAIRE_VIDE);
+  const [enregistrement, setEnregistrement] = useState(false);
+  const [aSupprimer, setASupprimer] = useState<GuideItem | null>(null);
+
+  const chargerGuides = useCallback(async () => {
+    try {
+      const res = await fetch('/api/aide');
+      if (!res.ok) return;
+      const data = await res.json();
+      setGuides(data.guides ?? []);
+    } catch { /* silencieux : la partie gérée reste vide */ }
+    finally { setChargementGuides(false); }
+  }, []);
+
+  useEffect(() => { chargerGuides(); }, [chargerGuides]);
+
+  function ouvrirCreation() {
+    setFormulaire(FORMULAIRE_VIDE);
+    setDialogOuvert(true);
+  }
+
+  function ouvrirEdition(guide: GuideItem) {
+    setFormulaire({ id: guide.id, titre: guide.titre, categorie: guide.categorie, contenu: guide.contenu, ordre: String(guide.ordre) });
+    setDialogOuvert(true);
+  }
+
+  async function enregistrer() {
+    const payload = {
+      titre: formulaire.titre.trim(),
+      categorie: formulaire.categorie.trim(),
+      contenu: formulaire.contenu.trim(),
+      ordre: Number(formulaire.ordre) || 0,
+    };
+    if (payload.titre.length < 3 || payload.categorie.length < 2 || payload.contenu.length < 10) {
+      toast.error('Titre (3+), catégorie (2+) et contenu (10+ caractères) sont requis.');
+      return;
+    }
+    setEnregistrement(true);
+    try {
+      const res = await fetch('/api/aide', {
+        method: formulaire.id ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formulaire.id ? { id: formulaire.id, ...payload } : payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.erreur ?? `Enregistrement refusé (${res.status}).`);
+        return;
+      }
+      toast.success(formulaire.id ? 'Guide mis à jour (journalisé).' : 'Guide publié (journalisé).');
+      setDialogOuvert(false);
+      await chargerGuides();
+    } catch {
+      toast.error('Enregistrement impossible (erreur réseau).');
+    } finally {
+      setEnregistrement(false);
+    }
+  }
+
+  async function supprimer() {
+    if (!aSupprimer) return;
+    try {
+      const res = await fetch(`/api/aide?id=${aSupprimer.id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.erreur ?? `Suppression refusée (${res.status}).`);
+        return;
+      }
+      toast.success('Guide retiré de la consultation (journalisé).');
+      await chargerGuides();
+    } catch {
+      toast.error('Suppression impossible (erreur réseau).');
+    } finally {
+      setASupprimer(null);
+    }
+  }
 
   return (
     <div className="space-y-6 max-w-5xl">
@@ -126,6 +252,68 @@ export default function AideView() {
         </ol>
       </section>
 
+      {/* ─── Guides (partie gérée — cahier §1/§2) ─── */}
+      <section>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h3 className="font-semibold flex items-center gap-2">
+            <BookOpen className="h-4 w-4 text-brand-600" />
+            Guides
+          </h3>
+          {peutEditer && (
+            <Button size="sm" onClick={ouvrirCreation} className="h-8 text-xs">
+              <Plus className="h-3.5 w-3.5 mr-1" />
+              Nouveau guide
+            </Button>
+          )}
+        </div>
+        {chargementGuides ? (
+          <div className="space-y-2">
+            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-24 w-full" />
+          </div>
+        ) : guides.length === 0 ? (
+          <p className="text-sm text-muted-foreground rounded-lg border bg-card p-4">
+            Aucun guide pour le moment.{' '}
+            {peutEditer
+              ? 'Créez le premier avec « Nouveau guide » — procédures pas à pas, règles internes, FAQ.'
+              : 'Ils apparaîtront ici dès leur publication par l’administrateur ou la direction.'}
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {guides.map((g) => (
+              <article key={g.id} className="rounded-lg border bg-card p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <Badge variant="outline" className="text-[10px]">{g.categorie}</Badge>
+                    <h4 className="font-medium text-sm mt-1.5">{g.titre}</h4>
+                  </div>
+                  {peutEditer && (
+                    <div className="flex gap-1 shrink-0">
+                      <Button
+                        variant="ghost" size="icon" className="h-7 w-7 text-info-500 hover:text-info-700"
+                        onClick={() => ouvrirEdition(g)} title="Modifier" aria-label="Modifier le guide"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost" size="icon" className="h-7 w-7 text-red-400 hover:text-red-600"
+                        onClick={() => setASupprimer(g)} title="Supprimer" aria-label="Supprimer le guide"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+                <div className="text-xs text-muted-foreground mt-2 whitespace-pre-line leading-relaxed">{g.contenu}</div>
+                <p className="text-[10px] text-muted-foreground/70 mt-2">
+                  Mis à jour le {new Date(g.updatedAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
+                </p>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
       {/* ─── Vos modules ─── */}
       <section>
         <h3 className="font-semibold flex items-center gap-2 mb-3">
@@ -176,6 +364,92 @@ export default function AideView() {
           </p>
         </section>
       )}
+
+      {/* ─── Éditeur de guide (MODIFICATION — sécurité serveur en dernier recours) ─── */}
+      <Dialog open={dialogOuvert} onOpenChange={setDialogOuvert}>
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>{formulaire.id ? 'Modifier le guide' : 'Nouveau guide'}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <label htmlFor="guide-titre" className="text-xs font-medium">Titre</label>
+              <Input
+                id="guide-titre"
+                value={formulaire.titre}
+                onChange={(e) => setFormulaire(f => ({ ...f, titre: e.target.value }))}
+                placeholder="Ex. : Déposer un dossier pas à pas"
+                className="mt-1"
+                maxLength={120}
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-[1fr_90px] gap-2">
+              <div>
+                <label htmlFor="guide-categorie" className="text-xs font-medium">Catégorie</label>
+                <Input
+                  id="guide-categorie"
+                  value={formulaire.categorie}
+                  onChange={(e) => setFormulaire(f => ({ ...f, categorie: e.target.value }))}
+                  placeholder="Ex. : Circuit d'un dossier"
+                  className="mt-1"
+                  maxLength={60}
+                />
+              </div>
+              <div>
+                <label htmlFor="guide-ordre" className="text-xs font-medium">Ordre</label>
+                <Input
+                  id="guide-ordre"
+                  type="number" min={0} max={999}
+                  value={formulaire.ordre}
+                  onChange={(e) => setFormulaire(f => ({ ...f, ordre: e.target.value }))}
+                  className="mt-1"
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="guide-contenu" className="text-xs font-medium">Contenu</label>
+              <Textarea
+                id="guide-contenu"
+                rows={10}
+                value={formulaire.contenu}
+                onChange={(e) => setFormulaire(f => ({ ...f, contenu: e.target.value }))}
+                placeholder={'Étape 1 — ...\nÉtape 2 — ...\n\nPoints d’attention :\n- ...'}
+                className="mt-1"
+                maxLength={20000}
+              />
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Paragraphes séparés par des lignes vides ; le texte conserve les retours à la ligne.
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogOuvert(false)}>Annuler</Button>
+            <Button onClick={enregistrer} disabled={enregistrement} className="bg-brand-600 hover:bg-brand-700 text-white">
+              {enregistrement && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
+              {formulaire.id ? 'Enregistrer' : 'Publier'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirmation de retrait (journalisée, réversible par recréation) */}
+      <AlertDialog open={!!aSupprimer} onOpenChange={(o) => { if (!o) setASupprimer(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Retirer ce guide de la consultation ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              « {aSupprimer?.titre} » ne sera plus visible dans l’aide. L’opération
+              est journalisée dans le Journal de Bord.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction onClick={supprimer} className="bg-red-600 hover:bg-red-700 text-white">
+              Retirer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

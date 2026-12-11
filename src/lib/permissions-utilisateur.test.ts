@@ -37,8 +37,11 @@ import {
 const INTERNES = ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'RESPONSABLE_SERVICE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'];
 const EXTERNES = ['PORTAIL_CLIENT', 'CONTACT_ENTREPRISE', 'PRESTATAIRE'];
 
-/** Baseline Edge élargie VOLONTAIREMENT pour l'extension par surcharge (DG). */
-const EXTENSIONS_PAR_SURCHARGE = new Set<string>(['/api/utilisateurs']);
+/** Baselines Edge élargies VOLONTAIREMENT pour l'extension par surcharge :
+ *  /api/utilisateurs (DG « gérer selon les droits accordés ») et /api/aide
+ *  (créer/modifier les guides — ADMIN + DG par défaut, rôles de service sur
+ *  surcharge). La matrice côté Node applique le niveau requis sur ces routes. */
+const EXTENSIONS_PAR_SURCHARGE = new Set<string>(['/api/utilisateurs', '/api/aide']);
 
 /** Le rôle passe-t-il le pare-feu Edge pour ce préfixe × méthode ? */
 function edgePassable(
@@ -120,7 +123,7 @@ describe('vueDeRoute — mapping route → module', () => {
     ['/api/entreprise-contacts', 'societes'], ['/api/sante/actes-assure', 'sante'],
     ['/api/controle-medical', 'sante'], ['/api/kpi/objectifs', 'kpi-collaborateurs'],
     ['/api/kpi/performance', 'kpi-collaborateurs'], ['/api/ia', 'ia'],
-    ['/api/assistant', 'chat'], ['/api/portail', 'portail'],
+    ['/api/assistant', 'chat'], ['/api/aide', 'aide'], ['/api/portail', 'portail'],
     ['/api/utilisateurs', 'utilisateurs'], ['/api/historique-parametres', 'journal'],
     ['/api/bot-status', 'configuration'], ['/api/email-config', 'configuration'],
   ];
@@ -180,14 +183,21 @@ describe('INVARIANT — aucun compte existant ne perd l\u2019accès à une API o
     expect(violations).toEqual([]);
   });
 
-  it('la seule extension par surcharge documentée est /api/utilisateurs (DG)', () => {
-    expect([...EXTENSIONS_PAR_SURCHARGE]).toEqual(['/api/utilisateurs']);
+  it('les extensions par surcharge documentées sont /api/utilisateurs et /api/aide', () => {
+    expect([...EXTENSIONS_PAR_SURCHARGE].sort()).toEqual(['/api/aide', '/api/utilisateurs']);
     // Baseline Edge : la DG passe (prévue pour la surcharge), mais le défaut
     // CONSULTATION refuse l\u2019écriture tant que l\u2019admin n\u2019a rien accordé.
     expect(matchPermission('/api/utilisateurs', 'POST', 'DIRECTION_GENERALE').allowed).toBe(true);
     expect(niveauRequis('/api/utilisateurs', 'POST')).toBe('MODIFICATION');
     expect(ORDRE_NIVEAU[niveauDefautRole('DIRECTION_GENERALE', 'utilisateurs')])
       .toBeLessThan(ORDRE_NIVEAU.MODIFICATION);
+    // Aide : DG en MODIFICATION par défaut (§2 — guides éditables), rôles de
+    // service en CONSULTATION (refus par défaut, extension par surcharge).
+    expect(matchPermission('/api/aide', 'POST', 'DIRECTION_GENERALE').allowed).toBe(true);
+    expect(niveauRequis('/api/aide', 'POST')).toBe('MODIFICATION');
+    expect(niveauDefautRole('DIRECTION_GENERALE', 'aide')).toBe('MODIFICATION');
+    expect(niveauDefautRole('ACCUEIL', 'aide')).toBe('CONSULTATION');
+    expect(plafondRole('ACCUEIL', 'aide')).toBe('MODIFICATION');
   });
 });
 

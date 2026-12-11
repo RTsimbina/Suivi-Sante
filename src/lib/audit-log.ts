@@ -54,6 +54,8 @@ export const ENTITE_MODULE_MAP: Record<string, string> = {
   Societe: 'Sociétés',
   Prestataire: 'Prestataires',
   PrestataireSociete: 'Prestataire/Société',
+  GroupePrestataire: 'Groupes de prestataires',
+  GuideAide: "Guides d'aide",
   Assure: 'Assurés',
   Gestionnaire: 'Gestionnaires',
   EntrepriseContact: 'Contacts Entreprise',

@@ -929,3 +929,25 @@ model SeuilAlerteKpi {
   @@unique([service, typeAlerte])
   @@index([service])
 }
+
+// ─── Aide & Prise en main — guides éditables (cahier §1 et §2) ───────────────
+// Contenus créés et tenus à jour par l'Administrateur système et la Direction
+// Générale (niveau MODIFICATION sur le module « aide » de la matrice d'accès,
+// défaut DG, extensible par surcharge aux autres rôles internes). Le contenu
+// statique de la vue (modules, glossaire) reste synchronisé avec le code ;
+// ces guides sont la partie GÉRÉE : consultés par tous les rôles internes,
+// journalisés dans le Journal de Bord.
+model GuideAide {
+  id        String   @id @default(cuid())
+  titre     String
+  categorie String
+  contenu   String
+  ordre     Int      @default(0)
+  actif     Boolean  @default(true)
+  /// Auteur initial (traçabilité — scalaire, sans FK pour rester additif)
+  auteurId  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([actif, ordre])
+}

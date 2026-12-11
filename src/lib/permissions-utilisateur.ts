@@ -233,6 +233,7 @@ const ROUTE_VUES: Array<{ prefixe: string; vue: string }> = [
   { prefixe: '/api/kpi', vue: 'kpi-collaborateurs' },
   { prefixe: '/api/ia', vue: 'ia' },
   { prefixe: '/api/assistant', vue: 'chat' },
+  { prefixe: '/api/aide', vue: 'aide' },
   { prefixe: '/api/portail', vue: 'portail' },
   { prefixe: '/api/utilisateurs', vue: 'utilisateurs' },
   { prefixe: '/api/historique-parametres', vue: 'journal' },
