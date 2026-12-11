@@ -12,6 +12,7 @@ import {
   avecPerimetreSociete,
 } from "@/lib/data-isolation";
 import { getUserInfoFromRequest } from "@/lib/audit-log";
+import { db } from "@/lib/db";
 import type { Prisma } from "@prisma/client";
 
 /** Fusionne plusieurs `where` en un seul (AND). Les objets vides sont ignorés. */
@@ -137,6 +138,37 @@ export async function GET(request: NextRequest) {
         comptabilite: payload.comptabilite,
         parSociete: payload.parSociete,
       });
+    }
+    // Workflow REÇU 2026-12 (Étape 4) : le RESPONSABLE_SERVICE (R2) consulte
+    // le tableau de bord de SON service — portée FORCÉE côté serveur
+    // (fail-closed sans service associé, périmètres hors circuit refusés).
+    if (info.role === "RESPONSABLE_SERVICE") {
+      const responsable = await db.utilisateur.findUnique({
+        where: { id: info.id },
+        select: { serviceResponsable: true, actif: true },
+      });
+      if (!responsable?.actif || !responsable.serviceResponsable) {
+        return NextResponse.json(
+          { erreur: "Responsable de service sans périmètre défini." },
+          { status: 403 },
+        );
+      }
+      if (responsable.serviceResponsable === "TECHNIQUE") {
+        return NextResponse.json({
+          technique: payload.technique,
+          productivite: payload.productivite.filter((p) => p.service === "TECHNIQUE"),
+        });
+      }
+      if (responsable.serviceResponsable === "COMPTABILITE") {
+        return NextResponse.json({
+          comptabilite: payload.comptabilite,
+          parSociete: payload.parSociete,
+        });
+      }
+      return NextResponse.json(
+        { erreur: "Périmètre KPI non pris en charge pour ce service." },
+        { status: 403 },
+      );
     }
     return NextResponse.json(payload);
   } catch (error) {

@@ -121,7 +121,7 @@ export const API_PERMISSIONS: Record<
     // leur vue affiche) — jamais les agrégats DG. ACCUEIL n'a aucun
     // consommateur de cette route : retiré. SANTE volontairement exclu :
     // données financières.
-    roles: ['ADMINISTRATEUR', 'TECHNIQUE', 'COMPTABILITE'],
+    roles: ['ADMINISTRATEUR', 'TECHNIQUE', 'COMPTABILITE', 'RESPONSABLE_SERVICE'],
     readOnly: ['DIRECTION_GENERALE'],
     only: ['GET'],
   },
