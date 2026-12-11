@@ -2,9 +2,9 @@
 
 Généré par le workflow « Vérifier migrations (lecture seule) ». Vérification STRICTEMENT en lecture : `pg_dump`, `prisma migrate status` et `SELECT` sur `information_schema` / `_prisma_migrations` — aucune écriture en base, aucune donnée métier lue (métadonnées de schéma uniquement).
 
-- **Date (UTC)** : 2026-12-11 10:28:33
-- **Run** : [`48763870364`](https://github.com/RTsimbina/InnovA/actions/runs/48763870364)
-- **Branche / commit vérifié** : `main` / `2b83bb39c18ea7dafd407067e758bc32d9c3d436`
+- **Date (UTC)** : 2026-12-11 10:48:29
+- **Run** : [`48767063393`](https://github.com/RTsimbina/InnovA/actions/runs/48767063393)
+- **Branche / commit vérifié** : `main` / `7c4fee7967a3b00abbe12cd5998861a7ee8a0a5a`
 - **Tables attendues trouvées** : 7 / 7
 - **Colonnes « Dossier » attendues trouvées** : 20 / 20
 - **Journal `_prisma_migrations`** : 29 appliquée(s), 1 en anomalie
@@ -15,10 +15,10 @@ Produite AVANT toute vérification par `scripts/backup-db.sh` (contrôles intég
 
 ```
 total 192K
--rw-r--r-- 1 runner runner 186K Dec 11 10:28 innova-20261211-102826.dump
--rw-r--r-- 1 runner runner  102 Dec 11 10:28 innova-20261211-102826.dump.sha256
+-rw-r--r-- 1 runner runner 186K Dec 11 10:48 innova-20261211-104823.dump
+-rw-r--r-- 1 runner runner  102 Dec 11 10:48 innova-20261211-104823.dump.sha256
 
-e560c74526cdfe8e2fbf5ba9f7ee0f32739f87d0f76a5d599db36638f085c8d1  backups/innova-20261211-102826.dump
+e26adedadaeffdbf754962efcf7fa8cc2cf247c2a7ae10958053be552dc706e9  backups/innova-20261211-104823.dump
 ```
 
 ## 2. prisma migrate status (code de sortie : 0)
@@ -94,8 +94,8 @@ Database schema is up to date!
 - ✅ `20261208120000_numero_demande_dossier`
 - ✅ `20261209100000_appels_fonds_mode_calcul`
 - ✅ `20261209120000_budget_famille`
-- ❌ `20261211120000_permissions_utilisateur` — EN_COURS
 - ✅ `20261211120000_permissions_utilisateur`
+- ❌ `20261211120000_permissions_utilisateur` — ANNULEE
 - ✅ `20261211140000_guide_aide`
 
 ## Verdict global
