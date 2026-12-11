@@ -39,6 +39,15 @@
 #     --rolled-back) AVANT le deploy, afin qu'elle puisse être rejouée.
 #     À utiliser quand un build Vercel a échoué en pleine migration
 #     (ex : erreur SQL) — corriger d'abord le SQL de la migration.
+#   • resoudre_applique = <nom de migration> (RÉCUPÉRATION P3018 — objets
+#     déjà en base) : marque la migration comme « appliquée » (prisma
+#     migrate resolve --applied) SANS re-exécuter son SQL. À utiliser quand
+#     le processus migrate est mort APRÈS avoir appliqué le SQL mais AVANT
+#     le journaling (entrée « EN_COURS » sans finished_at) : les objets
+#     existent déjà — un --rolled-back ferait re-jouer le SQL et laisserait
+#     une ligne ANNULEE que la vérification stricte compterait en anomalie.
+#     Prisma cible l'entrée INACHEVÉE de ce nom ; les objets ne sont pas
+#     touchés (opération limitée au journal _prisma_migrations).
 #   • liberer_verrou = true (RÉCUPÉRATION P1002) : termine les sessions
 #     détenant encore le verrou consultatif prisma migrate
 #     (pg_advisory_lock(72707369)) — typiquement une session pgbouncer
@@ -65,6 +74,11 @@ on:
         required: false
       resoudre_echec:
         description: "Récupération P3018 : nom de la migration en échec à remettre « rolled-back » (vide sinon)"
+        type: string
+        default: ""
+        required: false
+      resoudre_applique:
+        description: "Récupération P3018 (objets déjà en base) : nom de la migration « EN_COURS » à marquer appliquée SANS re-exécuter son SQL (vide sinon)"
         type: string
         default: ""
         required: false
@@ -265,6 +279,10 @@ jobs:
         if: ${{ inputs.resoudre_echec != '' }}
         run: npx prisma migrate resolve --rolled-back "${{ inputs.resoudre_echec }}"
 
+      - name: Enregistrement d'une migration déjà matérialisée en base (mode récupération P3018 — objets existants)
+        if: ${{ inputs.resoudre_applique != '' }}
+        run: npx prisma migrate resolve --applied "${{ inputs.resoudre_applique }}"
+
       - name: Sauvegarde de la base (pg_dump VÉRIFIÉ, avant toute migration)
         if: ${{ inputs.sauvegarde != false }}
         env:
@@ -333,6 +351,9 @@ jobs:
           echo "• Première exécution → cocher « adopter_existant »."
           echo "• Exécutions suivantes → laisser décoché (deploy standard)."
           echo "• Migration en échec (P3018) → renseigner « resoudre_echec » avec le nom de la migration."
+          echo "• Entrée « EN_COURS » fantôme (SQL déjà matérialisé) → renseigner"
+          echo "  « resoudre_applique » avec le nom de la migration (enregistrement"
+          echo "  dans le journal, SANS re-exécution du SQL)."
           echo "• Verrou migrate indisponible (P1002) → cocher « liberer_verrou »."
           echo "• Sauvegarde pg_dump avant migration → coché par défaut ; artifact"
           echo "  « backup-pre-migration-<run> » téléchargeable 7 jours (restore-db.sh)."
