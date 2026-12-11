@@ -25,7 +25,7 @@ import { formatDate, statutLabel, statutColor } from '../format';
 import { cn } from '@/lib/utils';
 import { DOSSIER_STATUT_VALEURS, DOSSIER_TRANSITIONS } from '@/lib/statuts';
 import { categorieDossierUi } from './categorie-dossier';
-import { DialogRejet, DialogRetour } from './dialogs-decision';
+import { DialogAffectationSante, DialogRejet, DialogRetour } from './dialogs-decision';
 import type { DossierDetail } from './types';
 import CircuitDossier from './circuit-dossier';
 
@@ -38,7 +38,7 @@ interface DossierHeaderProps {
   onOngletChange: (onglet: OngletDossier) => void;
   onStatutChange: (
     statut: string,
-    extras?: { motifRejet?: string; retourDestinataireId?: string; retourMotif?: string },
+    extras?: { motifRejet?: string; retourDestinataireId?: string; retourMotif?: string; santeAssigneeId?: string | null },
   ) => void;
 }
 
@@ -59,7 +59,7 @@ export default function DossierHeader({
   // Workflow REÇU 2026-12 : dialog ouvert pour la décision en cours
   // (rejet / retour) — null = aucune dialog, transitions simples directes.
   const [decisionOuverte, setDecisionOuverte] = useState<
-    'REJETE' | 'RETOURNE_GESTIONNAIRE' | 'RETOURNE_DIRECTEUR_MEDICAL' | null
+    'REJETE' | 'RETOURNE_GESTIONNAIRE' | 'RETOURNE_DIRECTEUR_MEDICAL' | 'EN_ANALYSE' | null
   >(null);
 
   const onglets: { key: OngletDossier; label: string; icon: typeof FileText }[] = [
@@ -124,6 +124,11 @@ export default function DossierHeader({
               // dialogs — le serveur applique les mêmes gardes.
               if (v === 'REJETE' || v === 'RETOURNE_GESTIONNAIRE' || v === 'RETOURNE_DIRECTEUR_MEDICAL') {
                 setDecisionOuverte(v);
+              } else if (v === 'EN_ANALYSE' && dossier.statut === 'RECU') {
+                // Transmission au contrôle médical : l'accueil NOMME le
+                // médecin-conseil (ou transmet à toute l'équipe) — le serveur
+                // applique les mêmes gardes (rôle + transition + compte actif).
+                setDecisionOuverte('EN_ANALYSE');
               } else {
                 onStatutChange(v);
               }
@@ -153,6 +158,14 @@ export default function DossierHeader({
         onConfirm={(motif) => {
           setDecisionOuverte(null);
           onStatutChange('REJETE', { motifRejet: motif });
+        }}
+      />
+      <DialogAffectationSante
+        ouvert={decisionOuverte === 'EN_ANALYSE' && dossier.statut === 'RECU'}
+        onClose={() => setDecisionOuverte(null)}
+        onConfirm={(santeAssigneeId) => {
+          setDecisionOuverte(null);
+          onStatutChange('EN_ANALYSE', { santeAssigneeId });
         }}
       />
       <DialogRetour

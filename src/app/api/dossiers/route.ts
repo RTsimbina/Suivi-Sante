@@ -157,7 +157,7 @@ export async function GET(request: NextRequest) {
       }
       // DIC nommées en attente : leurs dossiers rejoignent « à traiter ».
       let dicDossiersIds: string[] = [];
-      if (infoEspace.role === 'TECHNIQUE' || infoEspace.role === 'RESPONSABLE_SERVICE') {
+      if (infoEspace.role === 'TECHNIQUE' || infoEspace.role === 'RESPONSABLE_SERVICE' || infoEspace.role === 'SANTE') {
         const dicNommees = await db.dicDemande.findMany({
           where: { statut: 'EN_ATTENTE', destinataireUserId: infoEspace.id },
           select: { dossierId: true },

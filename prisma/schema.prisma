@@ -59,6 +59,7 @@ model Utilisateur {
   // ─── Workflow REÇU 2026-12 — dispatching technique + notifications ────────
   dossiersTechniqueAssigne Dossier[]      @relation("DossierTechniqueAssignee")
   dossiersRetourRecus      Dossier[]      @relation("DossierRetourDestinataire")
+  dossiersSanteAssigne     Dossier[]      @relation("DossierSanteAssignee")
   notificationsRecues      Notification[] @relation("NotificationDestinataire")
 }
 
@@ -295,6 +296,11 @@ model Dossier {
   techniqueAssignee         Utilisateur? @relation("DossierTechniqueAssignee", fields: [techniqueAssigneeId], references: [id])
   retourDestinataireId      String?
   retourDestinataire        Utilisateur? @relation("DossierRetourDestinataire", fields: [retourDestinataireId], references: [id])
+  // santeAssigneeId : le MÉDECIN-CONSEIL nommé (compte Utilisateur, rôle
+  // SANTE) — affectation nominative posée par l'Accueil à la transmission à
+  // l'analyse. NULL = file du service (visible de tous les médecins actifs).
+  santeAssigneeId           String?
+  santeAssignee             Utilisateur? @relation("DossierSanteAssignee", fields: [santeAssigneeId], references: [id])
   retourMotif               String?
   retourneLe                DateTime?
   createdAt                 DateTime     @default(now())

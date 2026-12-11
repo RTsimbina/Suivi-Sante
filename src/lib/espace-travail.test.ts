@@ -51,13 +51,29 @@ describe('responsableTechnique — garde du dispatch', () => {
 describe('§9 — un médecin-conseil voit uniquement les dossiers de son étape', () => {
   const sante: IdentiteTravail = { role: 'SANTE', userId: 'u-med' };
 
-  it('à traiter : EN_ANALYSE + retours au directeur médical — rien d\u2019autre', () => {
-    const w = whereFichierEspaceTravail(sante, 'a-traiter');
-    expect(w).toEqual({ statut: { in: ['EN_ANALYSE', 'RETOURNE_DIRECTEUR_MEDICAL'] } });
+  it('à traiter : affectés nominativement à MOI + non affectés (file du service) + retours nommés', () => {
+    const w = whereFichierEspaceTravail(sante, 'a-traiter', ['d-dic-med']);
+    expect(w).toEqual({
+      OR: [
+        { statut: 'EN_ANALYSE', santeAssigneeId: null },
+        { statut: 'EN_ANALYSE', santeAssigneeId: 'u-med' },
+        { statut: 'RETOURNE_DIRECTEUR_MEDICAL', retourDestinataireId: 'u-med' },
+        { id: { in: ['d-dic-med'] } },
+      ],
+    });
   });
 
-  it('retours : uniquement RETOURNE_DIRECTEUR_MEDICAL', () => {
-    expect(whereFichierEspaceTravail(sante, 'retours')).toEqual({ statut: 'RETOURNE_DIRECTEUR_MEDICAL' });
+  it('refonte nominative : le dossier affecté à un AUTRE médecin n\'est pas dans ma file', () => {
+    const w = whereFichierEspaceTravail(sante, 'a-traiter') as { OR: { santeAssigneeId?: string }[] };
+    expect(w.OR[1].santeAssigneeId).toBe('u-med');
+    expect(w.OR[1].santeAssigneeId).not.toBe('autre-medecin');
+  });
+
+  it('retours : RETOURNE_DIRECTEUR_MEDICAL qui me nomme (ou non destiné)', () => {
+    expect(whereFichierEspaceTravail(sante, 'retours')).toEqual({
+      statut: 'RETOURNE_DIRECTEUR_MEDICAL',
+      OR: [{ retourDestinataireId: 'u-med' }, { retourDestinataireId: null }],
+    });
   });
 
   it('pas de file de dispatching pour SANTE', () => {

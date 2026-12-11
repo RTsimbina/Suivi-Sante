@@ -61,6 +61,7 @@ export async function PATCH(
       gestionnaireComptaId,
       gestionnaireControleMedicalId,
       techniqueAssigneeId,
+      santeAssigneeId,
       retourDestinataireId,
       retourMotif,
       assureId,
@@ -94,6 +95,24 @@ export async function PATCH(
       return NextResponse.json(
         { erreur: "Seuls le responsable du service TECHNIQUE (rôles TECHNIQUE / RESPONSABLE_SERVICE portée TECHNIQUE) et l'administrateur peuvent assigner un collaborateur technique ou retourner un dossier." },
         { status: 403 }
+      );
+    }
+
+    // ─── Refonte espaces de travail — affectation nominative médecin-conseil ──
+    // L'Accueil affecte le médecin-conseil à la transmission à l'analyse
+    // (cahier des charges §2.A) ; l'administrateur peut réaffecter. L'affectation
+    // accompagne TOUJOURS la transition vers EN_ANALYSE (validation ci-dessous).
+    const affectationSanteDemandee = santeAssigneeId !== undefined;
+    if (affectationSanteDemandee && (!userRole || !['ACCUEIL', 'ADMINISTRATEUR'].includes(userRole))) {
+      return NextResponse.json(
+        { erreur: "Seuls l'accueil (à la transmission à l'analyse) et l'administrateur peuvent affecter un médecin-conseil." },
+        { status: 403 }
+      );
+    }
+    if (affectationSanteDemandee && userRole === 'ACCUEIL' && statut !== 'EN_ANALYSE') {
+      return NextResponse.json(
+        { erreur: "L'affectation d'un médecin-conseil accompagne la transmission du dossier à l'analyse (RECU → EN_ANALYSE)." },
+        { status: 400 }
       );
     }
 
@@ -153,6 +172,9 @@ export async function PATCH(
         gestionnaireComptaId,
         gestionnaireControleMedicalId,
         techniqueAssigneeId,
+        // santeAssigneeId AUTORISÉ pour l'accueil : affectation nominative du
+        // médecin-conseil à la transmission (refonte espaces de travail) —
+        // gardée ci-dessus (rôle + transition EN_ANALYSE uniquement).
         retourDestinataireId,
         retourMotif,
         assureId,
@@ -188,6 +210,7 @@ export async function PATCH(
         gestionnaireTechniqueId,
         gestionnaireComptaId,
         techniqueAssigneeId,
+        santeAssigneeId,
         retourDestinataireId,
         retourMotif,
         assureId,
@@ -234,6 +257,25 @@ export async function PATCH(
 
     if (!existing) {
       return NextResponse.json({ erreur: "Dossier introuvable" }, { status: 404 });
+    }
+
+    // ─── Refonte espaces de travail — garde de périmètre nominatif (§7) ──────
+    // Un dossier affecté nommément n'est modifiable que par son affectataire
+    // (ou le destinataire nommé d'un retour) : le collaborateur / le médecin
+    // d'à côté ne peut pas traiter le dossier d'un autre, même si la matrice
+    // de transitions lui donnerait le droit par statut. Serveur uniquement —
+    // un appel API direct ne contourne pas l'interface.
+    if (userRole === 'TECHNIQUE' && existing.techniqueAssigneeId && existing.techniqueAssigneeId !== userId) {
+      return NextResponse.json(
+        { erreur: "Ce dossier est assigné à un autre collaborateur du service Technique — il n'est pas dans votre périmètre de travail." },
+        { status: 403 }
+      );
+    }
+    if (userRole === 'SANTE' && existing.santeAssigneeId && existing.santeAssigneeId !== userId && existing.retourDestinataireId !== userId) {
+      return NextResponse.json(
+        { erreur: "Ce dossier est affecté à un autre médecin-conseil — il n'est pas dans votre périmètre de travail." },
+        { status: 403 }
+      );
     }
 
     // ─── Workflow REÇU 2026-12 — verrouillage post-transmission (Étape 1) ────
@@ -366,6 +408,30 @@ export async function PATCH(
         { erreur: "Le destinataire et le motif de retour ne s'appliquent qu'aux transitions de retour (RETOURNE_GESTIONNAIRE / RETOURNE_DIRECTEUR_MEDICAL)." },
         { status: 400 }
       );
+    }
+
+    // ─── Refonte espaces de travail — validation de l'affectation médicale ────
+    // Le médecin-conseil affecté doit être un compte Utilisateur ACTIF du
+    // service SANTE, et l'affectation ne s'applique qu'à un dossier transmis
+    // à l'analyse (EN_ANALYSE).
+    if (santeAssigneeId !== undefined && santeAssigneeId) {
+      const medecin = await db.utilisateur.findUnique({
+        where: { id: santeAssigneeId },
+        select: { id: true, nom: true, role: true, actif: true },
+      });
+      if (!medecin || !medecin.actif || medecin.role !== 'SANTE') {
+        return NextResponse.json(
+          { erreur: "Le médecin-conseil affecté doit être un utilisateur actif du service Contrôle médical." },
+          { status: 400 }
+        );
+      }
+      const statutPourAffectation = statutEffectif ?? existing.statut;
+      if (statutPourAffectation !== 'EN_ANALYSE') {
+        return NextResponse.json(
+          { erreur: "L'affectation d'un médecin-conseil ne s'applique qu'à un dossier transmis à l'analyse (EN_ANALYSE)." },
+          { status: 409 }
+        );
+      }
     }
 
     // ─── Workflow REÇU 2026-12 — assignation du collaborateur technique ──────
@@ -573,6 +639,14 @@ export async function PATCH(
       updateData.techniqueAssigneeId = techniqueAssigneeId || null;
       if (techniqueAssigneeId && !existing.techniqueAssigneeId) {
         assignComments.push('Assigné à un collaborateur du service Technique');
+      }
+    }
+
+    // ─── Refonte espaces de travail — affectation nominative médecin-conseil ──
+    if (santeAssigneeId !== undefined) {
+      updateData.santeAssigneeId = santeAssigneeId || null;
+      if (santeAssigneeId && !existing.santeAssigneeId) {
+        assignComments.push('Affecté à un médecin-conseil du contrôle médical');
       }
     }
 
@@ -933,16 +1007,31 @@ export async function PATCH(
       const sujetDossier = `Dossier ${numero} — ${existing.beneficiaire}`;
 
       if (statutEffectif === 'EN_ANALYSE') {
-        // Transmission à l'analyse : file du CONTRÔLE MÉDICAL (tous les
-        // médecins conseils actifs) — l'assignation nominative suit au besoin.
-        await creerNotifications(tx, {
-          ...baseNotification,
-          destinataireIds: await utilisateursActifsParRole(tx, 'SANTE'),
-          type: NOTIFICATION_TYPES.TRANSMISSION,
-          titre: 'Nouveau dossier en analyse',
-          message: `${sujetDossier} vous est transmis pour analyse (contrôle médical).`,
-          commentaire: commentaireStatut.join(' ; ') || null,
-        });
+        // Transmission à l'analyse. Refonte espaces de travail : si le dossier
+        // est affecté nommément (affectation posée dans ce PATCH ou existante),
+        // le médecin-conseil NOMMÉ SEUL est informé de sa nouvelle affectation
+        // (cahier des charges §6.2) ; sinon, file du service (tous les médecins
+        // conseils actifs) — comportement historique des dossiers non affectés.
+        const medecinAssigne = (updateData.santeAssigneeId as string | null) ?? existing.santeAssigneeId;
+        if (medecinAssigne) {
+          await creerNotifications(tx, {
+            ...baseNotification,
+            destinataireIds: [medecinAssigne],
+            type: NOTIFICATION_TYPES.ASSIGNATION,
+            titre: 'Dossier affecté — contrôle médical',
+            message: `${sujetDossier} vous est affecté pour analyse (contrôle médical).`,
+            commentaire: commentaireStatut.join(' ; ') || null,
+          });
+        } else {
+          await creerNotifications(tx, {
+            ...baseNotification,
+            destinataireIds: await utilisateursActifsParRole(tx, 'SANTE'),
+            type: NOTIFICATION_TYPES.TRANSMISSION,
+            titre: 'Nouveau dossier en analyse',
+            message: `${sujetDossier} vous est transmis pour analyse (contrôle médical).`,
+            commentaire: commentaireStatut.join(' ; ') || null,
+          });
+        }
       } else if (statutEffectif === 'VALIDE') {
         // Validation (décision médicale, retour du directeur médical ou du
         // gestionnaire de portefeuille) → file du DISPATCHING technique :

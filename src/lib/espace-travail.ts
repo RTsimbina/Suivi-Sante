@@ -7,7 +7,9 @@
  * authentifiée (JWT) — aucun paramètre client ne peut élargir le périmètre :
  *
  *   ACCUEIL              → file REÇU (réception, affectation, transmission)
- *   SANTE                → dossiers EN_ANALYSE + retours au directeur médical
+ *   SANTE                → dossiers EN_ANALYSE qui me sont affectés (affectation
+ *                          nominative de l'Accueil) + dossiers non affectés de la
+ *                          file du service + retours au directeur médical nommés
  *   TECHNIQUE            → dossiers VALIDE qui lui sont assignés + retours au
  *                          gestionnaire de portefeuille nommé + DIC nommées
  *   RESPONSABLE_SERVICE  → (portée serviceResponsable = TECHNIQUE) toute la
@@ -89,7 +91,12 @@ export function whereFichierEspaceTravail(
   // « Retours reçus » : le dossier m'a été retourné (ou à mon service pour
   // le responsable) pour correction / avis — il redevient traitable (§6.5).
   if (fichier === 'retours') {
-    if (identite.role === 'SANTE') return { statut: 'RETOURNE_DIRECTEUR_MEDICAL' };
+    if (identite.role === 'SANTE') {
+      return {
+        statut: 'RETOURNE_DIRECTEUR_MEDICAL',
+        OR: [{ retourDestinataireId: moi }, { retourDestinataireId: null }],
+      };
+    }
     if (identite.role === 'TECHNIQUE') {
       return { statut: 'RETOURNE_GESTIONNAIRE', retourDestinataireId: moi };
     }
@@ -111,8 +118,19 @@ export function whereFichierEspaceTravail(
       // vue Accueil ; le tableau de bord en donne la mesure et l'accès.
       return { statut: 'RECU' };
     case 'SANTE':
-      // Analyse médicale + retours du directeur médical (file du service).
-      return { statut: { in: ['EN_ANALYSE', 'RETOURNE_DIRECTEUR_MEDICAL'] } };
+      // Affectation nominative (refonte « reste à faire ») : les dossiers que
+      // l'Accueil m'a personnellement affectés + les dossiers NON affectés de
+      // la file du service (comportement historique — les dossiers existants
+      // n'ont pas de médecin nommé) + les retours au directeur médical qui me
+      // sont nommés + les DIC nommées.
+      return {
+        OR: [
+          { statut: 'EN_ANALYSE', santeAssigneeId: null },
+          { statut: 'EN_ANALYSE', santeAssigneeId: moi },
+          { statut: 'RETOURNE_DIRECTEUR_MEDICAL', retourDestinataireId: moi },
+          ...(dicDossiersIds.length > 0 ? [{ id: { in: dicDossiersIds } }] : []),
+        ],
+      };
     case 'TECHNIQUE':
       // Uniquement MES dossiers : assignés par le responsable, retournés à
       // mon nom, ou portant une DIC qui me désigne nommément.

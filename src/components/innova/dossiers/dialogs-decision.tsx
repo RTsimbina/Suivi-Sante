@@ -18,7 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { Ban, Undo2 } from 'lucide-react';
+import { Ban, Undo2, Stethoscope } from 'lucide-react';
 
 interface UtilisateurAnnuaire { id: string; nom: string; email: string; role: string }
 
@@ -146,6 +146,82 @@ export function DialogRetour({
             onClick={() => onConfirm(destinataireId, motif.trim())}
           >
             Retourner le dossier
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Valeur sentinelle : transmission à TOUTE l'équipe médicale (sans affectation nominative). */
+const SERVICE_SANTE = '__service__';
+
+/**
+ * Dialogue AFFECTATION MÉDECIN-CONSEIL (refonte espaces de travail) — ouvert à
+ * la transmission d'un dossier RECU vers l'analyse : l'accueil nomme le
+ * médecin-conseil responsable du dossier (notification nominative) ou le
+ * transmet à toute l'équipe (file du service, comportement historique des
+ * dossiers non affectés). Gardes serveur identiques (rôle + transition).
+ */
+export function DialogAffectationSante({
+  ouvert, onClose, onConfirm,
+}: {
+  ouvert: boolean;
+  onClose: () => void;
+  onConfirm: (santeAssigneeId: string | null) => void;
+}) {
+  const [medecinId, setMedecinId] = useState<string>(SERVICE_SANTE);
+  const [utilisateurs, setUtilisateurs] = useState<UtilisateurAnnuaire[]>([]);
+  const [chargement, setChargement] = useState(false);
+
+  useEffect(() => {
+    if (!ouvert) return;
+    setMedecinId(SERVICE_SANTE);
+    setChargement(true);
+    fetch('/api/annuaire?role=SANTE')
+      .then((r) => (r.ok ? r.json() : { utilisateurs: [] }))
+      .then((d) => setUtilisateurs(Array.isArray(d.utilisateurs) ? d.utilisateurs : []))
+      .catch(() => toast.error('Annuaire indisponible', { description: 'Impossible de charger les médecins-conseils.' }))
+      .finally(() => setChargement(false));
+  }, [ouvert]);
+
+  return (
+    <Dialog open={ouvert} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-base">
+            <Stethoscope className="h-4 w-4 text-sky-600" />
+            Transmettre à l&apos;analyse médicale
+          </DialogTitle>
+          <DialogDescription>
+            Nommez le médecin-conseil responsable du dossier : il seul le verra
+            dans son espace de travail et recevra une notification d&apos;affectation.
+            Sans affectation nominative, le dossier rejoint la file de toute
+            l&apos;équipe médicale.
+          </DialogDescription>
+        </DialogHeader>
+        <Select value={medecinId} onValueChange={setMedecinId} disabled={chargement}>
+          <SelectTrigger className="h-9 text-xs" aria-label="Médecin-conseil affecté">
+            <SelectValue placeholder={chargement ? 'Chargement…' : 'Médecin-conseil'} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={SERVICE_SANTE} className="text-xs">
+              Toute l&apos;équipe médicale (sans affectation nominative)
+            </SelectItem>
+            {utilisateurs.map((u) => (
+              <SelectItem key={u.id} value={u.id} className="text-xs">
+                {u.nom} — {u.email}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" size="sm" onClick={onClose}>Annuler</Button>
+          <Button
+            size="sm"
+            onClick={() => onConfirm(medecinId === SERVICE_SANTE ? null : medecinId)}
+          >
+            Transmettre le dossier
           </Button>
         </div>
       </DialogContent>

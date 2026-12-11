@@ -95,6 +95,11 @@ export const dossierUpdateSchema = z.object({
   // service TECHNIQUE) chargé du traitement — destinataire des notifications.
   // Réservé aux rôles ROLES_DISPATCH_TECHNIQUE (garde serveur dans le PATCH).
   techniqueAssigneeId: idOptionnel,
+  // ─── Refonte espaces de travail — affectation nominative médecin-conseil ──
+  // santeAssigneeId : le MÉDECIN-CONSEIL nommé (compte Utilisateur actif du
+  // service SANTE) — affectation posée par l'Accueil à la transmission à
+  // l'analyse ; NULL = file du service (dossiers non affectés).
+  santeAssigneeId: idOptionnel,
   // ─── Workflow REÇU 2026-12 — Étape 4 : retours pour correction ────────────
   // Destination nommée du retour (TECHNIQUE = gestionnaire de portefeuille,
   // SANTE = directeur médical) + motif OBLIGATOIRE (≥ 10 caractères, garde
