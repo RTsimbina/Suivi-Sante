@@ -21,9 +21,15 @@ import FilterSelect from './utilisateurs/filter-select';
 import UtilisateursTable from './utilisateurs/utilisateurs-table';
 import UtilisateurFormDialog from './utilisateurs/utilisateur-form-dialog';
 import { ROLES } from './utilisateurs/types';
+import { useAuth } from '@/lib/auth-context';
 
 export default function UtilisateursView() {
   const d = useUtilisateursData();
+  // Gestion des comptes réservée à l'ADMINISTRATEUR — la Direction Générale
+  // consulte le registre (cahier §2) ; les écritures restent refusées par la
+  // matrice côté serveur même si un client modifié contournait ce masquage.
+  const { role } = useAuth();
+  const peutGerer = role === 'ADMINISTRATEUR';
 
   return (
     <div className="space-y-4">
@@ -67,10 +73,12 @@ export default function UtilisateursView() {
               options={[{ value: 'true', label: 'Actif' }, { value: 'false', label: 'Inactif' }]}
               className="w-full md:w-32"
             />
-            <Button onClick={d.openCreateDialog} className="bg-brand-600 hover:bg-brand-700 text-white h-9 text-sm shrink-0">
-              <Plus className="h-3.5 w-3.5 mr-1.5" />
-              Nouvel utilisateur
-            </Button>
+            {peutGerer && (
+              <Button onClick={d.openCreateDialog} className="bg-brand-600 hover:bg-brand-700 text-white h-9 text-sm shrink-0">
+                <Plus className="h-3.5 w-3.5 mr-1.5" />
+                Nouvel utilisateur
+              </Button>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -83,6 +91,7 @@ export default function UtilisateursView() {
         onEdit={d.openEditDialog}
         onDelete={d.supprimer}
         deleting={d.deleting}
+        peutGerer={peutGerer}
       />
 
       {/* Dialog Creation / Modification */}

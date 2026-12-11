@@ -26,10 +26,13 @@ interface UtilisateursTableProps {
   onEdit: (user: Utilisateur) => void;
   onDelete: (id: string) => void;
   deleting: boolean;
+  /** Gestion des comptes réservée à l'ADMINISTRATEUR (DG = consultation) — la
+      garde serveur (/api/utilisateurs + matrice) reste décisionnaire. */
+  peutGerer?: boolean;
 }
 
 export default function UtilisateursTable({
-  utilisateurs, loading, onToggleActif, onEdit, onDelete, deleting,
+  utilisateurs, loading, onToggleActif, onEdit, onDelete, deleting, peutGerer = true,
 }: UtilisateursTableProps) {
   // Utilisateur sélectionné pour suppression — le dialogue uniforme gère
   // la confirmation (Échap / Annuler possibles, focus piégé).
@@ -117,13 +120,15 @@ export default function UtilisateursTable({
                       <td className="py-2.5 px-3">
                         <button
                           onClick={() => onToggleActif(user)}
+                          disabled={!peutGerer}
                           className={cn(
-                            'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer',
+                            'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium transition-colors',
+                            peutGerer ? 'cursor-pointer' : 'cursor-default',
                             user.actif
                               ? 'bg-brand-100 text-brand-700 hover:bg-brand-200 dark:bg-brand-950/40 dark:text-brand-300 dark:hover:bg-brand-950/60'
                               : 'bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/60'
                           )}
-                          title={user.actif ? 'Cliquer pour désactiver' : 'Cliquer pour activer'}
+                          title={peutGerer ? (user.actif ? 'Cliquer pour désactiver' : 'Cliquer pour activer') : 'Consultation seule'}
                         >
                           {user.actif ? <CheckCircle className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
                           {user.actif ? 'Actif' : 'Inactif'}
@@ -143,26 +148,32 @@ export default function UtilisateursTable({
                       {/* Actions */}
                       <td className="py-2.5 px-3 text-right">
                         <div className="flex items-center justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-info-500 hover:text-info-700 hover:bg-info-50 dark:hover:bg-info-950/40"
-                            onClick={() => onEdit(user)}
-                            title="Modifier"
-                            aria-label="Modifier l'utilisateur"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
-                            onClick={() => setASupprimer(user.id)}
-                            title="Supprimer"
-                            aria-label="Supprimer l'utilisateur"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                          {peutGerer ? (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-info-500 hover:text-info-700 hover:bg-info-50 dark:hover:bg-info-950/40"
+                                onClick={() => onEdit(user)}
+                                title="Modifier"
+                                aria-label="Modifier l'utilisateur"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
+                                onClick={() => setASupprimer(user.id)}
+                                title="Supprimer"
+                                aria-label="Supprimer l'utilisateur"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </>
+                          ) : (
+                            <span className="text-[11px] text-muted-foreground">Consultation</span>
+                          )}
                         </div>
                       </td>
                     </tr>

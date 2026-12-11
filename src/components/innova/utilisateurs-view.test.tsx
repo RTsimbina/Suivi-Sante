@@ -18,12 +18,30 @@ import UtilisateursView from './utilisateurs-view';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
+// La gestion des comptes est réservée à l'ADMINISTRATEUR (la Direction
+// Générale consulte — matrice des accès) : les tests caractérisent le
+// comportement ADMIN (boutons d'écriture visibles). Le module réel reste
+// chargé (ROLE_LABELS…), seul le hook de session est simulé.
+const authMocks = vi.hoisted(() => ({ useAuth: vi.fn() }));
+vi.mock('@/lib/auth-context', async importOriginal => {
+  const reel = await importOriginal<typeof import('@/lib/auth-context')>();
+  return { ...reel, useAuth: authMocks.useAuth };
+});
+
 beforeAll(() => {
   // Stubs jsdom requis par Radix Select
   Element.prototype.scrollIntoView = vi.fn();
   window.HTMLElement.prototype.hasPointerCapture = () => false;
   window.HTMLElement.prototype.setPointerCapture = vi.fn();
   window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+  authMocks.useAuth.mockReturnValue({
+    user: null,
+    role: 'ADMINISTRATEUR',
+    isAuthenticated: true,
+    isLoading: false,
+    hasRole: () => true,
+    roleLabel: 'Administrateur',
+  });
 });
 
 // ─── Données de test ──────────────────────────────────────────────────────────

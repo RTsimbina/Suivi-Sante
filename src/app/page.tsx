@@ -7,7 +7,7 @@ import {
   LayoutDashboard, Inbox, Wrench, Calculator, Brain, MessageCircle,
   FileText, Menu, X, Globe, Upload, FileBarChart, Plus,
   Heart, Stethoscope, Building2, Zap, HeartPulse, Shield, Users,
-  TrendingUp, Gauge, LifeBuoy,
+  TrendingUp, Gauge, LifeBuoy, ShieldCheck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +16,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/auth-context';
 import { PeriodeProvider, usePeriode } from '@/lib/periode-context';
+import { NiveauxProvider, useNiveauVue } from '@/lib/permissions-context';
+import { niveauAuMoins, type NiveauPermission } from '@/lib/modules-permissionnables';
 import { resoudreVue, PARAM_VUE } from '@/lib/navigation';
 import PeriodFilter from '@/components/innova/period-filter';
 import UserMenu from '@/components/innova/user-menu';
@@ -41,8 +43,9 @@ import ProfilView from '@/components/innova/profil-view';
 import KpiCollaborateursView from '@/components/innova/kpi-collaborateurs/kpi-collaborateurs-view';
 import MaPerformanceView from '@/components/innova/kpi-collaborateurs/ma-performance-view';
 import AideView from '@/components/innova/aide-view';
+import PermissionsView from '@/components/innova/permissions/permissions-view';
 
-type View = 'direction' | 'dossiers' | 'technique' | 'comptabilite' | 'import' | 'reporting' | 'ia' | 'chat' | 'portail' | 'assures' | 'prestataires' | 'societes' | 'utilisateurs' | 'profil' | 'configuration' | 'sante' | 'journal' | 'kpi-collaborateurs' | 'ma-performance' | 'aide';
+type View = 'direction' | 'dossiers' | 'technique' | 'comptabilite' | 'import' | 'reporting' | 'ia' | 'chat' | 'portail' | 'assures' | 'prestataires' | 'societes' | 'utilisateurs' | 'permissions' | 'profil' | 'configuration' | 'sante' | 'journal' | 'kpi-collaborateurs' | 'ma-performance' | 'aide';
 
 interface Kpis {
   direction: { totalRecus: number; totalTraites: number; totalPayes: number; totalRejetes: number; delaiMoyenGlobal: number; montantTotalReclame: number; montantTotalPaye: number; tauxRejet: number };
@@ -53,23 +56,30 @@ interface Kpis {
   volumeMensuel: { mois: string; nbDossiers: number }[];
 }
 
+// ─── Deux niveaux d'administration (cahier des charges) ────────────────────
+// ADMINISTRATEUR : administration technique et fonctionnelle globale (toutes
+// les vues + Accès & Permissions). DIRECTION_GENERALE : vision transversale
+// en CONSULTATION (circuit, gestion, finance, journal, utilisateurs) ; ses
+// écritures restent refusées côté serveur (baseline Edge readOnly + matrice).
+// La Configuration Bots et le Portail Client restent hors périmètre DG.
 const allNavItems: { key: View; label: string; icon: typeof LayoutDashboard; badge?: string; section?: string; roles: string[] }[] = [
-  { key: 'direction', label: 'Direction Générale', icon: LayoutDashboard, section: 'PILOTAGE', roles: ['ADMINISTRATEUR'] },
-  { key: 'import', label: 'Accueil', icon: Inbox, section: 'TRAITEMENT', roles: ['ADMINISTRATEUR', 'ACCUEIL'] },
-  { key: 'dossiers', label: 'Table des Dossiers', icon: FileText, section: 'PILOTAGE', roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
+  { key: 'direction', label: 'Direction Générale', icon: LayoutDashboard, section: 'PILOTAGE', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE'] },
+  { key: 'import', label: 'Accueil', icon: Inbox, section: 'TRAITEMENT', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'ACCUEIL'] },
+  { key: 'dossiers', label: 'Table des Dossiers', icon: FileText, section: 'PILOTAGE', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
   // Vue Kanban SUPPRIMÉE (circuit cible) — la vue Liste + le détail dossier
   // sont les seules voies de consultation et de changement de statut.
-  { key: 'technique', label: 'Service Technique', icon: Wrench, section: 'TRAITEMENT', roles: ['ADMINISTRATEUR', 'TECHNIQUE'] },
-  { key: 'comptabilite', label: 'Comptabilité', icon: Calculator, section: 'TRAITEMENT', roles: ['ADMINISTRATEUR', 'COMPTABILITE'] },
-  { key: 'reporting', label: 'Reporting', icon: FileBarChart, section: 'FINANCE', roles: ['ADMINISTRATEUR', 'COMPTABILITE'] },
+  { key: 'technique', label: 'Service Technique', icon: Wrench, section: 'TRAITEMENT', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'TECHNIQUE'] },
+  { key: 'comptabilite', label: 'Comptabilité', icon: Calculator, section: 'TRAITEMENT', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'COMPTABILITE'] },
+  { key: 'reporting', label: 'Reporting', icon: FileBarChart, section: 'FINANCE', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'COMPTABILITE'] },
 
-  { key: 'assures', label: 'Assurés', icon: Heart, section: 'GESTION', roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
-  { key: 'prestataires', label: 'Prestataires', icon: Stethoscope, section: 'GESTION', roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
-  { key: 'societes', label: 'Sociétés Client', icon: Building2, section: 'GESTION', roles: ['ADMINISTRATEUR', 'TECHNIQUE', 'SANTE', 'COMPTABILITE'] },
-  { key: 'sante', label: 'Contrôle Santé', icon: HeartPulse, badge: 'Santé', section: 'SANTE', roles: ['ADMINISTRATEUR', 'SANTE'] },
-  { key: 'utilisateurs', label: 'Gestion Utilisateurs', icon: Users, section: 'CONFIGURATION', roles: ['ADMINISTRATEUR'] },
+  { key: 'assures', label: 'Assurés', icon: Heart, section: 'GESTION', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
+  { key: 'prestataires', label: 'Prestataires', icon: Stethoscope, section: 'GESTION', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
+  { key: 'societes', label: 'Sociétés Client', icon: Building2, section: 'GESTION', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'TECHNIQUE', 'SANTE', 'COMPTABILITE'] },
+  { key: 'sante', label: 'Contrôle Santé', icon: HeartPulse, badge: 'Santé', section: 'SANTE', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'SANTE'] },
+  { key: 'utilisateurs', label: 'Gestion Utilisateurs', icon: Users, section: 'CONFIGURATION', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE'] },
+  { key: 'permissions', label: 'Accès & Permissions', icon: ShieldCheck, section: 'CONFIGURATION', roles: ['ADMINISTRATEUR'] },
   { key: 'configuration', label: 'Configuration Bots', icon: Zap, section: 'CONFIGURATION', roles: ['ADMINISTRATEUR'] },
-  { key: 'journal', label: 'Journal de Bord', icon: Shield, section: 'CONFIGURATION', roles: ['ADMINISTRATEUR'] },
+  { key: 'journal', label: 'Journal de Bord', icon: Shield, section: 'CONFIGURATION', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE'] },
   // ─── Module KPI — Performance des collaborateurs ─────────────────────────
   // ADMINISTRATEUR (global + paramétrage) ; DIRECTION_GENERALE (consultation
   // globale, R1) ; RESPONSABLE_SERVICE (portée forcée côté serveur à son
@@ -77,8 +87,8 @@ const allNavItems: { key: View; label: string; icon: typeof LayoutDashboard; bad
   { key: 'kpi-collaborateurs', label: 'KPI – Performance Collaborateurs', icon: TrendingUp, section: 'CONFIGURATION', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'RESPONSABLE_SERVICE'] },
   // Espace personnel du collaborateur (vues internes uniquement)
   { key: 'ma-performance', label: 'Ma Performance', icon: Gauge, section: 'PILOTAGE', roles: ['ADMINISTRATEUR', 'RESPONSABLE_SERVICE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
-  { key: 'ia', label: 'Intelligence IA', icon: Brain, badge: 'IA', section: 'IA', roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
-  { key: 'chat', label: 'Assistant IA', icon: MessageCircle, badge: 'Questions', section: 'IA', roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
+  { key: 'ia', label: 'Intelligence IA', icon: Brain, badge: 'IA', section: 'IA', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
+  { key: 'chat', label: 'Assistant IA', icon: MessageCircle, badge: 'Questions', section: 'IA', roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
   { key: 'portail', label: 'Portail Client', icon: Globe, badge: 'Demo', section: 'CLIENT', roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'] },
   // Aide & prise en main : visible de TOUS les rôles internes — un nouvel
   // utilisateur y trouve la navigation, le circuit d'un dossier, le rôle de
@@ -127,6 +137,11 @@ function ContenuSante() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [formKey, setFormKey] = useState(0);
+  // Niveaux d'accès EFFECTIFS (défauts du rôle + surcharges de la matrice
+  // « Accès & Permissions ») — chargés après la session ; menus et garde de
+  // vue s'appuient dessus. Échec de chargement = matrice vide : les menus
+  // suivent le rôle seul (la sécurité reste appliquée côté serveur).
+  const [niveaux, setNiveaux] = useState<Record<string, NiveauPermission> | null>(null);
 
   // Rediriger les utilisateurs portail vers leur page dédiée
   useEffect(() => {
@@ -137,11 +152,27 @@ function ContenuSante() {
     }
   }, [role, router]);
 
-  // Filtrer la navigation selon le rôle
+  // Niveaux effectifs — une seule requête par session de page ; les modules
+  // « Aucun accès » (matrice) disparaissent du menu et de la garde d'URL.
+  useEffect(() => {
+    if (!isAuthenticated) { setNiveaux(null); return; }
+    let vivant = true;
+    fetch('/api/permissions/mes-permissions')
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then(d => { if (vivant) setNiveaux(d.niveaux ?? {}); })
+      .catch(() => { if (vivant) setNiveaux({}); });
+    return () => { vivant = false; };
+  }, [isAuthenticated]);
+
+  // Filtrer la navigation selon le rôle, puis selon la matrice d'accès
+  // (module « Aucun accès » = masqué — la garde serveur reste en dernier recours).
   const navItems = useMemo(() => {
     if (!role) return [];
-    return allNavItems.filter(item => item.roles.includes(role));
-  }, [role]);
+    return allNavItems.filter(item =>
+      item.roles.includes(role) &&
+      (niveaux ? niveaux[item.key] !== 'AUCUN' : true),
+    );
+  }, [role, niveaux]);
 
   // ─── Vue active résolue depuis l'URL (/?vue=...) ─────────────────────────
   // L'URL est la source de vérité : après F5/Ctrl+R ou partage de lien, le
@@ -163,8 +194,12 @@ function ContenuSante() {
     if (urlCanonique) router.replace(urlCanonique, { scroll: false });
   }, [urlCanonique, router]);
 
-  // Vérifier si l'utilisateur peut créer des dossiers
-  const canCreateDossier = role === 'ADMINISTRATEUR' || role === 'ACCUEIL' || role === 'TECHNIQUE' || role === 'COMPTABILITE';
+  // Vérifier si l'utilisateur peut créer des dossiers (rôle ET niveau de la
+  // matrice ≥ MODIFICATION sur la Table des Dossiers)
+  const peutModifierDossiers = useNiveauVue('dossiers');
+  const canCreateDossier = niveaux !== null &&
+    (role === 'ADMINISTRATEUR' || role === 'ACCUEIL' || role === 'TECHNIQUE' || role === 'COMPTABILITE') &&
+    niveauAuMoins(peutModifierDossiers, 'MODIFICATION');
 
   // Défense en profondeur : s'assurer que la vue actuelle est autorisée pour le rôle
   // (le rôle SANTE ne doit jamais voir les vues financières : reporting, comptabilite, direction)
@@ -226,7 +261,23 @@ function ContenuSante() {
     );
   }
 
+  // Chargement des niveaux d'accès (APRÈS tous les hooks) : écran bref et
+  // cohérent — aucun menu qui s'affiche puis se réduit (pas de changement
+  // visuel incohérent pendant la restauration de session).
+  if (isAuthenticated && !niveaux) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
+          <p className="text-sm text-muted-foreground">Chargement des accès…</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
+    // Niveaux d'accès partagés aux vues (masquage des actions en Consultation)
+    <NiveauxProvider niveaux={niveaux ?? {}}>
     <div className="h-dvh flex overflow-hidden bg-background">
       {/* Mobile overlay */}
       {sidebarOpen && (
@@ -379,6 +430,7 @@ function ContenuSante() {
           {isViewAllowed && view === 'prestataires' && <PrestatairesView userRole={role || ''} />}
           {isViewAllowed && view === 'societes' && <SocietesView userRole={role || ''} />}
           {isViewAllowed && view === 'utilisateurs' && <UtilisateursView />}
+          {isViewAllowed && view === 'permissions' && <PermissionsView />}
           {view === 'profil' && <ProfilView />}
           {isViewAllowed && view === 'configuration' && <ConfigurationView />}
           {isViewAllowed && view === 'journal' && <JournalView />}
@@ -389,5 +441,6 @@ function ContenuSante() {
         </main>
       </div>
     </div>
+    </NiveauxProvider>
   );
 }

@@ -54,6 +54,32 @@ model Utilisateur {
   suspensionsKpi EtapeSuspension[] @relation("SuspensionsUtilisateur")
   objectifsKpi   ObjectifDelai[]   @relation("ObjectifsUtilisateur")
   seuilsKpi      SeuilAlerteKpi[]  @relation("SeuilsUtilisateur")
+  // ─── Gestion des accès — permissions individuelles (matrice) ─────────────
+  permissionsAccordees PermissionUtilisateur[]
+}
+
+// ─── Gestion des accès — permissions individuelles par utilisateur ──────────
+// 4 niveaux par module : AUCUN (vue masquée), CONSULTATION, MODIFICATION,
+// ADMINISTRATION. Absence de ligne = héritage du rôle (aucun changement de
+// comportement pour les comptes existants) ; une ligne = surcharge explicite
+// posée par l'Administrateur système via /api/permissions (journalisée dans
+// le Journal de Bord). Application côté serveur : src/lib/authorize.ts
+// (niveau requis par route/méthode) — jamais uniquement côté interface.
+model PermissionUtilisateur {
+  id            String      @id @default(cuid())
+  utilisateurId String
+  utilisateur   Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+  // Clé de module canonique — src/lib/modules-permissionnables.ts
+  vue           String
+  // AUCUN | CONSULTATION | MODIFICATION | ADMINISTRATION
+  niveau        String
+  // Administrateur système qui a posé la surcharge (traçabilité)
+  accordeParId  String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([utilisateurId, vue])
+  @@index([utilisateurId])
 }
 
 model Societe {

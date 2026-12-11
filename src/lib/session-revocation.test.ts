@@ -27,6 +27,8 @@ const dbMock = vi.hoisted(() => ({
   assure: { findFirst: vi.fn() },
   entrepriseContact: { findFirst: vi.fn() },
   utilisateur: { findUnique: vi.fn() },
+  // Matrice d'accès (étape 4 d'authorizeRequest) : aucune surcharge en tests
+  permissionUtilisateur: { findMany: vi.fn(async () => []) },
 }));
 
 const bcryptMock = vi.hoisted(() => ({

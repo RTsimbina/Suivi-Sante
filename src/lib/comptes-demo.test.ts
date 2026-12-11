@@ -175,7 +175,7 @@ describe('Permissions serveur par rôle de démonstration', () => {
     expect(perm('/api/dossiers', 'GET', r)).toBe(true);
     expect(perm('/api/dossiers', 'PUT', r)).toBe(true);
     expect(perm('/api/prestataires', 'POST', r)).toBe(true);
-    expect(perm('/api/technique/baremes', 'GET', r)).toBe(true);
+    expect(perm('/api/baremes', 'GET', r)).toBe(true); // lecture des barèmes (la route /api/technique/baremes n'exporte que POST)
     expect(perm('/api/technique/import-isa', 'POST', r)).toBe(true);
     expect(perm('/api/assures', 'POST', r)).toBe(true);
     expect(perm('/api/kpi/ma-performance', 'GET', r)).toBe(true);
@@ -216,17 +216,22 @@ describe('Permissions serveur par rôle de démonstration', () => {
     expect(perm('/api/utilisateurs', 'GET', r)).toBe(false);
   });
 
-  it('DIRECTION_GENERALE : consultation KPI globale mais ni dossiers ni paramétrage', () => {
+  it('DIRECTION_GENERALE : consultation transversale (dossiers, utilisateurs, reporting), écritures et paramétrage refusés', () => {
     const r: RoleType = 'DIRECTION_GENERALE';
     expect(perm('/api/kpi/performance', 'GET', r)).toBe(true);
     expect(perm('/api/kpi/export', 'GET', r)).toBe(true);
     expect(perm('/api/kpi/alertes', 'GET', r)).toBe(true);
     expect(perm('/api/kpi/ma-performance', 'GET', r)).toBe(true);
     expect(perm('/api/profil', 'GET', r)).toBe(true); // A-08
-    expect(perm('/api/dossiers', 'GET', r)).toBe(false);
-    expect(perm('/api/utilisateurs', 'GET', r)).toBe(false);
+    // Deux niveaux d'administration (cahier §2) : la DG consulte les modules
+    // du circuit, du registre et du journal — en LECTURE SEULE (readOnly).
+    expect(perm('/api/dossiers', 'GET', r)).toBe(true);
+    expect(perm('/api/utilisateurs', 'GET', r)).toBe(true);
+    expect(perm('/api/reporting', 'GET', r)).toBe(true);
+    // …les écritures restent refusées au Edge, et le paramétrage reste admin :
+    expect(perm('/api/dossiers', 'POST', r)).toBe(false);
     expect(perm('/api/kpi/objectifs', 'POST', r)).toBe(false); // paramétrage : admin seul
-    expect(perm('/api/reporting', 'GET', r)).toBe(false);
+    expect(perm('/api/bot-status', 'GET', r)).toBe(false);     // configuration : admin seul
   });
 
   it('RESPONSABLE_SERVICE : KPI de son service + profil, pas de gestion globale', () => {

@@ -12,6 +12,7 @@ import { verifierSessionUtilisateur } from './session-revocation';
 // compatibilité des imports existants (routes API + tests).
 export { API_PERMISSIONS, matchPermission } from './api-permissions';
 import { matchPermission } from './api-permissions';
+import { verifierPermissionUtilisateur } from './permissions-utilisateur';
 import type { RoleType } from './auth-context';
 
 // ─── Fonctions d'autorisation ────────────────────────────────────────────────
@@ -88,6 +89,27 @@ export async function authorizeRequest(
       token,
       error: session.erreur,
       status: session.statut,
+    };
+  }
+
+  // 4. Matrice d'accès individuelle (cahier « Gestion des accès et
+  //    permissions ») : surcharges par utilisateur × module appliquées CÔTÉ
+  //    SERVEUR — restriction immédiate (AUCUN / CONSULTATION, cache invalidé
+  //    à l'écriture) et extension uniquement là où le Edge laisse passer le
+  //    rôle (ex. DG sur /api/utilisateurs). Hors matrice : portails externes
+  //    (isolation par liaison serveur), espaces personnels, infrastructure.
+  const acces = await verifierPermissionUtilisateur(
+    pathname,
+    request.method,
+    userRole,
+    String(token.id ?? ''),
+  );
+  if (!acces.ok) {
+    return {
+      authorized: false,
+      token,
+      error: acces.erreur ?? 'Accès refusé par la matrice des accès.',
+      status: 403,
     };
   }
 

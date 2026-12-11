@@ -67,7 +67,7 @@ export const ENTITE_MODULE_MAP: Record<string, string> = {
 const CHAMPS_SENSIBLES: Record<string, string[]> = {
   Bareme: ['tauxCouverture', 'plafond', 'active'],
   Contrat: ['budgetAnnuel', 'statut', 'dateFin'],
-  Utilisateur: ['role', 'actif', 'password'],
+  Utilisateur: ['role', 'actif', 'password', 'permissions'],
   Societe: ['nom', 'nif', 'actif'],
   // Libellés FR utilisés par /api/prestataires pour la traçabilité par champ :
   // identifiers (NIF, Num STAT), RIB et activation sont des données sensibles.

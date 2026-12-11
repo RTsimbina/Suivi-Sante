@@ -39,6 +39,22 @@ export const API_PERMISSIONS: Record<
   {
     roles: RoleType[];
     methods?: Partial<Record<string, RoleType[]>>;
+    /**
+     * Rôles en LECTURE SEULE sur la ressource (consultation de modules,
+     * cahier des charges « deux niveaux d'administration ») : le rôle obtient
+     * GET/HEAD même s'il n'est pas dans `roles`, mais toute écriture est
+     * refusée au middleware Edge. Le raffinement individuel (matrice
+     * d'accès, surcharges par utilisateur) s'applique ensuite côté Node
+     * (src/lib/authorize.ts) — jamais à l'inverse.
+     */
+    readOnly?: RoleType[];
+    /**
+     * Méthodes réellement exportées par la route (allowlist) : toute méthode
+     * hors liste est refusée au Edge (403) au lieu d'atteindre la route pour
+     * un 405 — la config reflète la réalité des handlers et l'invariant de la
+     * matrice reste vrai (une écriture fantôme n'est jamais « passable »).
+     */
+    only?: string[];
   }
 > = {
   '/api/portail-client': {
@@ -57,6 +73,10 @@ export const API_PERMISSIONS: Record<
   },
   '/api/dossiers': {
     roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE', 'PORTAIL_CLIENT', 'CONTACT_ENTREPRISE'],
+    // DG : consultation globale (cahier « Direction Générale » — Table des
+    // Dossiers), écritures refusées au Edge (surcharges individuelles possibles
+    // côté Node via la matrice d'accès).
+    readOnly: ['DIRECTION_GENERALE'],
     methods: {
       POST: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE'], // Créer un dossier
       PUT: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE'],
@@ -75,7 +95,10 @@ export const API_PERMISSIONS: Record<
   },
   '/api/kpis': {
     roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE'],
-    // SANTE volontairement exclu : données financières
+    // SANTE volontairement exclu : données financières.
+    // DG : tableau de bord stratégique (vue Direction Générale) — lecture seule.
+    readOnly: ['DIRECTION_GENERALE'],
+    only: ['GET'],
   },
   // ─── Module KPI — Performance des collaborateurs ─────────────────────────
   // Consultation GLOBALE (tableaux de bord, exports, alertes) :
@@ -87,12 +110,15 @@ export const API_PERMISSIONS: Record<
   // aucune entrée DIRECTION_GENERALE / RESPONSABLE_SERVICE ici.
   '/api/kpi/performance': {
     roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'RESPONSABLE_SERVICE'],
+    only: ['GET'],
   },
   '/api/kpi/export': {
     roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'RESPONSABLE_SERVICE'],
+    only: ['GET'],
   },
   '/api/kpi/alertes': {
     roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'RESPONSABLE_SERVICE'],
+    only: ['GET'],
   },
   '/api/kpi/objectifs': {
     roles: ['ADMINISTRATEUR'],
@@ -110,13 +136,18 @@ export const API_PERMISSIONS: Record<
   // (rôle « Contrôle Santé ») et ADMINISTRATEUR.
   '/api/controle-medical': {
     roles: ['SANTE', 'ADMINISTRATEUR'],
+    // DG : supervision des contrôles et résultats (lecture seule).
+    readOnly: ['DIRECTION_GENERALE'],
   },
   '/api/ia': {
     roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'],
+    readOnly: ['DIRECTION_GENERALE'],
+    only: ['GET'],
   },
   '/api/assistant': {
     roles: [
       'ADMINISTRATEUR',
+      'DIRECTION_GENERALE',
       'ACCUEIL',
       'TECHNIQUE',
       'COMPTABILITE',
@@ -128,6 +159,7 @@ export const API_PERMISSIONS: Record<
     methods: {
       GET: [
         'ADMINISTRATEUR',
+        'DIRECTION_GENERALE',
         'ACCUEIL',
         'TECHNIQUE',
         'COMPTABILITE',
@@ -138,6 +170,7 @@ export const API_PERMISSIONS: Record<
       ],
       POST: [
         'ADMINISTRATEUR',
+        'DIRECTION_GENERALE',
         'ACCUEIL',
         'TECHNIQUE',
         'COMPTABILITE',
@@ -150,15 +183,19 @@ export const API_PERMISSIONS: Record<
   },
   '/api/import': {
     roles: ['ADMINISTRATEUR', 'ACCUEIL'],
+    // DG : supervision de l'activité du service Accueil — lecture seule.
+    readOnly: ['DIRECTION_GENERALE'],
   },
   '/api/comptabilite/import-suivi': {
     roles: ['ADMINISTRATEUR', 'COMPTABILITE'],
+    readOnly: ['DIRECTION_GENERALE'],
     methods: {
       POST: ['ADMINISTRATEUR', 'COMPTABILITE'],
     },
   },
   '/api/comptabilite/import-sage': {
     roles: ['ADMINISTRATEUR', 'COMPTABILITE'],
+    readOnly: ['DIRECTION_GENERALE'],
     methods: {
       POST: ['ADMINISTRATEUR', 'COMPTABILITE'],
     },
@@ -171,6 +208,8 @@ export const API_PERMISSIONS: Record<
   // (POST sur /confirmer, hérité du préfixe).
   '/api/comptabilite/rapprochement': {
     roles: ['ADMINISTRATEUR', 'COMPTABILITE', 'TECHNIQUE'],
+    readOnly: ['DIRECTION_GENERALE'],
+    only: ['GET', 'POST'],
     methods: {
       POST: ['ADMINISTRATEUR', 'COMPTABILITE'],
     },
@@ -186,12 +225,17 @@ export const API_PERMISSIONS: Record<
   // préfixes littéraux.
   '/api/dic': {
     roles: ['ADMINISTRATEUR', 'SANTE', 'TECHNIQUE'],
+    // DG : consultation des demandes DIC dans le circuit dossiers — GET seul.
+    readOnly: ['DIRECTION_GENERALE'],
     methods: {
       POST: ['ADMINISTRATEUR', 'SANTE', 'TECHNIQUE'],
     },
   },
   '/api/contrats': {
     roles: ['ADMINISTRATEUR', 'COMPTABILITE', 'SANTE', 'PORTAIL_CLIENT', 'CONTACT_ENTREPRISE'],
+    readOnly: ['DIRECTION_GENERALE'],
+    // GET/POST (racine) + PUT/DELETE ([id]) — PATCH n'est pas exporté.
+    only: ['GET', 'POST', 'PUT', 'DELETE'],
     methods: {
       POST: ['ADMINISTRATEUR'],
       PUT: ['ADMINISTRATEUR'],
@@ -201,6 +245,7 @@ export const API_PERMISSIONS: Record<
   },
   '/api/appels-fonds': {
     roles: ['ADMINISTRATEUR', 'COMPTABILITE'],
+    readOnly: ['DIRECTION_GENERALE'],
     methods: {
       POST: ['ADMINISTRATEUR', 'COMPTABILITE'],
       PUT: ['ADMINISTRATEUR', 'COMPTABILITE'],
@@ -209,6 +254,10 @@ export const API_PERMISSIONS: Record<
   },
   '/api/portail': {
     roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'],
+    // POST = recherche de dossiers (sémantique lecture, utilisée par la vue
+    // portail et le chatbot pour tous les rôles internes). Seules GET/POST
+    // sont exportées par la route.
+    only: ['GET', 'POST'],
   },
   '/api/upload': {
     roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE'],
@@ -216,12 +265,17 @@ export const API_PERMISSIONS: Record<
   },
   '/api/reporting': {
     roles: ['ADMINISTRATEUR', 'COMPTABILITE'],
+    readOnly: ['DIRECTION_GENERALE'],
   },
   '/api/technique/exclusions': {
     roles: ['ADMINISTRATEUR', 'TECHNIQUE', 'COMPTABILITE', 'ACCUEIL'],
+    readOnly: ['DIRECTION_GENERALE'],
+    only: ['GET'],
   },
   '/api/technique/societes': {
     roles: ['ADMINISTRATEUR', 'TECHNIQUE', 'SANTE', 'ACCUEIL', 'COMPTABILITE'],
+    readOnly: ['DIRECTION_GENERALE'],
+    only: ['GET', 'POST'],
     methods: {
       POST: ['ADMINISTRATEUR', 'TECHNIQUE'],
       PUT: ['ADMINISTRATEUR', 'TECHNIQUE'],
@@ -231,6 +285,9 @@ export const API_PERMISSIONS: Record<
   },
   '/api/technique/baremes': {
     roles: ['ADMINISTRATEUR', 'TECHNIQUE', 'ACCUEIL', 'COMPTABILITE'],
+    readOnly: ['DIRECTION_GENERALE'],
+    // La route n'exporte que POST (création) — la lecture passe par /api/baremes.
+    only: ['POST'],
     methods: {
       POST: ['ADMINISTRATEUR'],
       PUT: ['ADMINISTRATEUR'],
@@ -239,6 +296,8 @@ export const API_PERMISSIONS: Record<
   },
   '/api/assures': {
     roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE', 'PORTAIL_CLIENT', 'CONTACT_ENTREPRISE'],
+    readOnly: ['DIRECTION_GENERALE'],
+    only: ['GET', 'POST', 'PUT', 'DELETE'],
     methods: {
       POST: ['ADMINISTRATEUR', 'TECHNIQUE'],
       PUT: ['ADMINISTRATEUR', 'TECHNIQUE'],
@@ -254,6 +313,8 @@ export const API_PERMISSIONS: Record<
   },
   '/api/prestataires': {
     roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'],
+    readOnly: ['DIRECTION_GENERALE'],
+    only: ['GET', 'POST', 'PUT', 'DELETE'],
     methods: {
       // CRUD complet : Administrateur ET Service Technique (spécification
       // « Gestion des prestataires »). ACCUEIL/COMPTABILITE/SANTE : lecture
@@ -269,6 +330,10 @@ export const API_PERMISSIONS: Record<
   },
   '/api/prestataires/groupes': {
     roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'],
+    readOnly: ['DIRECTION_GENERALE'],
+    // L'interface appelle GET (liste) et POST (création de groupe) — aucune
+    // autre méthode n'est utilisée.
+    only: ['GET', 'POST'],
     methods: {
       POST: ['ADMINISTRATEUR', 'TECHNIQUE'],
     },
@@ -278,6 +343,8 @@ export const API_PERMISSIONS: Record<
   },
   '/api/prestataires/societes': {
     roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'],
+    readOnly: ['DIRECTION_GENERALE'],
+    only: ['GET', 'POST', 'PATCH', 'DELETE'],
     methods: {
       POST: ['ADMINISTRATEUR', 'TECHNIQUE'],
       PATCH: ['ADMINISTRATEUR', 'TECHNIQUE'],
@@ -293,6 +360,7 @@ export const API_PERMISSIONS: Record<
   },
   '/api/email-mensuel': {
     roles: ['ADMINISTRATEUR', 'ACCUEIL'],
+    readOnly: ['DIRECTION_GENERALE'],
     methods: {
       DELETE: ['ADMINISTRATEUR'],
     },
@@ -335,6 +403,9 @@ export const API_PERMISSIONS: Record<
   },
   '/api/societes': {
     roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE', 'CONTACT_ENTREPRISE'],
+    readOnly: ['DIRECTION_GENERALE'],
+    // PUT/PATCH non exportés par la route (POST/DELETE suffisent au CRUD).
+    only: ['GET', 'POST', 'DELETE'],
     methods: {
       POST: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE'],
       DELETE: ['ADMINISTRATEUR'],
@@ -347,6 +418,7 @@ export const API_PERMISSIONS: Record<
     // version) et à rectifier un barème existant (PATCH — activer/désactiver)
     // ; le retrait administratif (DELETE) reste réservé à l'administrateur.
     roles: ['ADMINISTRATEUR', 'TECHNIQUE', 'ACCUEIL', 'COMPTABILITE'],
+    readOnly: ['DIRECTION_GENERALE'],
     methods: {
       POST: ['ADMINISTRATEUR', 'TECHNIQUE'],
       PUT: ['ADMINISTRATEUR', 'TECHNIQUE'],
@@ -355,13 +427,20 @@ export const API_PERMISSIONS: Record<
     },
   },
   '/api/sante/verifier-assure': {
-    roles: ['ADMINISTRATEUR', 'SANTE', 'ACCUEIL', 'TECHNIQUE'],
+    // Recherche d'assuré (flux de consultation / création de dossier) :
+    // l'espace est hors matrice — utilitaire de lecture, périmètre inchangé.
+    roles: ['ADMINISTRATEUR', 'SANTE', 'ACCUEIL', 'TECHNIQUE', 'DIRECTION_GENERALE'],
   },
   '/api/sante/simuler-acte': {
     roles: ['ADMINISTRATEUR', 'SANTE', 'ACCUEIL', 'TECHNIQUE'],
+    // DG : consultation du module Contrôle Santé — la simulation est un acte
+    // technique refusé (lecture seule).
+    readOnly: ['DIRECTION_GENERALE'],
   },
   '/api/sante/actes-assure': {
     roles: ['ADMINISTRATEUR', 'SANTE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE'],
+    readOnly: ['DIRECTION_GENERALE'],
+    only: ['GET'],
   },
   '/api/profil': {
     // DIRECTION_GENERALE + RESPONSABLE_SERVICE ajoutés (A-08) : les 2 rôles
@@ -375,20 +454,50 @@ export const API_PERMISSIONS: Record<
     roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE', 'PORTAIL_CLIENT', 'CONTACT_ENTREPRISE', 'PRESTATAIRE', 'DIRECTION_GENERALE', 'RESPONSABLE_SERVICE'],
   },
   '/api/utilisateurs': {
-    roles: ['ADMINISTRATEUR'],
+    roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE'],
+    // DG posé en baseline COMPLÈTE (cahier : « Consulter et gérer les comptes
+    // utilisateurs selon les permissions accordées ») : le niveau requis est
+    // ensuite appliqué par la matrice côté Node — défaut DG = CONSULTATION
+    // (GET seul) ; écriture uniquement sur surcharge explicite de
+    // l'Administrateur système (MODIFICATION/ADMINISTRATION sur le module
+    // Gestion Utilisateurs). Les autres rôles restent refusés au Edge.
     methods: {
-      GET: ['ADMINISTRATEUR'],
-      POST: ['ADMINISTRATEUR'],
-      PUT: ['ADMINISTRATEUR'],
-      PATCH: ['ADMINISTRATEUR'],
-      DELETE: ['ADMINISTRATEUR'],
+      GET: ['ADMINISTRATEUR', 'DIRECTION_GENERALE'],
+      POST: ['ADMINISTRATEUR', 'DIRECTION_GENERALE'],
+      PUT: ['ADMINISTRATEUR', 'DIRECTION_GENERALE'],
+      PATCH: ['ADMINISTRATEUR', 'DIRECTION_GENERALE'],
+      DELETE: ['ADMINISTRATEUR', 'DIRECTION_GENERALE'],
     },
   },
   '/api/historique-parametres': {
+    // Journal de Bord — DG : consultation des historiques (lecture seule).
     roles: ['ADMINISTRATEUR'],
+    readOnly: ['DIRECTION_GENERALE'],
   },
   '/api/entreprises': {
     roles: ['ADMINISTRATEUR', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'],
+    readOnly: ['DIRECTION_GENERALE'],
+    only: ['GET'],
+  },
+  // ─── Gestion des accès — matrice de permissions (ADMINISTRATEUR) ─────────
+  // L'espace unique d'administration des accès (cahier §4 règle 1) : lecture
+  // et écriture des surcharges individuelles, journalisées. Le raffinement
+  // par utilisateur s'applique côté Node (authorize.ts) sur les modules.
+  '/api/permissions': {
+    roles: ['ADMINISTRATEUR'],
+    methods: {
+      GET: ['ADMINISTRATEUR'],
+      PUT: ['ADMINISTRATEUR'],
+    },
+  },
+  '/api/permissions/mes-permissions': {
+    // Niveaux EFFECTIFS de l'utilisateur connecté (filtre des menus côté
+    // client) — rôles internes uniquement (les portails externes gardent
+    // leur isolation par liaison serveur, hors matrice).
+    roles: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'RESPONSABLE_SERVICE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'],
+    methods: {
+      GET: ['ADMINISTRATEUR', 'DIRECTION_GENERALE', 'RESPONSABLE_SERVICE', 'ACCUEIL', 'TECHNIQUE', 'COMPTABILITE', 'SANTE'],
+    },
   },
 };
 
@@ -436,6 +545,29 @@ export function matchPermission(
 
   const permission = API_PERMISSIONS[matchedPrefix];
   const upperMethod = method.toUpperCase();
+  const estLecture = upperMethod === 'GET' || upperMethod === 'HEAD';
+
+  // Allowlist des méthodes réellement exportées par la route (si déclarée).
+  if (permission.only && !permission.only.includes(upperMethod)) {
+    return {
+      allowed: false,
+      error: `Méthode ${upperMethod} non supportée sur cette ressource.`,
+      status: 403,
+    };
+  }
+
+  // Rôles en lecture seule (DG — consultation des modules) : GET/HEAD ok,
+  // toute écriture refusée au Edge — même si les `methods` étaient élargies.
+  if (permission.readOnly?.includes(userRole)) {
+    if (estLecture) {
+      return { allowed: true, error: '', status: 200 };
+    }
+    return {
+      allowed: false,
+      error: `Consultation seule : le rôle '${userRole}' ne peut pas effectuer l'action ${upperMethod} sur cette ressource.`,
+      status: 403,
+    };
+  }
 
   // Vérifier les permissions par méthode (si défini)
   if (permission.methods && permission.methods[upperMethod]) {
