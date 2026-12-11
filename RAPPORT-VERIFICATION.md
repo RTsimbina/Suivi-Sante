@@ -2,23 +2,23 @@
 
 Généré par le workflow « Vérifier migrations (lecture seule) ». Vérification STRICTEMENT en lecture : `pg_dump`, `prisma migrate status` et `SELECT` sur `information_schema` / `_prisma_migrations` — aucune écriture en base, aucune donnée métier lue (métadonnées de schéma uniquement).
 
-- **Date (UTC)** : 2026-12-08 12:54:35
-- **Run** : [`48064254447`](https://github.com/RTsimbina/Suivi-Sante/actions/runs/48064254447)
-- **Branche / commit vérifié** : `main` / `140ad8a8a2822b6c5755ae36b24df391e9d95410`
+- **Date (UTC)** : 2026-12-11 10:28:33
+- **Run** : [`48763870364`](https://github.com/RTsimbina/InnovA/actions/runs/48763870364)
+- **Branche / commit vérifié** : `main` / `2b83bb39c18ea7dafd407067e758bc32d9c3d436`
 - **Tables attendues trouvées** : 7 / 7
 - **Colonnes « Dossier » attendues trouvées** : 20 / 20
-- **Journal `_prisma_migrations`** : 25 appliquée(s), 0 en anomalie
+- **Journal `_prisma_migrations`** : 29 appliquée(s), 1 en anomalie
 
 ## 1. Sauvegarde préalable (pg_dump vérifié)
 
 Produite AVANT toute vérification par `scripts/backup-db.sh` (contrôles intégrés : lisibilité via `pg_restore --list`, taille non nulle, empreinte SHA-256). Le dump reste sur le runner et N'EST PAS publié en artifact (dépôt public) ; seuls nom, taille et empreinte figurent ci-dessous.
 
 ```
-total 148K
--rw-r--r-- 1 runner runner 144K Dec  8 12:54 suivi-sante-20261208-125424.dump
--rw-r--r-- 1 runner runner  107 Dec  8 12:54 suivi-sante-20261208-125424.dump.sha256
+total 192K
+-rw-r--r-- 1 runner runner 186K Dec 11 10:28 innova-20261211-102826.dump
+-rw-r--r-- 1 runner runner  102 Dec 11 10:28 innova-20261211-102826.dump.sha256
 
-83feaabf192070aeaae616e82c40fc4d84a862751358023ac49e47a1dec92f5b  backups/suivi-sante-20261208-125424.dump
+e560c74526cdfe8e2fbf5ba9f7ee0f32739f87d0f76a5d599db36638f085c8d1  backups/innova-20261211-102826.dump
 ```
 
 ## 2. prisma migrate status (code de sortie : 0)
@@ -27,7 +27,7 @@ total 148K
 Prisma schema loaded from prisma/schema.prisma
 Datasource "db": PostgreSQL database "neondb", schema "public" at "ep-wild-wind-aietkisa.c-4.us-east-1.aws.neon.tech"
 
-25 migrations found in prisma/migrations
+29 migrations found in prisma/migrations
 
 Database schema is up to date!
 ```
@@ -92,7 +92,12 @@ Database schema is up to date!
 - ✅ `20261207130250_suppression_reception_courriels`
 - ✅ `20261208100000_factures_dossier`
 - ✅ `20261208120000_numero_demande_dossier`
+- ✅ `20261209100000_appels_fonds_mode_calcul`
+- ✅ `20261209120000_budget_famille`
+- ❌ `20261211120000_permissions_utilisateur` — EN_COURS
+- ✅ `20261211120000_permissions_utilisateur`
+- ✅ `20261211140000_guide_aide`
 
 ## Verdict global
 
-✅ **CONFORME** — la chaîne de migrations Prisma est complète et à jour sur la base de production Neon : aucune migration en attente ni en échec, les 7 tables et les 20 colonnes attendues existent, sauvegarde vérifiée.
+❌ **NON CONFORME** — au moins un contrôle a échoué (migration en attente ou en échec et/ou objet manquant) : voir les sections ci-dessus et `verification/verdict.txt` dans l'artifact du run.
